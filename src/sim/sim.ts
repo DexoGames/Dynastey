@@ -1,12 +1,12 @@
 import { addHouse, addPerson, adult, emit, freshGenes, headOf, living, livingHouses, threadsOf } from "./realm";
 import { range } from "./rng";
-import { crown } from "./acts";
+import { crown, say } from "./acts";
 import { direct, tickProphecy } from "./director";
 import { sift } from "./sifter";
 import { tickLife, tickThreads } from "./life";
 import { tickWar } from "./war";
 import { tickVows, tickWards } from "./vows";
-import { present, tickCourt } from "./relevance";
+import { present, summon, tickCourt } from "./relevance";
 import { endParley } from "./intrigue";
 import { comeOfAge, feel, upbringing } from "./nature";
 import { realmName } from "./names";
@@ -59,7 +59,11 @@ export function step(s: Realm): Happening[] {
   tickCourt(s);
   for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
   // A realm needs people in it, and somebody on the chair.
-  if (s.t % 6 === 0 && (livingHouses(s).length < 3 || present(s).length < 9)) upstart(s);
+  if (s.t % 6 === 0 && (livingHouses(s).length < 3 || present(s).length < 9)) {
+    const p = livingHouses(s).length < 3 ? null : summon(s, () => true);
+    if (p) emit(s, "homecoming", { who: [p], houses: [p.house], heat: 2.4, text: say(s, ["{0} of {h0} is bored of the country, and comes back to court.", "{0} comes back to court after years away."]) });
+    else upstart(s);
+  }
   if (s.monarch === null && !threadsOf(s, "war").length) {
     const p = living(s).filter((q) => adult(s, q) && q.standing !== "cloister").sort((a, b) => b.drives.ambition - a.drives.ambition)[0];
     if (p) crown(s, p, "elected", []);

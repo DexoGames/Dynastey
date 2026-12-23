@@ -47,6 +47,14 @@ export function tickCourt(s: Realm) {
     if (us.every((q) => q.standing === "free" && dull(q))) for (const q of us) q.standing = "away";
   }
 }
+/** Bring somebody back from the country, with whoever lives with them. The best remembered come first. */
+export function summon(s: Realm, fits: (p: Person) => boolean): Person | null {
+  const p = living(s).filter((q) => q.standing === "away" && ageOf(s, q) >= 18 && ageOf(s, q) < 55 && fits(q)).sort((a, b) => b.fame - a.fame || a.id - b.id)[0];
+  if (!p) return null;
+  for (const q of family(s, p)) if (q.standing === "away") q.standing = "free";
+  p.fame = Math.max(p.fame, 2);
+  return p;
+}
 const family = (s: Realm, p: Person): Person[] => {
   const sp = spouseOf(s, p);
   return [p, ...(sp ? [sp] : []), ...living(s).filter((c) => ageOf(s, c) < 18 && [c.father, c.mother].some((q) => q === p.id || (sp !== null && q === sp.id)))];

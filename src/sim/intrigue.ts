@@ -141,7 +141,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
 
   // ---- claims ----------------------------------------------------------------------
 
-  if (king && !war && !threadsOf(s, "claim").length && !since("challenge", 12 * 13)) {
+  if (king && !war && !threadsOf(s, "claim").length && !since("challenge", 12 * 17)) {
     const list = claimants(s, king, line);
     const boy = ageOf(s, king) < 16;
     for (const { p, c } of list) {

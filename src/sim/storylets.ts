@@ -6,7 +6,7 @@ import { chance, clamp, int, pick, range } from "./rng";
 import { addSecret, apply, canMarry, crown, kill, marry, say, sentence, stake } from "./acts";
 import { scandal } from "./life";
 import { startWar } from "./war";
-import { present } from "./relevance";
+import { present, summon } from "./relevance";
 import { cadet } from "./houses";
 import { gather, intrigues } from "./intrigue";
 import { betrothed, held } from "./vows";
@@ -576,6 +576,15 @@ export function upstart(s: Realm, quiet = false) {
 }
 
 function foreignSuitor(s: Realm, x: Person) {
+  // Somebody they half remember is better than a stranger.
+  const old = summon(s, (q) => q.sex !== x.sex && q.union === null && !related(s, q.id, x.id) && Math.abs(ageOf(s, q) - ageOf(s, x)) < 13);
+  if (old) {
+    const e = emit(s, "courtship", { who: [old, x], houses: [old.house], heat: 3.8, text: say(s, ["{0} of {h0} comes back to court, and notices {1}.", "{0} comes back from the country to court {1}."]) });
+    const t = threadsOf(s, "courtship").find((q) => q.target === x.id);
+    if (t) t.suitors.push({ who: old.id, score: 0.2 });
+    else addThread(s, { kind: "courtship", target: x.id, suitors: [{ who: old.id, score: 0.2 }], motive: "love", cause: e.id });
+    return;
+  }
   const h = addHouse(s, { power: range(s, 25, 55) });
   const like = freshGenes(s);
   const y = addPerson(s, { house: h.id, sex: x.sex === "m" ? "f" : "m", age: Math.max(18, ageOf(s, x) + range(s, -6, 6)), like });

@@ -88,6 +88,18 @@ describe("two and a half centuries, many times over", () => {
     expect(realms.some((r) => r.people.some((x) => x.taught.some((t) => Math.abs(t.v) > 0.15)))).toBe(true);
   });
 
+  it("keeps the court to a readable size without ending the families", () => {
+    const now = realms.map((r) => r.people.filter((p) => p.died === null && p.standing !== "away").length);
+    expect(now.reduce((a, b) => a + b, 0) / now.length).toBeLessThan(22);
+    expect(Math.max(...now)).toBeLessThan(40);
+    for (const r of realms) {
+      expect(P(r, r.monarch ?? r.reigns[r.reigns.length - 1].who).standing).not.toBe("away");
+      for (const t of r.threads) if (t.kind === "plot" || t.kind === "claim") expect(P(r, t.by).standing).not.toBe("away");
+    }
+    const wars = realms.map((r) => r.log.filter((e) => e.type === "war").length);
+    expect(wars.reduce((a, b) => a + b, 0) / wars.length).toBeLessThan(13);
+  });
+
   it("lets families fight, split and join without being told to", () => {
     const n = (k: string) => realms.reduce((a, r) => a + r.log.filter((e) => e.type === k).length, 0) / realms.length;
     for (const k of ["squabble", "claim", "challenge", "cadet", "unite", "betrothal", "ward", "oath", "grown", "changed"]) expect(n(k), k).toBeGreaterThan(1);
@@ -116,7 +128,7 @@ describe("the tree", () => {
         for (const c of couples) if (c.kids && !c.arch) expect(Math.abs(spots.get(c.a)!.x - spots.get(c.b)!.x)).toBeLessThan(SPOUSE * 1.05);
         for (const b of branches) if (b.from !== null) expect(isParent(P(r, b.from), P(r, b.child)) && (b.other === null || isParent(P(r, b.other), P(r, b.child)))).toBe(true);
         for (const u of r.unions) if (u.endHow === "annulled" && spots.has(u.a) && spots.has(u.b) && r.people.some((p) => isParent(P(r, u.a), p) && isParent(P(r, u.b), p))) expect(Math.abs(spots.get(u.a)!.y - spots.get(u.b)!.y)).toBeLessThan(20);
-        for (const p of r.people) if (p.died === null) expect(spots.has(p.id)).toBe(true);
+        for (const p of r.people) if (p.died === null && p.standing !== "away") expect(spots.has(p.id)).toBe(true);
         const xs = [...spots.values()];
         for (const s of xs) expect(Number.isFinite(s.x + s.y)).toBe(true);
         for (let i = 0; i < xs.length; i++) for (let j = 0; j < i; j++) expect(Math.abs(xs[i].x - xs[j].x) > 40 || Math.abs(xs[i].y - xs[j].y) > 60).toBe(true);

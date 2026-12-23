@@ -11,7 +11,7 @@ for (let k = 1; k <= 12; k++) {
     for (let i = 0; i < xs.length; i++) for (let j = 0; j < i; j++) if (Math.abs(xs[i].x - xs[j].x) < 40 && Math.abs(xs[i].y - xs[j].y) < 60) clash++;
     for (const c of L.couples) if (c.kids) { pairs++; const a = L.spots.get(c.a)!, b = L.spots.get(c.b)!; if (Math.abs(a.x - b.x) > SPOUSE * 1.1) apart++; }
     for (const b of L.branches) { branches++; if (b.far) far++; }
-    const live = s.people.filter((p) => p.died === null).map((p) => L.spots.get(p.id)!.x); width.push(Math.max(...live) - Math.min(...live));
+    const live = s.people.filter((p) => L.spots.has(p.id) && p.died === null).map((p) => L.spots.get(p.id)!.x); width.push(Math.max(...live) - Math.min(...live));
     if (last) { const both = s.people.filter((p) => p.died === null && last!.spots.has(p.id) && L.spots.has(p.id)); const d = both.map((p) => L.spots.get(p.id)!.x - last!.spots.get(p.id)!.x), m = [...d].sort((a, b) => a - b)[d.length >> 1]; for (const v of d) { moved++; jump += Math.abs(v - m); if (Math.abs(v - m) > 400) big++; } }
     last = L;
   }
