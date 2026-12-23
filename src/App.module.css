@@ -11,5 +11,5 @@
     .app { --ribbon-h: 40px; grid-template: var(--nav-h) minmax(0, 1fr) var(--ribbon-h) 31dvh / minmax(0, 1fr); }
     .app > nav { grid-row: 3; }
     .app > aside { grid-row: 4; }
-    .back { top: auto; bottom: 84px; right: 10px; }
+    .back { top: 96px; right: 10px; }
 }
