@@ -7,7 +7,7 @@ import type { Id, Person, Realm, Union } from "../sim/types";
  * whichever branch the couple calls home. Dead ends are folded away.
  */
 export const PX_YEAR = 7.7;
-export const SPOUSE = 84;
+export const SPOUSE = 98;
 const DROP = 132;
 export const yearY = (t: number) => (t / 12) * PX_YEAR;
 
@@ -112,7 +112,7 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
     }
     return { boxes, at, roots: rs };
   };
-  const person = (id: Id, x: number): Box => ({ x1: x - 41, x2: x + 41, y1: Y.get(id)! - 42, y2: Y.get(id)! + 60 });
+  const person = (id: Id, x: number): Box => ({ x1: x - 43, x2: x + 43, y1: Y.get(id)! - 42, y2: Y.get(id)! + 60 });
 
   const build = (id: Id): Block => {
     const mates = partners.get(id) ?? [];

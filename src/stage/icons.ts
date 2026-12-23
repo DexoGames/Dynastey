@@ -46,7 +46,7 @@ import type { DeathHow, EventType } from "../sim/types";
 
 export const DEATH_ICON: Record<DeathHow, IconName> = {
   age: "candle", illness: "candle", plague: "skull", childbirth: "cradle", poison: "goblet", dagger: "dagger", fall: "fall", hunt: "arrow",
-  axe: "M10.700 1h2.600v3.500C15.500 4 18 2.800 19.500 1c3 4.500 3 10.500 0 15-1.500-1.800-4-3-6.200-3.500V23h-2.600V12.500C8.500 13 6 14.200 4.500 16c-3-4.500-3-10.500 0-15C6 2.800 8.500 4 10.700 4.500z", battle: "swords", duel: "swords", tourney: "lance", pie: "pie", drown: "wave", vanished: "question", goose: "goose", bath: "bath",
+  axe: "axe", battle: "swords", duel: "swords", tourney: "lance", pie: "pie", drown: "wave", vanished: "question", goose: "goose", bath: "bath",
 };
 export const EVENT_ICON: Record<EventType, IconName> = {
   founding: "crown", birth: "cradle", lovechild: "cradle", death: "candle", wedding: "ring", courtship: "heart", rival: "heart", duel: "swords",
