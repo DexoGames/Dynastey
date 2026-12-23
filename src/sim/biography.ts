@@ -89,7 +89,7 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
       }
       continue;
     }
-    if (e.was?.child === id && me.father !== null) { add(e, 8.4, "truth", `Turned out to be ${p$(P(s, me.father))}'s child, at ${Math.floor((e.t - me.born) / 12)}`); continue; }
+    if (e.was?.child === id) { add(e, 8.4, "truth", `The truth came out at ${Math.floor((e.t - me.born) / 12)}`); continue; }
     const got = MEANT[e.type]?.[at]?.({ s, e, me, x, y });
     if (got) add(e, got[0], e.type, got[1]);
   }
