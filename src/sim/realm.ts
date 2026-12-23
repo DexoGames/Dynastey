@@ -65,11 +65,11 @@ export function ancestors(s: Realm, id: Id, depth: number, out = new Map<Id, num
   for (const q of [p.father, p.mother, p.trueFather, p.trueMother, p.raised?.father ?? null, p.raised?.mother ?? null]) if (q !== null) ancestors(s, q, depth, out, d + 1);
   return out;
 }
-/** Share a great-grandparent, by blood rather than by paperwork. */
+/** Share a grandparent, by blood or by paperwork. Second cousins are fair game, as they always were. */
 export function related(s: Realm, a: Id, b: Id): boolean {
   if (P(s, a).birthHouse === P(s, b).birthHouse) return true;
-  const x = ancestors(s, a, 3);
-  for (const k of ancestors(s, b, 3).keys()) if (x.has(k)) return true;
+  const x = ancestors(s, a, 2);
+  for (const k of ancestors(s, b, 2).keys()) if (x.has(k)) return true;
   return false;
 }
 export const isParent = (p: Person, c: Person) => c.father === p.id || c.mother === p.id;

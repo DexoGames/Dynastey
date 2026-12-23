@@ -40,7 +40,7 @@ export function stray(s: Realm) {
   for (const w of free) {
     if (w.sex !== "f" || ageOf(s, w) > 42 || threadsOf(s, "pregnancy").some((t) => t.mother === w.id)) continue;
     const u = unionOf(s, w), cold = u ? 1 - u.love : 0.6;
-    if (!chance(s, 0.015 * cold * (0.25 + w.drives.passion) * (1.25 - w.drives.faith))) continue;
+    if (!chance(s, 0.013 * cold * (0.25 + w.drives.passion) * (1.25 - w.drives.faith))) continue;
     const m = free.filter((q) => q.sex === "m" && q.id !== spouseOf(s, w)?.id && ageOf(s, q) < 62 && !related(s, q.id, w.id) && warmth(s, w, q) > 0 && warmth(s, q, w) > 0)
       .map((q) => ({ q, v: warmth(s, w, q) + warmth(s, q, w) * 0.5 + q.drives.passion * 0.6 + q.drives.charm * 0.4 - q.drives.faith * 0.4 + range(s, 0, 0.5) })).sort((a, b) => b.v - a.v)[0];
     if (!m || m.v < 0.55 || childrenOf(s, w.id).some((c) => s.t - c.born < 14)) continue;
@@ -324,7 +324,7 @@ export function bloodlines(s: Realm, add: Add) {
     // The father claims his own, usually once he needs somebody to leave it all to.
     if (here(f) && knows(f) && c.id !== s.monarch) {
       const heirs = childrenOf(s, f.id).filter((q) => alive(q) && !q.bastard && q.house === f.house).length;
-      add("owned", [f, c], (heirs ? 0 : 0.3) + f.drives.mercy * 0.2 + f.honour * 0.15 + warmth(s, f, c) * 0.25 - (spouseOf(s, f) ? 0.14 : 0) - (dad && alive(dad) ? 0.12 : 0) + (f.id === s.monarch ? 0.06 : 0) + 0.04, 6.2, [x.event], () => {
+      add("owned", [f, c], (heirs ? 0 : 0.3) + f.drives.mercy * 0.2 + f.honour * 0.15 + warmth(s, f, c) * 0.25 - (spouseOf(s, f) ? 0.14 : 0) - (dad && alive(dad) ? 0.12 : 0) + (f.id === s.monarch ? 0.06 : 0) + (s.log[x.event].who.includes(f.id) && ageOf(s, c) < 16 ? -0.25 : 0.04), 6.2, [x.event], () => {
         const e = emit(s, "owned", { who: [f, c], houses: [f.house, c.house], causes: [x.event], heat: 6.2, text: say(s, ["{0} stands up at supper and says that {1} is his child.", "{0} gives {1} his own ring, in front of everyone who matters. {1} is his child."]) });
         unmask(s, x, e, f);
         if (!e.was) return;

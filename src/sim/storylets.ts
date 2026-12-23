@@ -571,7 +571,7 @@ export function upstart(s: Realm, quiet = false) {
     who: [f], houses: [h], heat: 4, title: `House ${h.name}`,
     text: say(s, ["{0} buys a castle and a coat of arms. {h0} is a noble house now.", "{0} saves a royal hunting dog, and is made a lord. {h0} rises.", "{h0} comes down from the north, led by {0}.", "{0} lends the crown money, and is paid in titles. Meet {h0}.", "{0} finds silver, and founds {h0}.", "{0} was a pirate, and is now a lord. Meet {h0}."]),
   });
-  const n = quiet ? 2 : 1;
+  const n = int(s, 1, 2);
   for (let i = 0; i < n; i++) {
     const age = range(s, 17, 27);
     addPerson(s, { house: h.id, age: i === 0 ? ageOf(s, f) - range(s, 2, 8) : age, like });
