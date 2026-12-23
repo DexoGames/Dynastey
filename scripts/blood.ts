@@ -12,7 +12,7 @@ for (let k = 1; k <= (one ? 1 : N); k++) {
   for (const x of s.secrets) if (x.kind === "bastard") {
     const p = P(s, x.subject), e = s.log.find((q) => q.was?.child === p.id);
     bump("HIDDEN"); bump(p.trueMother !== null || (p.raised && p.raised.mother !== p.mother) ? "=raised by another family" : s.log[x.event].type === "lovechild" ? "=father not named" : "=passed off as the husband's");
-    bump(e ? "+came out" : !x.open ? "+stood by" : alive(p) ? "+still open" : adult(s, p) ? "+never known" : "+died young");
+    bump(e ? "+came out" : !x.open && p.died !== null && x.told && s.log.some((q) => q.type === "hint" && q.who[1] === p.id && q.t >= p.died!) ? "+told at the grave" : !x.open && s.log.some((q) => q.type === "owned" && q.who[1] === p.id) ? "+stood by" : alive(p) ? "+still open" : adult(s, p) ? "+never known" : "+died young");
     if (e) ages.push((e.t - p.born) / 12);
     if (!x.told) bump("+audience never told");
     if (p.crowned !== null) bump("+crowned");
