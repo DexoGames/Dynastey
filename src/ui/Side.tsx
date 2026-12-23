@@ -11,7 +11,7 @@ interface Props { player: Player; onPick: (id: Id) => void; onSee: (e: Happening
 export function Side({ player, onPick, onSee }: Props) {
   const r = player.realm, st = player.stage;
   const order: Thread["kind"][] = ["war", "plot", "illness", "prophecy", "courtship", "affair", "regency"];
-  const open = r.threads.filter((t) => order.includes(t.kind) && !st?.hiddenThreads.has(t.id)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.progress - a.progress).slice(0, 5);
+  const open = r.threads.filter((t) => order.includes(t.kind) && !st?.hiddenThreads.has(t.id) && !(t.kind === "regency" && P(r, t.regent).standing !== "free")).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.progress - a.progress).slice(0, 5);
   return (
     <aside className={s.side} aria-label="Chronicle">
       {open.length > 0 && <ul className={s.open} aria-label="Unfolding">{open.map((t) => <Brewing key={t.id} realm={r} t={t} onPick={onPick} />)}</ul>}

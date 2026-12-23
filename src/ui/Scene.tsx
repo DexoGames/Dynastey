@@ -6,16 +6,16 @@ import { isScene } from "../player";
 import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Scene.module.css";
 
-interface Props { realm: Realm; event: Happening | null; secs: number; onPick: (id: Id) => void; onSkip: () => void }
+interface Props { realm: Realm; event: Happening | null; secs: number; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean }
 
 /** Small beats get a subtitle. Large ones get a title card cut for the occasion. */
-export function Scene({ realm, event: e, secs, onPick, onSkip }: Props) {
+export function Scene({ realm, event: e, secs, onPick, onSkip, beside }: Props) {
   if (!e) return null;
   const style = { "--secs": `${Math.max(0.6, secs)}s` } as CSSProperties;
   if (!isScene(e)) {
     const icon: IconName = e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type];
     return (
-      <div className={s.dock} key={e.id}>
+      <div className={cx(s.dock, beside && s.beside)} key={e.id}>
         <div className={cx(s.sub, e.secret && s.secret)} style={style}>
           <span className={s.chip}><Icon name={e.secret ? "mask" : icon} size={17} /></span>
           <p><Prose realm={realm} text={e.text} onPick={onPick} /></p>
@@ -23,7 +23,7 @@ export function Scene({ realm, event: e, secs, onPick, onSkip }: Props) {
       </div>
     );
   }
-  return <div className={s.dock} key={e.id} style={style} onClick={onSkip}><Card realm={realm} e={e} onPick={onPick} /></div>;
+  return <div className={cx(s.dock, beside && s.beside)} key={e.id} style={style} onClick={onSkip}><Card realm={realm} e={e} onPick={onPick} /></div>;
 }
 
 const COLD: Partial<Record<Happening["type"], string>> = {

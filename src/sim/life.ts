@@ -231,8 +231,10 @@ function tickRegency(s: Realm, t: ThreadOf<"regency">) {
     if (r.drives.ambition > 0.6) addBond(s, r.id, c.id, "grudge", 0.35, t.cause);
   } else if (r.standing !== "free" || !alive(r)) {
     const n = chooseRegent(s, c);
-    if (n) t.regent = n.id;
-    else dropThread(s, t);
+    if (n) {
+      t.regent = n.id;
+      emit(s, "regency", { who: [n, c], causes: [t.cause], heat: 4, text: say(s, ["{0} takes over as regent for {1}.", "{0} rules for {1} now. The last regent left in a hurry."]) });
+    } else dropThread(s, t);
   }
 }
 

@@ -33,7 +33,7 @@ export function App() {
     ro.observe(box.current!);
     player.attach(st);
     player.start();
-    if (import.meta.env.DEV) Object.assign(window, { player, stage: st });
+    if (import.meta.env.DEV) void import("./dev").then((m) => m.devtools(player));
     return () => { player.stop(); ro.disconnect(); st.destroy(); };
   }, []);
 

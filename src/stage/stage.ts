@@ -945,7 +945,7 @@ export class Stage {
     for (const t of s.threads) {
       if (t.kind === "pregnancy" && t.mother === n.id) { c.save(); c.translate(0, Math.sin(this.now * 5) * 1.6); put("cradle", CREAM, INK); c.restore(); }
       if (t.kind === "illness" && t.who === n.id) this.candle(c, r + 11, r, 1 - t.progress);
-      if (t.kind === "regency" && t.regent === n.id) put("hands", GOLD, INK);
+      if (t.kind === "regency" && t.regent === n.id && p.standing === "free") put("hands", GOLD, INK);
     }
   }
   /** A life, burning down. */
@@ -1012,7 +1012,7 @@ export class Stage {
         });
       } else if (t.kind === "regency") {
         const a = this.nodes.get(t.regent), b = this.nodes.get(t.child);
-        if (!a || !b) continue;
+        if (!a || !b || P(s, t.regent).standing !== "free") continue;
         c.setLineDash([12, 7]); c.lineDashOffset = -this.now * 10; c.lineWidth = 3.5; c.strokeStyle = GOLD_DARK; this.trace(c, this.arc(a, b, -40)); c.stroke(); c.setLineDash([]);
       } else if (t.kind === "war") {
         t.sides.forEach((side) => {
