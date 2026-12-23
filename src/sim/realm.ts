@@ -62,7 +62,7 @@ export function ancestors(s: Realm, id: Id, depth: number, out = new Map<Id, num
   if (d > depth || out.has(id)) return out;
   out.set(id, d);
   const p = P(s, id);
-  for (const q of [p.father, p.mother, p.trueFather]) if (q !== null) ancestors(s, q, depth, out, d + 1);
+  for (const q of [p.father, p.mother, p.trueFather, p.trueMother, p.raised?.father ?? null, p.raised?.mother ?? null]) if (q !== null) ancestors(s, q, depth, out, d + 1);
   return out;
 }
 /** Share a great-grandparent, by blood rather than by paperwork. */
@@ -108,6 +108,8 @@ export function opinion(s: Realm, a: Person, b: Person): number {
   let v = (compat(a, b) - 0.4) * 30 + (b.drives.charm - 0.5) * 24;
   if (isParent(a, b)) v += 38;
   else if (isParent(b, a)) v += 26;
+  else if (b.raised && (b.raised.father === a.id || b.raised.mother === a.id)) v += 18;
+  else if (a.raised && (a.raised.father === b.id || a.raised.mother === b.id)) v += 18;
   else if (siblings(a, b)) {
     // Brothers and sisters start out fond, until there is something to inherit.
     v += 20;
@@ -145,7 +147,7 @@ export function mixGenes(s: Realm, a: Genes, b: Genes): Genes {
 const likeGenes = (s: Realm, base: Genes) => mixGenes(s, base, mixGenes(s, base, freshGenes(s)));
 
 export interface NewPerson {
-  sex?: Sex; age?: number; house: Id; father?: Id | null; mother?: Id | null; trueFather?: Id | null;
+  sex?: Sex; age?: number; house: Id; father?: Id | null; mother?: Id | null; trueFather?: Id | null; trueMother?: Id | null;
   bastard?: boolean; like?: Genes; name?: string;
 }
 
@@ -156,7 +158,7 @@ export function addPerson(s: Realm, o: NewPerson): Person {
   const mother = o.mother ?? null;
   const blood = o.trueFather ?? father;
   const fp = blood !== null ? P(s, blood) : null;
-  const mp = mother !== null ? P(s, mother) : null;
+  const womb = o.trueMother ?? mother, mp = womb !== null ? P(s, womb) : null;
   const forebears: string[] = [];
   for (const q of [father, mother]) if (q !== null) for (const a of ancestors(s, q, 3).keys()) if (P(s, a).sex === sex) forebears.push(P(s, a).name);
   const genes = fp && mp ? mixGenes(s, fp.genes, mp.genes)
@@ -165,7 +167,7 @@ export function addPerson(s: Realm, o: NewPerson): Person {
   const p: Person = {
     id: s.people.length, name: o.name ?? personName(s, sex, house.tongue, forebears), sex,
     born: s.t - Math.round((o.age ?? 0) * 12), died: null, house: o.house, birthHouse: o.house,
-    father, mother, trueFather: o.trueFather ?? null, bastard: o.bastard ?? false, disinherited: false,
+    father, mother, trueFather: o.trueFather ?? null, trueMother: o.trueMother ?? null, bastard: o.bastard ?? false, disinherited: false,
     standing: "free", union: null, genes, drives: {} as Person["drives"], nature: {} as Person["nature"], will: clamp(0.1 + rnd(s) * 0.85), taught: [], grown: null,
     regnal: 0, crowned: null, scar: false, fame: 0, kills: 0, honour: 0, doubt: 0, ward: null,
   };

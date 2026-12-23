@@ -40,7 +40,7 @@ export function lineOfSuccession(s: Realm, from: Id | null = s.monarch, limit = 
     const up: Id[] = [];
     for (const id of level) {
       const p = P(s, id);
-      for (const q of [p.father, p.mother]) {
+      for (const q of p.raised ? [p.raised.father, p.raised.mother] : [p.father, p.mother]) {
         if (q === null || up.includes(q)) continue;
         const royal = P(s, q).birthHouse === house || [...ancestors(s, q, 6).keys()].some((a) => crowned.has(a));
         if (royal) up.push(q);

@@ -319,33 +319,6 @@ export function marry(s: Realm, x: Person, y: Person, love: number, causes: (Id 
   return e;
 }
 
-export function birth(s: Realm, mother: Person, father: Person | null, trueFather: Person | null, cause: Id, bastard: boolean): Person {
-  const u = unionOf(s, mother) ?? s.unions.filter((x) => x.b === mother.id || x.a === mother.id).pop();
-  const house = !bastard && u ? P(s, u.a).house : bastard && !father ? mother.house : (father ?? mother).house;
-  const c = addPerson(s, {
-    house, mother: mother.id, father: father?.id ?? null, trueFather: trueFather && trueFather.id !== father?.id ? trueFather.id : null, bastard, age: 0,
-  });
-  const r = lineOfSuccession(s).indexOf(c.id);
-  const st = stake(s, c.id);
-  const secret = c.trueFather !== null && !bastard;
-  const word = c.sex === "f" ? "daughter" : "son";
-  const e = emit(s, bastard ? "lovechild" : "birth", {
-    who: [c, mother, ...(father ? [father] : [])], houses: [house], causes: [cause], heat: bastard ? 5 : r === 0 ? 5 : 1.4 + st * 2.5,
-    text: bastard
-      ? father === null ? `{1} has a ${word}, {0}, and will not name the father.` : say(s, [`{1} has a ${word} by {2}, out of wedlock: {0}.`, `{0} is born to {1} and {2}, who are not married.`])
-      : r === 0 ? say(s, [`{1} has a ${word}, {0}. The realm has an heir.`, `{0} is born, and is next in line already.`])
-      : say(s, [`{1} has a ${word}, {0}.`, `{0} is born to {1}.`, `A ${word} for {1}: {0}.`]),
-  });
-  if (secret) {
-    addSecret(s, "bastard", c.id, c.trueFather, [mother.id, c.trueFather!], e.id);
-    emit(s, "lovechild", {
-      who: [c, mother, P(s, c.trueFather!)], causes: [e.id, cause], heat: 6, secret: true,
-      text: say(s, ["{0} is secretly {2}'s child.", "{0} has {2}'s eyes. Only {1} and {2} know why."]),
-    });
-  }
-  return c;
-}
-
 export function addSecret(s: Realm, kind: Secret["kind"], subject: Id, other: Id | null, known: Id[], event: Id): Secret {
   const x: Secret = { id: s.nextId++, kind, subject, other, known, event, open: true };
   s.secrets.push(x);

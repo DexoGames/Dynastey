@@ -32,6 +32,9 @@ export interface Person {
   mother: Id | null;
   /** What actually happened, when it differs. */
   trueFather: Id | null;
+  trueMother: Id | null;
+  /** Who they were thought to belong to, before the truth came out. */
+  raised?: { father: Id | null; mother: Id | null };
   /** Publicly known to be born out of wedlock. */
   bastard: boolean;
   disinherited: boolean;
@@ -133,7 +136,7 @@ export interface Vow {
 /** For a while, the guests are under somebody else's roof. */
 export interface Feast { host: Id; guests: Id[]; until: number; event: Id; truce: boolean }
 
-export type Ground = "child" | "elder" | "twin" | "son" | "nearer" | "parent" | "deposed" | "blood" | "spouse";
+export type Ground = "child" | "elder" | "twin" | "son" | "nearer" | "parent" | "deposed" | "blood" | "spouse" | "hidden";
 
 export interface Bond {
   a: Id;
@@ -152,6 +155,12 @@ export interface Secret {
   known: Id[];
   event: Id;
   open: boolean;
+  /** The audience has been let in on it. */
+  told?: boolean;
+  /** Loose talk and odd behaviour that point at the truth, 0..1. */
+  clue?: number;
+  /** Who suspects, and how strongly. At 1 they are sure. */
+  hunch?: Record<Id, number>;
 }
 
 export interface WarSide {
@@ -174,7 +183,9 @@ export type Thread = {
   /** Two families have promised each other a wedding. */
   | { kind: "betrothal"; a: Id; b: Id; sworn: [Id, Id] }
   | { kind: "affair"; a: Id; b: Id }
-  | { kind: "pregnancy"; mother: Id; father: Id; due: number }
+  | { kind: "pregnancy"; mother: Id; father: Id; due: number;
+      /** Her husband was locked up or overseas at the time. */ apart?: boolean;
+      way?: "named" | "silent" | "given"; to?: Id; aware?: boolean }
   | { kind: "illness"; who: Id; fatal: boolean; pace: number }
   | { kind: "war"; name: string; reason: WarReason; sides: WarSide[]; next: number; rounds: number }
   | { kind: "regency"; regent: Id; child: Id }
@@ -203,7 +214,7 @@ export type EventType =
   | "quiet" | "illness" | "recover" | "maimed" | "saga" | "pact" | "epithet"
   | "unite" | "inherit" | "squabble" | "favoured" | "claim" | "backing" | "challenge" | "deposed" | "accord"
   | "betrothal" | "oath" | "oathbreak" | "loan" | "repaid" | "default" | "reward" | "slighted" | "favourite"
-  | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown";
+  | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned";
 
 export interface Happening {
   id: Id;
@@ -223,6 +234,8 @@ export interface Happening {
   quiet?: boolean;
   how?: DeathHow;
   title?: string;
+  /** Somebody's parents have just changed. This is who they were until now. */
+  was?: { child: Id; father: Id | null; mother: Id | null };
 }
 
 export interface Reign {
