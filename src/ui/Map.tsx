@@ -47,7 +47,7 @@ export function Map({ player, house, onHouse, big = false, onBig }: { player: Pl
     if (o.ping && r.regions[o.ping.at]) {
       const k = Math.min(1, (now - o.ping.t) / 260), z = (big ? 46 : w < 220 ? 22 : 32) * (1.9 - 0.9 * k), [x, y] = m.at[o.ping.at];
       if (o.ping.icon) {
-        c.save(); c.translate(x, y); c.globalAlpha = k; c.scale(z / 24, z / 24); c.translate(-12, -12);
+        c.save(); c.translate(x, y - (big ? 34 : 0)); c.globalAlpha = k; c.scale(z / 24, z / 24); c.translate(-12, -12);
         const p = new Path2D(ICONS[o.ping.icon[0]]);
         c.lineJoin = "round"; c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke(p); c.fillStyle = o.ping.icon[1]; c.fill(p); c.restore();
       }
