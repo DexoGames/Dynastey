@@ -1,11 +1,10 @@
-import { addHouse, addPerson, emit, freshGenes } from "./realm";
+import { addHouse, addPerson, adult, emit, freshGenes, living, livingHouses, threadsOf } from "./realm";
 import { range } from "./rng";
 import { crown } from "./acts";
 import { direct, tickProphecy } from "./director";
 import { sift } from "./sifter";
 import { tickLife, tickThreads } from "./life";
 import { tickWar } from "./war";
-import { threadsOf } from "./realm";
 import { realmName } from "./names";
 import { upstart } from "./storylets";
 import type { Happening, Realm } from "./types";
@@ -48,6 +47,12 @@ export function step(s: Realm): Happening[] {
   tickLife(s);
   tickThreads(s);
   for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
+  // A realm needs people in it, and somebody on the chair.
+  if (s.t % 6 === 0 && (livingHouses(s).length < 3 || living(s).length < 12)) upstart(s);
+  if (s.monarch === null && !threadsOf(s, "war").length) {
+    const p = living(s).filter((q) => adult(s, q) && q.standing !== "cloister").sort((a, b) => b.drives.ambition - a.drives.ambition)[0];
+    if (p) crown(s, p, "elected", []);
+  }
   direct(s);
   tickProphecy(s, from);
   sift(s, from);

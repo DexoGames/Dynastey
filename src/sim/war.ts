@@ -94,7 +94,7 @@ export function tickWar(s: Realm, w: War) {
   const fighters = (side: WarSide) =>
     living(s).filter((p) => p.standing === "free" && ageOf(s, p) >= 18 && ageOf(s, p) < 65 && side.houses.includes(p.house) && (p.drives.valour > 0.45 || p.id === side.claimant));
   const atRisk = [...fighters(lose), ...fighters(lose), ...fighters(win)];
-  if (atRisk.length && chance(s, 0.5)) {
+  if (atRisk.length && chance(s, 0.42)) {
     const v = pick(s, atRisk);
     const by = pick(s, [...fighters(lose.houses.includes(v.house) ? win : lose), lose.houses.includes(v.house) ? W : L]);
     if (by && by.id !== v.id) {
@@ -142,7 +142,7 @@ function settle(s: Realm, w: War, won: WarSide, lost: WarSide[], cause: Id) {
     const L = P(s, l.claimant);
     if (!alive(L) || L.id === s.monarch) continue;
     const m = W.drives.mercy - W.drives.temper * 0.4 + opinion(s, W, L) / 160 + range(s, -0.2, 0.2);
-    const fate: Fate = !adult(s, L) ? "exile" : m < 0.12 ? "execute" : m < 0.3 ? "jail" : m < 0.5 ? "exile" : m < 0.62 ? "cloister" : "pardon";
+    const fate: Fate = !adult(s, L) ? "exile" : m < 0.04 ? "execute" : m < 0.3 ? "jail" : m < 0.5 ? "exile" : m < 0.62 ? "cloister" : "pardon";
     apply(s, W, L, fate, e.id, fate === "pardon" ? "" : "for losing");
   }
   s.director.phase = "fallout";

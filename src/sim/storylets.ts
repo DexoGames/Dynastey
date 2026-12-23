@@ -181,7 +181,7 @@ export function candidates(s: Realm): Candidate[] {
 
   // ---- murder, contemplated ----------------------------------------------
 
-  if (threadsOf(s, "plot").length < 3)
+  if (threadsOf(s, "plot").length < 2)
     for (const x of adults) {
       if (has(s, (t) => t.kind === "plot" && t.by === x.id)) continue;
       const cold = x.drives.guile * 0.35 + (1 - x.drives.mercy) * 0.45 - x.drives.faith * 0.12;
@@ -364,7 +364,7 @@ export function candidates(s: Realm): Candidate[] {
     for (const x of all.filter((q) => q.standing === "exile" && adult(s, q) && ageOf(s, q) < 66 && !lately("exile", 40, (e) => e.who[0] === q.id) && !lately("escape", 24, (e) => e.who[0] === q.id))) {
       const g = grudgeOf(x, king);
       const claim = x.crowned !== null || s.reigns.some((r) => isParent(P(s, r.who), x)) ? 0.35 : 0;
-      add("return", [x, king], x.drives.ambition * 0.3 + x.drives.valour * 0.3 + (g ? g.str * 0.3 : 0) + claim - 0.3, 7.8, [g?.cause], () => {
+      add("return", [x, king], x.drives.ambition * 0.3 + x.drives.valour * 0.3 + (g ? g.str * 0.3 : 0) + claim - 0.38, 7.8, [g?.cause], () => {
         x.standing = "free";
         const e = emit(s, "return", { who: [x, king], houses: [x.house], causes: [g?.cause], heat: 7, title: "The exile returns", text: say(s, ["A sail at dawn. {0} has come home, and not alone.", "{0} lands on the beach {he0} was thrown off, with better boots and more friends."]) });
         startWar(s, "return", [king, x], [e.id, g?.cause ?? null]);
@@ -462,7 +462,7 @@ function plot(s: Realm, by: Person, v: Person, motive: "throne" | "grudge" | "lo
       : motive === "love" ? say(s, ["{0} cannot marry again while {1} is breathing.", "{0} has started asking the cook what {1} likes to eat."])
       : say(s, ["{0} has not forgotten what {1} did. {0} starts making arrangements.", "{0} smiles at {1} for the first time in years. It should worry {him1}.", "{0} lights a candle for the dead, and another for {1}.", "{0} has a list. It has one name on it: {1}.", "{0} hires a new gardener with no interest in plants. {1} should stay indoors.", "{0} says {he0} has forgiven {1}. Those who know {him0} start sleeping elsewhere.", "Old wounds. {0} still counts what {1} owes."]),
   });
-  addThread(s, { kind: "plot", by: by.id, victim: v.id, allies: [], motive, pace: 0.035 + by.drives.guile * 0.05 + by.drives.temper * 0.03, cause: e.id });
+  addThread(s, { kind: "plot", by: by.id, victim: v.id, allies: [], motive, pace: 0.02 + by.drives.guile * 0.03 + by.drives.temper * 0.02, cause: e.id });
 }
 
 function annul(s: Realm, x: Person, sp: Person, cause: Id | null) {

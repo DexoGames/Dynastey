@@ -39,6 +39,8 @@ function nextPhase(s: Realm) {
 
 /** Different causes, same spectacle: they share one appetite. */
 const WARLIKE = new Set(["rebel", "return", "pretender"]);
+/** These are always tempting, so they tire faster. */
+const HABITS = new Set(["plot", "duel", "affair", "whisper", "insult"]);
 const NOVEL_SPAN = 0.989;
 
 export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {
@@ -53,7 +55,7 @@ export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSucces
   }
   const cast = c.who.length ? c.who.reduce((n, p) => n + Math.min(1, p.fame / 5), 0) / c.who.length : 0.3;
   const stakes = c.who.length ? Math.max(...c.who.map((p) => stake(s, p.id, line))) : 0.3;
-  const stale = d.used[c.type] ?? 0;
+  const stale = (d.used[c.type] ?? 0) * (HABITS.has(c.type) ? 1.7 : 1);
   const tired = Math.max(0, ...c.who.map((p) => d.tired[p.id] ?? 0));
   const sagas = c.who.length > 1 && s.sagas.slice(-6).some((g) => g.houses.length > 1 && c.who.every((p) => g.houses.includes(p.house))) ? 0.25 : 0;
   return c.like + fit * 1.4 + Math.min(1, callback) * 0.9 + cast * 0.4 + stakes * 0.55 + sagas + fated(s, c) - (stale + (WARLIKE.has(c.type) ? (d.used.war ?? 0) : 0)) * 0.8 - tired * 0.16;
