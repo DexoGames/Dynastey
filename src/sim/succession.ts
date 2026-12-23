@@ -2,7 +2,7 @@ import { alive, ancestors, childrenOf, P } from "./realm";
 import type { Id, Person, Realm } from "./types";
 
 const fit = (p: Person) =>
-  alive(p) && !p.disinherited && !p.bastard && p.standing !== "cloister" && p.standing !== "exile";
+  alive(p) && !p.rival && !p.disinherited && !p.bastard && p.standing !== "cloister" && p.standing !== "exile";
 
 export function ordered(s: Realm, id: Id): Person[] {
   const kids = childrenOf(s, id).sort((a, b) => a.born - b.born);

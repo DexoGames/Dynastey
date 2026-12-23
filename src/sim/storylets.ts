@@ -388,7 +388,7 @@ export function candidates(s: Realm): Candidate[] {
       const head = headOf(s, h.id);
       if (!head || head === king || crownOver(s, h.id) || head.standing !== "free" || !adult(s, head) || h.id === king.house) continue;
       const hate = -opinion(s, head, king) / 100;
-      add("rebel", [head, king], head.drives.ambition * 0.45 + hate * 0.4 + (h.power - H(s, king.house).power) / 160 + (regency ? 0.12 : 0) + 0.04 - (held(s, head, king.house) ? 0.25 : 0) + (s.t - s.reigns[s.reigns.length - 1].start > 60 ? 0.1 : 0), 8.6, [grudgeOf(head, king)?.cause], () => {
+      add("rebel", [head, king], head.drives.ambition * 0.45 + hate * 0.4 + (h.power - H(s, king.house).power) / 160 + (regency ? 0.12 : 0) - 0.02 - (held(s, head, king.house) ? 0.25 : 0) + (s.t - s.reigns[s.reigns.length - 1].start > 60 ? 0.1 : 0), 8.6, [grudgeOf(head, king)?.cause], () => {
         const c = grudgeOf(head, king)?.cause ?? null;
         startWar(s, "rebellion", [king, head], [c]);
       });

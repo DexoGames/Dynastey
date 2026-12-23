@@ -4,7 +4,7 @@
 .map:hover button, .map button:focus-visible, .big button { opacity: 1; }
 .map button:hover { background: var(--accent); }
 
-.big { position: absolute; z-index: 12; top: 50%; left: 50%; translate: -50% -50%; width: min(94%, 940px, 128dvh); aspect-ratio: 100 / 70; border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--accent); animation: unroll 0.35s cubic-bezier(0.2, 1.2, 0.4, 1); }
+.big { position: absolute; z-index: 11; top: 14px; left: 50%; translate: -50% 0; width: min(94%, 960px, calc((100dvh - 300px) * 1.43)); aspect-ratio: 100 / 70; border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--accent); animation: unroll 0.35s cubic-bezier(0.2, 1.2, 0.4, 1); }
 .big button { width: 34px; height: 34px; top: 10px; right: 10px; }
 @keyframes unroll { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(-12px); } }
 
@@ -12,4 +12,5 @@
 @media (max-width: 900px) {
     .map:not(.big) { float: right; width: 148px; margin: 0 0 8px 10px; border-left: 2px solid var(--line-on-black); }
     .map:not(.big) button { display: none; }
+    .big { width: 94%; top: 10px; box-shadow: 5px 5px 0 var(--accent); }
 }

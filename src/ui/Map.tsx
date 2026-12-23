@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import type { Player } from "../player";
 import { drawChart, label, survey, type Chart, type Look } from "../stage/chart";
 import { ICONS, type IconName } from "../stage/icons";
-import { BLOOD, CREAM, GOLD, INK } from "../stage/palette";
+import { BLOOD, CREAM, INK } from "../stage/palette";
 import type { Happening, Id, Realm } from "../sim/types";
 import { cx } from "./bits";
 import s from "./Map.module.css";
 
-const SIGN: Partial<Record<Happening["type"], [IconName, string]>> = { battle: ["swords", CREAM], raid: ["swords", CREAM], revolt: ["flag", BLOOD], seize: ["flag", CREAM], grant: ["scroll", CREAM], decree: ["scroll", CREAM], secede: ["crown", GOLD], newhouse: ["shield", CREAM], cadet: ["shield", CREAM] };
+const SIGN: Partial<Record<Happening["type"], [IconName, string]>> = { battle: ["swords", CREAM], raid: ["swords", CREAM], revolt: ["flag", BLOOD], seize: ["flag", CREAM], grant: ["scroll", CREAM], decree: ["scroll", CREAM], newhouse: ["shield", CREAM], cadet: ["shield", CREAM] };
 
 /** Who holds what. It only ever shows what has been announced. */
 export function Map({ player, house, onHouse, big = false, onBig }: { player: Player; house: Id | null; onHouse: (id: Id) => void; big?: boolean; onBig: () => void }) {
