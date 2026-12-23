@@ -14,7 +14,7 @@ import type { Id, Person, Realm, ThreadOf } from "./types";
 /** Ageing, illness, conception. The parts of history nobody plots. */
 export function tickLife(s: Realm) {
   const all = living(s);
-  const crowd = clamp(2.6 - present(s).length / 13, 0.08, 1.8);
+  const crowd = clamp(2.8 - present(s).length / 12, 0.08, 2);
   const line = lineOfSuccession(s);
   for (const p of all) {
     if (!alive(p)) continue;
@@ -53,7 +53,7 @@ export function tickLife(s: Realm) {
     const need = [3, 2.2, 1.1, 0.3][kids.length] ?? 0.05;
     const royal = u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : Math.max(known.get(u.a) ?? 0, known.get(u.b) ?? 0) > 0.6 ? 1.1 : 0.6;
     const fertile = clamp((45 - age) / 14, 0.15, 1);
-    if (chance(s, 0.075 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
+    if (chance(s, 0.095 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
       expect(s, m, f, u.event ?? -1);
   }
   stray(s);
