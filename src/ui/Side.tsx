@@ -45,7 +45,7 @@ function Brewing({ realm, t, onPick }: { realm: Realm; t: Thread; onPick: (id: I
 
 const Log = memo(function Log({ realm, told, n, onPick, onSee }: { realm: Realm; told: Happening[]; n: number; onPick: (id: Id) => void; onSee: (e: Happening) => void }) {
   const [open, setOpen] = useState<Id | null>(null);
-  const list = told.slice(Math.max(0, n - 90)).reverse();
+  const list = told.slice(Math.max(0, n - 90), n).reverse();
   let year = -1;
   return (
     <ol className={s.log}>

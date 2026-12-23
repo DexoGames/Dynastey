@@ -110,7 +110,8 @@
     .crowned > canvas, .scandal .cast, .years { display: none; }
     .versus, .wed { padding: 0; }
     .wed { padding: 30px 14px 12px; }
-    .side { padding: 22px 8px 8px; }
-    .vs { width: 48px; height: 48px; margin-left: -24px; top: 58px; }
+    .side { padding: 22px 8px 8px; gap: 5px; }
+    .side > span { zoom: 0.7; }
+    .vs { width: 48px; height: 48px; margin-left: -24px; top: 34px; }
     .vs svg { width: 24px; }
 }
