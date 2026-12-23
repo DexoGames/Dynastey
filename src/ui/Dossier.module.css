@@ -13,6 +13,7 @@
 .traits > span > button { margin-right: -5px; }
 .traits > .word { border-style: dashed; }
 .house header { align-items: center; }
+.house .kin { padding-top: 14px; }
 .seats { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); }
 .kin { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .kin svg { color: var(--gold); }
