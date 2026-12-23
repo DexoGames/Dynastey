@@ -1,5 +1,5 @@
 import {
-  addBond, addPerson, addThread, adult, ageOf, alive, bond, childrenOf, dropThread, emit, H, headOf, isParent, living, opinion, P, related, siblings, spouseOf, threadsOf, unionOf, unlike,
+  addBond, addPerson, addThread, adult, ageOf, alive, bond, childrenOf, dropThread, emit, H, headOf, living, opinion, P, related, siblings, spouseOf, threadsOf, unionOf, unlike,
 } from "./realm";
 import { chance, clamp, range } from "./rng";
 import { addSecret, canMarry, kill, marry, say, stake } from "./acts";
@@ -331,4 +331,3 @@ export function bloodlines(s: Realm, add: Add) {
 /** Somebody whose real parent wore a crown, and who knows it. */
 export const hiddenRoyal = (s: Realm, p: Person): Secret | undefined =>
   s.secrets.find((x) => isBlood(x) && x.subject === p.id && x.known.includes(p.id) && [x.other, p.trueMother].some((q) => q !== null && P(s, q).crowned !== null));
-void isParent;
