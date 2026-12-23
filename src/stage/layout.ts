@@ -2,51 +2,75 @@ import { hash } from "../sim/rng";
 import type { Id, Person, Realm, Union } from "../sim/types";
 
 /**
- * A family tree where down is time. Everybody hangs at the year they were born,
- * every house grows from its own crest, and married partners sit together on
- * whichever branch the couple calls home. Dead ends are folded away.
+ * A family tree where down is time, and the unit is the family rather than the
+ * person. Anyone who has had children together stays side by side for good,
+ * whatever became of the marriage, and each couple's children hang from the knot
+ * between them on a rail of their own. Dead ends are folded away.
  */
 export const PX_YEAR = 10;
 export const SPOUSE = 98;
-const DROP = 132;
+const DROP = 156;
+/** Where a rail may run: below the name plates of one generation, above the crowns of the next. */
+const RAIL = 78, STEP = 13;
 export const yearY = (t: number) => (t / 12) * PX_YEAR;
 
 export interface Spot { x: number; y: number }
-export interface Branch { child: Id; from: Id | null; crest: Id | null; union: Id | null; far: boolean; secret?: boolean }
+export interface Branch {
+  child: Id;
+  /** Middle of the row the parents sit in. */
+  hub: Id | null;
+  /** The parent whose family this is drawn in, and the other one if they sit together. */
+  from: Id | null; other: Id | null;
+  crest: Id | null;
+  /** How far below the couple the children's shared rail runs. */
+  rail: number;
+  /** They have gone to live beside somebody on another branch. */
+  far: boolean;
+}
+export interface Couple { u: Union; a: Id; b: Id; hub: Id; kids: boolean; over: boolean; /** Somebody else sits between them. */ arch: boolean }
 export interface Layout {
   spots: Map<Id, Spot>;
   crests: Map<Id, Spot>;
   branches: Branch[];
-  couples: Union[];
+  couples: Couple[];
   /** How many folded-away children each person has, drawn as withered twigs. */
   twigs: Map<Id, number>;
 }
 
 interface Box { x1: number; x2: number; y1: number; y2: number }
 interface Block { boxes: Box[]; at: { id: Id; crest: boolean; x: number; y: number }[]; rootX: number }
+interface Unit { anchor: Id; seats: Map<Id, number>; kids: Id[] }
+const pairKey = (a: Id, b: Id) => (a < b ? a * 65536 + b : b * 65536 + a);
+
+/** Where a couple's children hang from: the gap just inside whoever sits further out. */
+export function knotX(ax: number, bx: number, centre: number): number {
+  const out = Math.abs(ax - centre) >= Math.abs(bx - centre) ? ax : bx, inn = out === ax ? bx : ax;
+  return out - Math.sign(out - inn || 1) * (SPOUSE / 2);
+}
 
 export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>): Layout {
   const people = s.people;
   const n = people.length;
   const show = new Set<Id>();
 
-  // ---- who sits beside whom ------------------------------------------------
+  // ---- who made whom -------------------------------------------------------
+  const wed = new Map<number, Union>();
   const latest = new Array<Union | null>(n).fill(null);
-  for (const u of s.unions) if (u.endHow !== "annulled") { latest[u.a] = u; latest[u.b] = u; }
-  const direct = (id: Id): Id | null => (latest[id] && latest[id]!.b === id ? latest[id]!.a : null);
-  const home = (id: Id): Id | null => {
-    const a = direct(id);
-    return a !== null && direct(a) === null ? a : null;
+  for (const u of s.unions) {
+    wed.set(pairKey(u.a, u.b), u);
+    if (u.endHow !== "annulled") { latest[u.a] = u; latest[u.b] = u; }
+  }
+  const bothOf = (p: Person): Union | undefined => (p.father !== null && p.mother !== null ? wed.get(pairKey(p.father, p.mother)) : undefined);
+  const bred = new Set<Id>();
+  for (const p of people) { const u = bothOf(p); if (u) bred.add(u.id); }
+  /** The parent whose name the child was given. */
+  const lineage = (p: Person): Id | null => {
+    const u = bothOf(p);
+    if (u) return u.a;
+    if (p.father === null || p.mother === null) return p.mother ?? p.father;
+    return people[p.father].birthHouse === p.birthHouse || people[p.father].house === p.birthHouse ? p.father : p.mother;
   };
-  const parentOf = (p: Person): Id | null => {
-    if (p.father !== null && p.mother !== null) {
-      const u = s.unions.find((x) => (x.a === p.father && x.b === p.mother) || (x.b === p.father && x.a === p.mother));
-      if (u) return u.a;
-    }
-    const q = p.mother ?? p.father;
-    return p.father !== null && p.mother !== null && home(p.mother) !== null ? p.father : q;
-  };
-  const anchorOf = (id: Id) => home(id) ?? id;
+  const otherOf = (p: Person, q: Id): Id | null => { const u = bothOf(p); return u ? (u.a === q ? u.b : u.a) : null; };
 
   // ---- who is worth drawing ------------------------------------------------
   const climb = (id: Id, both: number) => {
@@ -54,50 +78,106 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
     show.add(id);
     if (both > 0) for (const q of [p.father, p.mother]) if (q !== null) climb(q, both - 1);
     for (;;) {
-      const q = parentOf(p);
+      const q = lineage(p);
       if (q === null) break;
+      const o = otherOf(p, q);
+      if (o !== null) show.add(o);
+      if (show.has(q) && both <= 0 && seen.has(q)) break;
       show.add(q);
+      seen.add(q);
       p = people[q];
-      const h = home(q);
-      if (h !== null) show.add(h);
     }
   };
+  const seen = new Set<Id>();
   for (const p of people) {
     if (p.died === null) climb(p.id, 2);
     else if (s.t - p.died < 12 * (p.crowned !== null ? 70 : 8) || reveal?.has(p.id)) climb(p.id, 0);
   }
-  for (const u of s.unions) if (show.has(u.b) && !show.has(u.a) && home(u.b) === u.a) show.add(u.a);
 
-  // ---- group into units ----------------------------------------------------
-  const kids = new Map<Id, Id[]>();
-  const partners = new Map<Id, Id[]>();
-  const roots = new Map<Id, Id[]>();
-  const push = (m: Map<Id, Id[]>, k: Id, v: Id) => (m.get(k) ?? m.set(k, []).get(k)!).push(v);
-  const twigs = new Map<Id, number>();
-  for (const p of people) {
-    const par = parentOf(p);
-    if (!show.has(p.id)) {
-      if (par !== null && show.has(par)) twigs.set(par, (twigs.get(par) ?? 0) + 1);
-      continue;
-    }
-    const h = home(p.id);
-    if (h !== null && show.has(h)) push(partners, h, p.id);
-    else if (par !== null && show.has(par)) push(kids, anchorOf(par), p.id);
-    else push(roots, p.birthHouse, p.id);
+  // ---- families: everyone joined by a marriage that counts ---------------------
+  const ties = new Map<Id, { to: Id; u: Union }[]>();
+  const tied: Union[] = [];
+  for (const u of s.unions) {
+    if (!show.has(u.a) || !show.has(u.b)) continue;
+    const counts = bred.has(u.id) || u.end === null || (u.endHow === "death" && latest[u.a] === u && latest[u.b] === u);
+    if (!counts || (wed.get(pairKey(u.a, u.b)) !== u)) continue;
+    tied.push(u);
+    (ties.get(u.a) ?? ties.set(u.a, []).get(u.a)!).push({ to: u.b, u });
+    (ties.get(u.b) ?? ties.set(u.b, []).get(u.b)!).push({ to: u.a, u });
   }
+  const royal = (p: Person) => (p.crowned !== null ? 900 : 0) + [p.father, p.mother].reduce<number>((v, q) => v + (q !== null && people[q].crowned !== null ? 260 : 0), 0);
+  const weight = (id: Id) => {
+    const p = people[id];
+    let v = royal(p);
+    for (const t of ties.get(id) ?? []) v += t.u.a === id ? (bred.has(t.u.id) ? 60 : 25) : 0;
+    const q = lineage(p);
+    return v + (q !== null && show.has(q) ? 70 : 0) + (ties.get(id)?.length ?? 0) * 4 - id * 0.0001;
+  };
+  const unitOf = new Map<Id, Unit>();
+  const units: Unit[] = [];
+  const members: Id[][] = [];
+  const placed = new Set<Id>();
+  for (const id of [...show].sort((a, b) => a - b)) {
+    if (placed.has(id)) continue;
+    const all: Id[] = [], stack = [id];
+    placed.add(id);
+    while (stack.length) { const x = stack.pop()!; all.push(x); for (const t of ties.get(x) ?? []) if (!placed.has(t.to)) { placed.add(t.to); stack.push(t.to); } }
+    members.push(all);
+  }
+  // Which family each family hangs from. Second marriages can tie knots in this, so check for loops.
+  const familyOf = new Map<Id, number>();
+  members.forEach((m, i) => m.forEach((x) => familyOf.set(x, i)));
+  const above = new Array<number>(members.length).fill(-1);
+  const parentShown = (id: Id): Id | null => { const q = lineage(people[id]); if (q !== null && show.has(q)) return q; const o = q === null ? null : otherOf(people[id], q); return o !== null && show.has(o) ? o : null; };
+  members.forEach((m, i) => {
+    const order = m.length > 1 ? [...m].sort((a, b) => weight(b) - weight(a)) : m;
+    let anchor = order[0];
+    for (const x of order) {
+      const q = parentShown(x);
+      if (q === null) { if (x === order[0]) break; continue; }
+      let f = familyOf.get(q)!, loop = false;
+      for (let g = f, k = 0; g !== -1 && k < 400; g = above[g], k++) if (g === i) { loop = true; break; }
+      if (loop) continue;
+      anchor = x;
+      above[i] = f;
+      break;
+    }
+    // Seat the anchor, then partners outward to either side, each followed by partners of their own.
+    const seats = new Map<Id, number>([[anchor, 0]]);
+    let lo = 0, hi = 0;
+    const seat = (x: Id, dir: number) => {
+      let flip = 1;
+      for (const t of [...(ties.get(x) ?? [])].sort((a, b) => a.u.start - b.u.start)) {
+        if (seats.has(t.to)) continue;
+        const d = dir || flip;
+        flip = -flip;
+        seats.set(t.to, d > 0 ? ++hi : --lo);
+        seat(t.to, d);
+      }
+    };
+    seat(anchor, 0);
+    const u: Unit = { anchor, seats, kids: [] };
+    units.push(u);
+    for (const x of m) unitOf.set(x, u);
+  });
+  const roots = new Map<Id, Unit[]>();
+  units.forEach((u, i) => {
+    if (above[i] >= 0) units[above[i]].kids.push(u.anchor);
+    else { const h = people[u.anchor].birthHouse; (roots.get(h) ?? roots.set(h, []).get(h)!).push(u); }
+  });
+  const twigs = new Map<Id, number>();
+  for (const p of people) if (!show.has(p.id)) { const q = lineage(p); if (q !== null && show.has(q)) twigs.set(q, (twigs.get(q) ?? 0) + 1); }
 
   // ---- vertical: time ------------------------------------------------------
   const Y = new Map<Id, number>();
-  const setY = (id: Id, min: number) => {
-    const y = Math.max(yearY(people[id].born) + (hash(id, 3) - 0.5) * 12, min);
-    Y.set(id, y);
-    for (const [i, q] of (partners.get(id) ?? []).entries()) Y.set(q, y + (hash(q, 5) - 0.5) * 10 + (i > 0 ? 8 : 0));
-    for (const k of kids.get(id) ?? []) setY(k, y + DROP);
+  const setY = (u: Unit, min: number) => {
+    const y = Math.max(yearY(people[u.anchor].born) + (hash(u.anchor, 3) - 0.5) * 12, min);
+    for (const [q] of u.seats) Y.set(q, y + (q === u.anchor ? 0 : (hash(q, 5) - 0.5) * 9));
+    for (const k of u.kids) setY(unitOf.get(k)!, y + DROP);
   };
-  for (const r of roots.values()) for (const id of r) setY(id, -Infinity);
+  for (const r of roots.values()) for (const u of r) setY(u, -Infinity);
 
   // ---- horizontal: pack without touching -----------------------------------
-  const sideOf = (i: number) => (i % 2 === 0 ? 1 : -1) * (Math.floor(i / 2) + 1);
   const pack = (blocks: Block[], gap: number): { boxes: Box[]; at: Block["at"]; roots: number[] } => {
     const boxes: Box[] = [], at: Block["at"] = [], rs: number[] = [];
     for (const b of blocks) {
@@ -115,48 +195,62 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
   // The dead take up less of the world than they used to.
   const half = (id: Id) => (people[id].died !== null && !reveal?.has(id) ? 34 : 43);
   const person = (id: Id, x: number): Box => ({ x1: x - half(id), x2: x + half(id), y1: Y.get(id)! - 42, y2: Y.get(id)! + 60 });
+  const rails = new Map<Id, number>();
 
-  const build = (id: Id): Block => {
-    const mates = partners.get(id) ?? [];
-    const y = Y.get(id)!;
+  const build = (unit: Unit): Block => {
+    const { anchor, seats } = unit, y = Y.get(anchor)!;
     const boxes: Box[] = [], at: Block["at"] = [];
-    const spotX = new Map<Id, number>([[id, 0]]);
-    mates.forEach((m, i) => spotX.set(m, sideOf(i) * SPOUSE));
-    for (const [q, x] of spotX) {
+    for (const [q, i] of seats) {
+      const x = i * SPOUSE;
       boxes.push(person(q, x));
-      at.push({ id: q, crest: false, x: x + (hash(q, 9) - 0.5) * 7, y: Y.get(q)! });
+      at.push({ id: q, crest: false, x, y: Y.get(q)! });
     }
-    const mine = (kids.get(id) ?? []).slice();
-    if (mine.length) {
+    if (unit.kids.length) {
       const hang = (k: Id) => {
-        const p = people[k];
-        const o = p.father === id ? p.mother : p.father;
-        return o !== null && spotX.has(o) ? spotX.get(o)! / 2 : 0;
+        const p = people[k], q = parentShown(k)!, o = otherOf(p, q);
+        return o !== null && seats.has(o) ? knotX(seats.get(q)! * SPOUSE, seats.get(o)! * SPOUSE, 0) : (seats.get(q) ?? 0) * SPOUSE;
       };
-      mine.sort((a, b) => hang(a) - hang(b) || people[a].born - people[b].born);
+      const H = new Map(unit.kids.map((k) => [k, hang(k)]));
+      const mine = [...unit.kids].sort((a, b) => H.get(a)! - H.get(b)! || people[a].born - people[b].born);
       const blocks = mine.map((k) => {
-        const b = build(k);
+        const b = build(unitOf.get(k)!);
         // Keep a corridor clear above each child for its branch.
         b.boxes.push({ x1: b.rootX - 9, x2: b.rootX + 9, y1: y + 62, y2: Y.get(k)! - 40 });
         return b;
       });
       const pk = pack(blocks, 13);
       const mid = (pk.roots[0] + pk.roots[pk.roots.length - 1]) / 2;
-      const want = mine.reduce((v, k) => v + hang(k), 0) / mine.length;
+      const want = mine.reduce((v, k) => v + H.get(k)!, 0) / mine.length;
       const dx = want - mid;
       for (const q of pk.boxes) boxes.push({ ...q, x1: q.x1 + dx, x2: q.x2 + dx });
       for (const q of pk.at) at.push({ ...q, x: q.x + dx });
+      // One rail per couple, at heights that never make two of them cross.
+      const groups: { knot: number; ids: Id[]; x1: number; x2: number; level: number }[] = [];
+      mine.forEach((k, i) => {
+        const x = pk.roots[i] + dx, knot = H.get(k)!;
+        let g = groups[groups.length - 1];
+        if (!g || g.knot !== knot) groups.push((g = { knot, ids: [], x1: knot, x2: knot, level: 0 }));
+        g.ids.push(k); g.x1 = Math.min(g.x1, x); g.x2 = Math.max(g.x2, x);
+      });
+      for (let i = 1; i < groups.length; i++) if (groups[i - 1].x2 > groups[i].knot) groups[i].level = groups[i - 1].level - 1;
+        else if (groups[i].x1 < groups[i - 1].knot) groups[i].level = groups[i - 1].level + 1;
+      const low = Math.min(...groups.map((g) => g.level));
+      for (const g of groups) for (const k of g.ids) rails.set(k, RAIL + Math.min(2, g.level - low) * STEP);
+      boxes.push({ x1: Math.min(...groups.map((g) => g.x1)) - 8, x2: Math.max(...groups.map((g) => g.x2)) + 8, y1: y + 62, y2: y + RAIL + STEP * 2 + 6 });
     }
     return { boxes, at, rootX: 0 };
   };
 
   const houseBlocks: { h: Id; b: Block }[] = [];
-  for (const [h, ids] of roots) {
-    ids.sort((a, b) => people[a].born - people[b].born);
-    const pk = pack(ids.map(build), 16);
+  for (const [h, us] of roots) {
+    us.sort((a, b) => people[a.anchor].born - people[b.anchor].born);
+    const top = Math.min(...us.map((u) => Y.get(u.anchor)!));
+    const pk = pack(us.map((u) => { const b = build(u), y = Y.get(u.anchor)!; if (y - top > 30) b.boxes.push({ x1: b.rootX - 9, x2: b.rootX + 9, y1: top - 60, y2: y - 40 }); return b; }), 16);
     const x = (pk.roots[0] + pk.roots[pk.roots.length - 1]) / 2;
-    const y = Math.min(...ids.map((i) => Y.get(i)!)) - 128;
+    const y = top - 142;
     pk.boxes.push({ x1: x - 46, x2: x + 46, y1: y - 58, y2: y + 60 });
+    if (us.length > 1) pk.boxes.push({ x1: pk.roots[0] - 8, x2: pk.roots[pk.roots.length - 1] + 8, y1: y + 60, y2: y + RAIL + 6 });
+    for (const u of us) rails.set(u.anchor, RAIL - 6);
     pk.at.push({ id: h, crest: true, x, y });
     houseBlocks.push({ h, b: { boxes: pk.boxes, at: pk.at, rootX: x } });
     if (!sides.has(h)) {
@@ -179,14 +273,15 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
   const branches: Branch[] = [];
   for (const p of people) {
     if (!spots.has(p.id)) continue;
-    const par = parentOf(p);
-    const u = p.father !== null && p.mother !== null ? s.unions.find((x) => (x.a === p.father && x.b === p.mother) || (x.b === p.father && x.a === p.mother)) : undefined;
-    if (par !== null && spots.has(par)) {
-      const other = u ? (u.a === par ? u.b : u.a) : null;
-      const together = u && other !== null && spots.has(other) && home(other) === par;
-      branches.push({ child: p.id, from: par, crest: null, union: together ? u.id : null, far: home(p.id) !== null });
-    } else if (crests.has(p.birthHouse)) branches.push({ child: p.id, from: null, crest: p.birthHouse, union: null, far: home(p.id) !== null });
+    const q = parentShown(p.id), hung = unitOf.get(p.id)!.anchor === p.id && above[familyOf.get(p.id)!] >= 0;
+    if (q !== null) {
+      const o = otherOf(p, q);
+      branches.push({ child: p.id, hub: unitOf.get(q)!.anchor, from: q, other: o !== null && unitOf.get(o) === unitOf.get(q) ? o : null, crest: null, rail: rails.get(p.id) ?? RAIL, far: !hung });
+    } else if (crests.has(p.birthHouse)) branches.push({ child: p.id, hub: null, from: null, other: null, crest: p.birthHouse, rail: rails.get(p.id) ?? RAIL, far: unitOf.get(p.id)!.anchor !== p.id });
   }
-  const couples = s.unions.filter((u) => spots.has(u.a) && spots.has(u.b) && (u.end === null || (u.endHow === "death" && home(u.b) === u.a)));
+  const couples = tied.map((u): Couple => {
+    const seats = unitOf.get(u.a)!.seats;
+    return { u, a: u.a, b: u.b, hub: unitOf.get(u.a)!.anchor, kids: bred.has(u.id), over: u.end !== null, arch: Math.abs(seats.get(u.a)! - seats.get(u.b)!) > 1 };
+  });
   return { spots, crests, branches, couples, twigs };
 }

@@ -52,7 +52,7 @@ export function passOn(s: Realm, dead: Person, wasHead: boolean, cause: Id) {
     // Being passed over hurts most when you were in the room.
     const sore = left.filter((q) => q.id !== next.id && adult(s, q) && q.standing === "free" && !isParent(q, next) && spouseOf(s, q)?.id !== next.id && q.drives.ambition > 0.5
       && (siblings(q, next) || siblings(q, dead) || isParent(dead, q))).sort((a, b) => b.drives.ambition - a.drives.ambition)[0];
-    if (!sore && (h.power < 34 || !adult(s, next))) return;
+    if (!sore && (h.power < 46 || !adult(s, next))) return;
     const e = emit(s, "inherit", {
       who: sore ? [next, sore, dead] : [next, dead], houses: [h], causes: [cause], heat: sore ? 3.8 : 2.1,
       text: sore ? say(s, ["{0} inherits {h0}. {1} expected to.", "{0} is head of {h0} now, and {1} is not. Dinner is quiet."])
