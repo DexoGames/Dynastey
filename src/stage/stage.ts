@@ -1,0 +1,1126 @@
+import { hash, clamp } from "../sim/rng";
+import { ageOf, alive, called, H, headOf, livingHouses, P, threadsOf } from "../sim/realm";
+import { lineOfSuccession } from "../sim/succession";
+import type { Happening, Id, Person, Realm, Thread } from "../sim/types";
+import { computeLayout, PX_YEAR, yearY, type Branch, type Layout } from "./layout";
+import { backOut, easeInOut, Fx } from "./fx";
+import { DEATH_ICON, type IconName } from "./icons";
+import { BLOOD, CREAM, GOLD, GOLD_DARK, HOUSE_COLOURS, INK, LOVE, alpha, mix } from "./palette";
+import { drawCrown, drawEyes, drawFace, type Dress, type Expr, type Face } from "./portrait";
+import { drawField, drawSigil } from "./sigils";
+import { perform } from "./acting";
+
+type C = CanvasRenderingContext2D;
+export interface Pt { x: number; y: number }
+
+export interface Node extends Pt {
+  id: Id; vx: number; vy: number; tx: number; ty: number;
+  scale: number; vs: number; ts: number; rot: number; vr: number; alpha: number; ta: number;
+  /** 0 alive .. 1 gone to stone */
+  stone: number;
+  expr: Expr | null; exprFor: number; look: Pt | null; lookFor: number; gx: number; gy: number; blinkAt: number;
+  split: number; bars: number; flash: number; flashColour: string; ghost: number;
+}
+interface Crest extends Pt { id: Id; tx: number; ty: number; vx: number; vy: number; scale: number; vs: number; ts: number; crack: number; rot: number; vr: number }
+
+const FACE = 66;
+const DISPLAY = '"Archivo Black", "Arial Black", sans-serif';
+const MONO = '"JetBrains Mono", ui-monospace, monospace';
+
+export interface StageEvents { pick: (id: Id | null) => void; house: (id: Id | null) => void; free: (manual: boolean) => void }
+
+export class Stage {
+  c: C;
+  fx = new Fx();
+  realm: Realm | null = null;
+  layout: Layout | null = null;
+  nodes = new Map<Id, Node>();
+  crests = new Map<Id, Crest>();
+  grown = new Map<Id, number>();
+  tied = new Map<Id, number>();
+  sides = new Map<Id, number>();
+  /** Not yet announced, so not yet drawn. */
+  unborn = new Set<Id>();
+  /** Already dead in the record, but the audience has not been told. */
+  undead = new Set<Id>();
+  hiddenThreads = new Set<Id>();
+  line: Id[] = [];
+  fertile = new Set<Id>();
+  crown = { mode: "on" as "on" | "fly" | "float" | "none", holder: null as Id | null, x: 0, y: 0, rot: 0, from: { x: 0, y: 0 }, k: 0, dur: 1, land: null as null | (() => void) };
+  cam = { x: 0, y: 0, z: 0.8 };
+  camTo = { x: 0, y: 0, z: 0.8 };
+  manual = false;
+  shot: { ids: Id[]; until: number; z: number } | null = null;
+  attention: { ids: Id[]; until: number } | null = null;
+  selected: Id | null = null;
+  house: Id | null = null;
+  hover: Id | null = null;
+  mood = { dark: 0, sick: 0, gold: 0 };
+  sick = 0;
+  w = 1; h = 1; dpr = 1;
+  now = 0;
+  clock = 0;
+  /** Smoothly advancing month, so the present glides rather than ticks. */
+  month = 0;
+  inset = { top: 130, bottom: 110, left: 30, right: 30 };
+  private sprites = new Map<string, HTMLCanvasElement>();
+  private raf = 0;
+  private power = new Map<Id, number>();
+  private bannerSprites = new Map<string, HTMLCanvasElement>();
+  private pointers = new Map<number, Pt>();
+  private dragged = false;
+  private pinch = 0;
+
+  constructor(private canvas: HTMLCanvasElement, private on: StageEvents) {
+    this.c = canvas.getContext("2d")!;
+    canvas.addEventListener("pointerdown", this.down);
+    canvas.addEventListener("pointermove", this.move);
+    canvas.addEventListener("pointerup", this.up);
+    canvas.addEventListener("pointercancel", this.up);
+    canvas.addEventListener("pointerleave", this.leave);
+    canvas.addEventListener("wheel", this.wheel, { passive: false });
+    this.raf = requestAnimationFrame(this.frame);
+  }
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    const c = this.canvas;
+    c.removeEventListener("pointerdown", this.down);
+    c.removeEventListener("pointermove", this.move);
+    c.removeEventListener("pointerup", this.up);
+    c.removeEventListener("pointercancel", this.up);
+    c.removeEventListener("pointerleave", this.leave);
+    c.removeEventListener("wheel", this.wheel);
+  }
+  resize(w: number, h: number) {
+    this.w = w;
+    this.h = h;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.canvas.width = Math.round(w * this.dpr);
+    this.canvas.height = Math.round(h * this.dpr);
+    const small = w < 700;
+    this.inset = small ? { top: 104, bottom: 84, left: 14, right: 14 } : { top: 138, bottom: 104, left: 40, right: 40 };
+  }
+
+  load(r: Realm) {
+    this.realm = r;
+    for (const m of [this.nodes, this.crests, this.grown, this.tied, this.sides, this.sprites, this.power, this.bannerSprites]) m.clear();
+    this.unborn.clear();
+    this.undead.clear();
+    this.hiddenThreads.clear();
+    this.fx.clear();
+    this.month = r.t;
+    this.selected = this.house = null;
+    this.manual = false;
+    this.shot = null;
+    this.sick = 0;
+    this.crown.mode = "on";
+    this.crown.holder = r.monarch;
+    this.sync();
+    this.overview();
+    Object.assign(this.cam, this.camTo);
+    // Curtain up: each generation arrives a beat after the last.
+    [...this.nodes.values()].sort((a, b) => a.ty - b.ty).forEach((n, i) => { n.scale = -0.4 - i * 0.16; });
+    for (const k of this.grown.keys()) this.grown.set(k, -0.4 - Math.max(0, -(this.nodes.get(k)?.scale ?? 0)) * 0.8);
+  }
+
+  // ---- keeping up with the realm -------------------------------------------
+
+  sync() {
+    const s = this.realm;
+    if (!s) return;
+    const L = (this.layout = computeLayout(s, this.sides, this.undead));
+    // Shift the whole plan so that familiar faces move as little as possible.
+    let d = 0, n = 0;
+    for (const [id, p] of L.spots) {
+      const o = this.nodes.get(id);
+      if (o && alive(P(s, id))) { d += o.tx - p.x; n++; }
+    }
+    const dx = n ? d / n : 0;
+    for (const p of L.spots.values()) p.x += dx;
+    for (const p of L.crests.values()) p.x += dx;
+
+    for (const [id, p] of L.spots) {
+      if (this.unborn.has(id)) continue;
+      let o = this.nodes.get(id);
+      if (!o) {
+        const person = P(s, id);
+        const from = person.mother !== null ? this.nodes.get(person.mother) : undefined;
+        o = {
+          id, x: from ? from.x : p.x, y: from ? from.y + 30 : p.y, vx: 0, vy: 0, tx: p.x, ty: p.y, scale: 0, vs: 0, ts: 1, rot: 0, vr: 0, alpha: 1, ta: 1,
+          stone: person.died !== null && !this.undead.has(id) ? 1 : 0, expr: null, exprFor: 0, look: null, lookFor: 0, gx: 0, gy: 0, blinkAt: 1 + Math.random() * 4,
+          split: 0, bars: 0, flash: 0, flashColour: CREAM, ghost: 0,
+        };
+        this.nodes.set(id, o);
+      }
+      o.tx = p.x;
+      o.ty = p.y;
+      o.ta = 1;
+    }
+    for (const o of this.nodes.values()) if (!L.spots.has(o.id)) o.ta = 0;
+    for (const [id, p] of L.crests) {
+      if (this.house0Hidden(id)) continue;
+      const o = this.crests.get(id);
+      if (o) { o.tx = p.x; o.ty = p.y; o.ts = 1; }
+      else this.crests.set(id, { id, x: p.x, y: p.y, tx: p.x, ty: p.y, vx: 0, vy: 0, scale: 0, vs: 0, ts: 1, crack: H(s, id).fallen !== null ? 1 : 0, rot: 0, vr: 0 });
+    }
+    for (const o of this.crests.values()) if (!L.crests.has(o.id)) o.ts = 0;
+    for (const b of L.branches) if (this.nodes.has(b.child) && !this.grown.has(b.child)) this.grown.set(b.child, 0);
+    for (const u of L.couples) if (!this.tied.has(u.id)) this.tied.set(u.id, 0);
+
+    this.line = lineOfSuccession(s, s.monarch ?? this.crown.holder, 4);
+    // Blood that still runs: every ancestor of somebody living.
+    this.fertile = new Set();
+    const mark = (id: Id) => {
+      if (this.fertile.has(id)) return;
+      this.fertile.add(id);
+      const p = P(s, id);
+      if (p.father !== null) mark(p.father);
+      if (p.mother !== null) mark(p.mother);
+    };
+    for (const p of s.people) if (alive(p)) mark(p.id);
+  }
+  /** A house whose only members are still unannounced should not show its crest early. */
+  private house0Hidden(id: Id) {
+    const s = this.realm!;
+    return s.people.filter((p) => p.birthHouse === id).every((p) => this.unborn.has(p.id));
+  }
+
+  pos(id: Id): Pt {
+    const n = this.nodes.get(id);
+    if (n) return n;
+    const s = this.layout?.spots.get(id);
+    return s ?? { x: this.cam.x, y: this.cam.y };
+  }
+  emote(id: Id, e: Expr, secs = 2.6) {
+    const n = this.nodes.get(id);
+    if (n) { n.expr = e; n.exprFor = secs; }
+  }
+  kick(id: Id, vx: number, vy: number, vr = 0) {
+    const n = this.nodes.get(id);
+    if (n) { n.vx += vx; n.vy += vy; n.vr += vr; }
+  }
+  pop(id: Id, v = 5) {
+    const n = this.nodes.get(id);
+    if (n) n.vs += v;
+  }
+  flash(id: Id, colour: string, k = 1) {
+    const n = this.nodes.get(id);
+    if (n) { n.flash = k; n.flashColour = colour; }
+  }
+  play(e: Happening, secs: number) {
+    const ids = e.who.filter((id) => this.nodes.has(id) || this.layout?.spots.has(id));
+    perform(this, e, secs);
+    if (ids.length) this.attention = { ids: ids.slice(0, 2), until: this.now + secs * 0.9 };
+    if (e.heat >= 4.3 && ids.length && secs > 0.55) this.shot = { ids: ids.slice(0, 3), until: this.now + secs + 0.5, z: e.heat > 7 ? 1.4 : 1.12 };
+  }
+
+  // ---- camera --------------------------------------------------------------
+
+  private fit(pts: Pt[], maxZ: number, minZ: number, pad: number) {
+    const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad;
+    const y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad * 1.15;
+    const i = this.inset, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
+    const z = clamp(Math.min(vw / (x2 - x1), vh / (y2 - y1)), minZ, maxZ);
+    return { x: (x1 + x2) / 2 - (i.left - i.right) / 2 / z, y: (y1 + y2) / 2 - (i.top - i.bottom) / 2 / z, z };
+  }
+  overview() {
+    const s = this.realm;
+    if (!s || !this.layout) return;
+    const pts: Pt[] = [];
+    for (const [id, p] of this.layout.spots) if (alive(P(s, id)) || this.undead.has(id)) pts.push(p);
+    if (!pts.length) return;
+    const min = this.w < 700 ? 0.3 : 0.42;
+    const f = this.fit(pts, 1.08, min, 70);
+    const m = s.monarch ?? this.crown.holder;
+    if (f.z <= min + 0.001 && m !== null && this.layout.spots.has(m)) {
+      // Too many relations to fit. Lean towards the throne.
+      f.x = f.x * 0.35 + this.layout.spots.get(m)!.x * 0.65;
+    }
+    this.camTo = f;
+  }
+  follow() {
+    this.manual = false;
+    this.on.free(false);
+  }
+  private take() {
+    if (!this.manual) { this.manual = true; this.on.free(true); }
+    this.shot = null;
+    this.camTo = { ...this.cam };
+  }
+  gotoMonth(t: number, id?: Id) {
+    this.take();
+    const p = id !== undefined ? this.layout?.spots.get(id) : undefined;
+    this.camTo = { x: p?.x ?? this.cam.x, y: p?.y ?? yearY(t), z: Math.max(0.7, this.cam.z) };
+  }
+  private toWorld(x: number, y: number): Pt {
+    return { x: (x - this.w / 2) / this.cam.z + this.cam.x, y: (y - this.h / 2) / this.cam.z + this.cam.y };
+  }
+
+  private down = (e: PointerEvent) => {
+    this.canvas.setPointerCapture(e.pointerId);
+    this.pointers.set(e.pointerId, this.local(e));
+    this.dragged = false;
+    this.pinch = 0;
+  };
+  private local(e: PointerEvent | WheelEvent): Pt {
+    const r = this.canvas.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * this.w, y: ((e.clientY - r.top) / r.height) * this.h };
+  }
+  private move = (e: PointerEvent) => {
+    const p = this.local(e), old = this.pointers.get(e.pointerId);
+    if (!old) {
+      const id = this.hitNode(p);
+      this.hover = id;
+      this.canvas.style.cursor = id !== null || this.hitBanner(p) !== null ? "pointer" : "grab";
+      return;
+    }
+    if (this.pointers.size === 2) {
+      this.pointers.set(e.pointerId, p);
+      const [a, b] = [...this.pointers.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (this.pinch) this.zoomAt({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, d / this.pinch);
+      this.pinch = d;
+      this.dragged = true;
+      return;
+    }
+    const dx = p.x - old.x, dy = p.y - old.y;
+    if (!this.dragged && Math.hypot(dx, dy) < 5) return;
+    if (!this.dragged) { this.dragged = true; this.take(); }
+    this.pointers.set(e.pointerId, p);
+    this.cam.x -= dx / this.cam.z;
+    this.cam.y -= dy / this.cam.z;
+    this.camTo = { ...this.cam };
+    this.canvas.style.cursor = "grabbing";
+  };
+  private up = (e: PointerEvent) => {
+    const p = this.local(e);
+    const had = this.pointers.delete(e.pointerId);
+    if (!had || this.dragged || e.type === "pointercancel") return;
+    const b = this.hitBanner(p);
+    if (b !== null) { this.house = this.house === b ? null : b; this.on.house(this.house); return; }
+    const id = this.hitNode(p);
+    this.selected = id;
+    this.house = null;
+    this.on.pick(id);
+  };
+  private leave = () => { this.hover = null; };
+  private wheel = (e: WheelEvent) => {
+    e.preventDefault();
+    if (e.ctrlKey || Math.abs(e.deltaY) >= Math.abs(e.deltaX)) this.zoomAt(this.local(e), Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0016)));
+  };
+  zoomAt(p: Pt, f: number) {
+    this.take();
+    const w = this.toWorld(p.x, p.y);
+    this.cam.z = clamp(this.cam.z * f, 0.18, 2.6);
+    this.cam.x = w.x - (p.x - this.w / 2) / this.cam.z;
+    this.cam.y = w.y - (p.y - this.h / 2) / this.cam.z;
+    this.camTo = { ...this.cam };
+  }
+  private hitNode(p: Pt): Id | null {
+    const w = this.toWorld(p.x, p.y);
+    let best: Id | null = null, d = 48;
+    for (const n of this.nodes.values()) {
+      if (n.alpha < 0.4) continue;
+      const k = Math.max(Math.abs(n.x - w.x), Math.abs(n.y + 6 - w.y) * 0.85);
+      if (k < d) { d = k; best = n.id; }
+    }
+    return best;
+  }
+
+  // ---- the frame -----------------------------------------------------------
+
+  private frame = (ms: number) => {
+    this.raf = requestAnimationFrame(this.frame);
+    const dt = Math.min(0.05, Math.max(0.001, ms / 1000 - this.clock));
+    this.clock = ms / 1000;
+    this.now += dt;
+    if (!this.realm || !this.layout) return;
+    this.update(dt);
+    this.draw();
+  };
+
+  private update(dt: number) {
+    const s = this.realm!;
+    this.month += (s.t - this.month) * (1 - Math.exp(-dt * 5));
+    const war = threadsOf(s, "war")[0];
+    const to = (k: "dark" | "sick" | "gold", v: number, r: number) => { this.mood[k] += (v - this.mood[k]) * (1 - Math.exp(-dt * r)); };
+    this.sick = Math.max(0, this.sick - dt);
+    to("dark", war && !this.hiddenThreads.has(war.id) ? 0.93 : this.crown.mode === "float" ? 0.5 : 0, 1.6);
+    to("sick", this.sick > 0 ? 1 : 0, 1.4);
+    to("gold", 0, 1.2);
+    if (this.mood.dark > 0.7 && Math.random() < dt * 14 && !this.fx.calm) {
+      const p = this.toWorld(Math.random() * this.w, this.h + 10);
+      this.fx.emit("spark", p.x, p.y, 1, { colours: ["#ff8a3a", "#ffc83a", "#ff5a36"], angle: -Math.PI / 2, cone: 0.7, speed: 160 / this.cam.z, drag: 0.15, life: 3.4, size: 3 / this.cam.z, front: false });
+    }
+
+    if (!this.manual) {
+      if (this.shot && this.now < this.shot.until) {
+        const pts = this.shot.ids.map((i) => this.layout!.spots.get(i) ?? this.nodes.get(i)).filter((p): p is Pt => !!p);
+        if (pts.length) this.camTo = this.fit(pts, this.shot.z, 0.5, 150);
+      } else { this.shot = null; this.overview(); }
+    }
+    const k = 1 - Math.exp(-dt * (this.shot ? 2.6 : 1.7));
+    this.cam.x += (this.camTo.x - this.cam.x) * k;
+    this.cam.y += (this.camTo.y - this.cam.y) * k;
+    this.cam.z += (this.camTo.z - this.cam.z) * k;
+
+    const eyes = this.attention && this.now < this.attention.until ? this.attention.ids.map((i) => this.pos(i)) : null;
+    for (const n of [...this.nodes.values()]) {
+      const p = P(s, n.id);
+      const spring = (x: number, v: number, t: number, st: number, dm: number) => v + ((t - x) * st - v * dm) * dt;
+      n.vx = spring(n.x, n.vx, n.tx, 34, 8);
+      n.vy = spring(n.y, n.vy, n.ty, 34, 8);
+      n.x += n.vx * dt;
+      n.y += n.vy * dt;
+      if (n.scale < 0) n.scale = Math.min(0, n.scale + dt * 1.5);
+      else { n.vs = spring(n.scale, n.vs, n.ts, 170, 13); n.scale = Math.max(0, n.scale + n.vs * dt); }
+      n.vr = spring(n.rot, n.vr, 0, 90, 8);
+      n.rot += n.vr * dt + n.vx * 0.00006;
+      n.alpha += (n.ta - n.alpha) * (1 - Math.exp(-dt * 3));
+      if (n.ta === 0 && n.alpha < 0.03) { this.nodes.delete(n.id); this.grown.delete(n.id); continue; }
+      const gone = p.died !== null && !this.undead.has(n.id);
+      n.stone += ((gone ? 1 : 0) - n.stone) * (1 - Math.exp(-dt * 2.2));
+      n.bars += ((p.standing === "jail" && !gone ? 1 : 0) - n.bars) * (1 - Math.exp(-dt * 7));
+      n.flash = Math.max(0, n.flash - dt * 2.4);
+      if (n.split > 0) n.split = Math.max(0, n.split - dt * 0.42);
+      if (n.ghost > 0) n.ghost = Math.max(0, n.ghost - dt * 0.3);
+      if (n.exprFor > 0 && (n.exprFor -= dt) <= 0) n.expr = null;
+      // Eyes: at the scandal if there is one, then at whoever is on their mind.
+      const look = eyes ? eyes.find((q) => q !== n) ?? null : this.onMind(n.id);
+      const tx = look ? clamp((look.x - n.x) / 130, -1, 1) : Math.sin(this.now * 0.31 + n.id * 2.1) > 0.55 ? Math.sign(Math.sin(n.id * 7 + Math.floor(this.now * 0.1))) * 0.8 : 0;
+      const ty = look ? clamp((look.y - n.y) / 130, -1, 1) : 0;
+      n.gx += (tx - n.gx) * (1 - Math.exp(-dt * 9));
+      n.gy += (ty - n.gy) * (1 - Math.exp(-dt * 9));
+      if ((n.blinkAt -= dt) < -0.13) n.blinkAt = 1.6 + Math.random() * 5;
+    }
+    for (const o of [...this.crests.values()]) {
+      const sp = (x: number, v: number, t: number) => v + ((t - x) * 34 - v * 8) * dt;
+      o.vx = sp(o.x, o.vx, o.tx); o.x += o.vx * dt;
+      o.vy = sp(o.y, o.vy, o.ty); o.y += o.vy * dt;
+      o.vs += ((o.ts - o.scale) * 150 - o.vs * 11) * dt;
+      o.scale = Math.max(0, o.scale + o.vs * dt);
+      o.vr += (-o.rot * 90 - o.vr * 7) * dt;
+      o.rot += o.vr * dt;
+      const fallen = H(s, o.id).fallen !== null && !s.people.some((p) => p.house === o.id && this.undead.has(p.id));
+      o.crack += ((fallen ? 1 : 0) - o.crack) * (1 - Math.exp(-dt * 2));
+      if (o.ts === 0 && o.scale < 0.02) this.crests.delete(o.id);
+    }
+    for (const [k2, v] of this.grown) if (v < 1) this.grown.set(k2, Math.min(1, v + dt * 0.95));
+    for (const [k2, v] of this.tied) if (v < 1) this.tied.set(k2, Math.min(1, v + dt * 0.7));
+    for (const h of livingHouses(s)) { const v = this.power.get(h.id) ?? 0; this.power.set(h.id, v + (h.power - v) * (1 - Math.exp(-dt * 2))); }
+    this.moveCrown(dt);
+    this.fx.step(dt);
+  }
+
+  private onMind(id: Id): Pt | null {
+    for (const t of this.realm!.threads) {
+      if (t.kind === "plot" && t.by === id) return this.nodes.get(t.victim) ?? null;
+      if (t.kind === "affair" && (t.a === id || t.b === id)) return this.nodes.get(t.a === id ? t.b : t.a) ?? null;
+      if (t.kind === "courtship") {
+        if (t.suitors.some((q) => q.who === id)) return this.nodes.get(t.target) ?? null;
+        if (t.target === id && t.suitors.length) return this.nodes.get([...t.suitors].sort((a, b) => b.score - a.score)[0].who) ?? null;
+      }
+    }
+    return null;
+  }
+
+  // ---- the crown -----------------------------------------------------------
+
+  private crownSeat(): Pt {
+    const cr = this.crown;
+    const s = this.realm!;
+    if (cr.mode === "float") {
+      const w = threadsOf(s, "war").find((t) => !this.hiddenThreads.has(t.id));
+      if (w && w.sides.length > 1) {
+        // It drifts towards whoever is winning. This is the whole war in one object.
+        const sum = w.sides.reduce((a, z) => a + z.str ** 2, 0);
+        let x = 0, y = 0;
+        for (const z of w.sides) { const p = this.pos(z.claimant); x += (p.x * z.str ** 2) / sum; y += (p.y * z.str ** 2) / sum; }
+        return { x, y: y - 96 };
+      }
+    }
+    if (cr.holder === null) return { x: this.cam.x, y: this.cam.y - 100 };
+    const p = this.pos(cr.holder);
+    return { x: p.x, y: p.y - (cr.mode === "float" ? 110 : 40) };
+  }
+  sendCrown(id: Id, secs: number, land: () => void) {
+    const c = this.crown;
+    c.from = { x: c.x, y: c.y };
+    c.holder = id;
+    c.mode = "fly";
+    c.k = 0;
+    c.dur = secs;
+    c.land = land;
+  }
+  private moveCrown(dt: number) {
+    const c = this.crown, seat = this.crownSeat();
+    if (c.mode === "fly") {
+      c.k = Math.min(1, c.k + dt / c.dur);
+      const e = easeInOut(c.k), d = Math.hypot(seat.x - c.from.x, seat.y - c.from.y);
+      c.x = c.from.x + (seat.x - c.from.x) * e;
+      c.y = c.from.y + (seat.y - c.from.y) * e - Math.sin(e * Math.PI) * Math.min(220, 70 + d * 0.3);
+      c.rot = Math.sin(e * Math.PI) * (seat.x > c.from.x ? 1 : -1) * 0.9 + e * 6.283 * Math.sign(seat.x - c.from.x || 1);
+      if (Math.random() < 0.7) this.fx.emit("star", c.x, c.y - 10, 1, { colours: [GOLD, "#fff3c4"], speed: 30, life: 0.8, size: 5 });
+      if (c.k >= 1) { c.mode = "on"; c.rot = 0; c.land?.(); c.land = null; }
+      return;
+    }
+    const n = c.holder !== null ? this.nodes.get(c.holder) : undefined;
+    const k = 1 - Math.exp(-dt * (c.mode === "on" ? 22 : 2.2));
+    c.x += (seat.x - c.x) * k;
+    c.y += (seat.y + (c.mode === "float" ? Math.sin(this.now * 1.7) * 9 : 0) - c.y) * k;
+    c.rot += ((c.mode === "float" ? Math.sin(this.now * 1.1) * 0.16 : (n?.rot ?? 0) - 0.09) - c.rot) * (1 - Math.exp(-dt * 6));
+  }
+
+  // ---- drawing -------------------------------------------------------------
+
+  private draw() {
+    const c = this.c, s = this.realm!;
+    const { dark, sick, gold } = this.mood;
+    const paper = mix(mix(mix(CREAM, "#c9d2a0", sick * 0.75), "#fff0c0", gold * 0.6), "#1a1210", dark);
+    const faint = mix(INK, CREAM, dark);
+    c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    c.fillStyle = paper;
+    c.fillRect(0, 0, this.w, this.h);
+    const sh = this.fx.shake;
+    const sx = sh ? (Math.random() - 0.5) * sh : 0, sy = sh ? (Math.random() - 0.5) * sh : 0;
+    this.drawPaper(c, faint, paper, dark);
+    c.save();
+    c.translate(this.w / 2 + sx, this.h / 2 + sy);
+    c.scale(this.cam.z, this.cam.z);
+    c.translate(-this.cam.x, -this.cam.y);
+
+    this.drawBranches(c, paper, dark);
+    this.drawCouples(c, dark);
+    this.drawUndercurrents(c, dark);
+    for (const o of this.crests.values()) this.drawCrest(c, o, dark);
+    this.fx.drawBits(c, false);
+    const order = [...this.nodes.values()].sort((a, b) => a.y - b.y);
+    const v = this.view(90);
+    for (const n of order) if (n.x > v.x1 && n.x < v.x2 && n.y > v.y1 && n.y < v.y2) this.drawNode(c, n, dark);
+    this.drawTies(c);
+    this.drawThreadsAbove(c);
+    this.fx.drawActs(c, false);
+    this.drawCrownNow(c);
+    this.fx.drawBits(c, true);
+    c.restore();
+    this.fx.drawActs(c, true);
+    this.drawBanners(c, s, dark);
+  }
+  private view(pad: number) {
+    const a = this.toWorld(0, 0), b = this.toWorld(this.w, this.h);
+    return { x1: a.x - pad, y1: a.y - pad, x2: b.x + pad, y2: b.y + pad };
+  }
+
+  private drawPaper(c: C, faint: string, paper: string, dark: number) {
+    const s = this.realm!, z = this.cam.z;
+    const step = PX_YEAR * (z < 0.55 ? 10 : 5) * z;
+    const yOf = (w: number) => (w - this.cam.y) * z + this.h / 2, xOf = (w: number) => (w - this.cam.x) * z + this.w / 2;
+    const nowY = yOf(yearY(this.month));
+    c.lineWidth = 1;
+    c.strokeStyle = alpha(faint, 0.085);
+    c.beginPath();
+    const x0 = ((xOf(0) % step) + step) % step;
+    for (let x = x0; x < this.w; x += step) { c.moveTo(Math.round(x) + 0.5, 0); c.lineTo(Math.round(x) + 0.5, Math.min(this.h, nowY)); }
+    const y0 = ((yOf(0) % step) + step) % step;
+    for (let y = y0; y < Math.min(this.h, nowY); y += step) { c.moveTo(0, Math.round(y) + 0.5); c.lineTo(this.w, Math.round(y) + 0.5); }
+    c.stroke();
+    // Decades, huge and faint, as if printed on the sheet.
+    const size = clamp(150 * z, 54, 130);
+    c.font = `${size}px ${DISPLAY}`;
+    c.textBaseline = "top";
+    const decade = PX_YEAR * 10 * z, every = decade < size * 0.95 ? 20 : 10;
+    const first = Math.floor((((0 - this.h / 2) / z + this.cam.y) / PX_YEAR) / every) * every;
+    for (let y = first; yOf(y * PX_YEAR) < Math.min(this.h, nowY); y += every) {
+      const py = yOf(y * PX_YEAR);
+      c.fillStyle = alpha(faint, 0.06);
+      c.fillText(String(s.startYear + y), 14, py + 4);
+      c.fillStyle = alpha(faint, 0.22);
+      c.fillRect(0, Math.round(py), this.w, 1.5);
+    }
+    // The unwritten part of the page.
+    if (nowY < this.h) {
+      c.fillStyle = mix(paper, dark > 0.5 ? "#000000" : "#d3ccbd", 0.55);
+      c.fillRect(0, nowY, this.w, this.h - nowY);
+      c.fillStyle = alpha(faint, 0.16);
+      for (let y = nowY + 18; y < this.h; y += 22) for (let x = ((xOf(0) % 22) + 22) % 22 + (Math.round((y - nowY) / 22) % 2 ? 11 : 0); x < this.w; x += 22) c.fillRect(x, y, 2, 2);
+      c.beginPath();
+      for (let x = 0; x <= this.w; x += 14) c.lineTo(x, nowY + Math.sin(x * 0.045 + this.now * 1.2) * 1.4);
+      c.lineWidth = 4;
+      c.strokeStyle = mix(INK, GOLD, 0.25 + dark * 0.75);
+      c.stroke();
+    }
+  }
+
+  /** Points along a branch, from the parent's side to the child's head. */
+  private path(b: Branch): Pt[] | null {
+    const s = this.realm!;
+    const n = this.nodes.get(b.child);
+    if (!n) return null;
+    let from: Pt | undefined;
+    if (b.crest !== null) { const o = this.crests.get(b.crest); from = o && { x: o.x, y: o.y + 34 }; }
+    else if (b.union !== null) {
+      const u = s.unions[b.union], p = this.nodes.get(u.a), q = this.nodes.get(u.b);
+      if (p && q) from = { x: p.x + Math.sign(q.x - p.x) * 49, y: (p.y + q.y) / 2 + 4 };
+    }
+    if (!from && b.from !== null) { const p = this.nodes.get(b.from); from = p && { x: p.x, y: p.y + 40 }; }
+    if (!from) return null;
+    const end = { x: n.x, y: n.y - 30 };
+    const dy = end.y - from.y;
+    const sway = this.fx.calm ? 0 : Math.sin(this.now * 0.7 + b.child * 1.7) * 3.2;
+    const reach = Math.max(46, Math.abs(dy) * 0.55);
+    const a1 = { x: from.x + sway * 0.4, y: from.y + reach }, a2 = { x: end.x + sway, y: end.y - reach };
+    const pts: Pt[] = [];
+    const N = b.far ? 26 : 16;
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, m = 1 - t;
+      pts.push({
+        x: m * m * m * from.x + 3 * m * m * t * a1.x + 3 * m * t * t * a2.x + t * t * t * end.x,
+        y: m * m * m * from.y + 3 * m * m * t * a1.y + 3 * m * t * t * a2.y + t * t * t * end.y,
+      });
+    }
+    return pts;
+  }
+  private trace(c: C, pts: Pt[], k = 1) {
+    const last = (pts.length - 1) * clamp(k);
+    c.beginPath();
+    c.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i <= Math.floor(last); i++) c.lineTo(pts[i].x, pts[i].y);
+    const f = last % 1, i = Math.floor(last);
+    if (f > 0 && pts[i + 1]) c.lineTo(pts[i].x + (pts[i + 1].x - pts[i].x) * f, pts[i].y + (pts[i + 1].y - pts[i].y) * f);
+  }
+  along(pts: Pt[], k: number): Pt {
+    const f = clamp(k) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), t = f - i;
+    return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * t, y: pts[i].y + (pts[i + 1].y - pts[i].y) * t };
+  }
+
+  private drawBranches(c: C, paper: string, dark: number) {
+    const s = this.realm!, L = this.layout!;
+    const heirPath = new Set<Id>();
+    const top = s.monarch;
+    if (top !== null && this.line.length) {
+      // The road the crown will take: from monarch down to the heir.
+      for (let id: Id | null = this.line[0], i = 0; id !== null && id !== top && i < 6; i++) { heirPath.add(id); const b = L.branches.find((q) => q.child === id); id = b ? (b.from ?? null) : null; const p = id !== null ? P(s, id) : null; if (p && p.id !== top && s.unions.some((u) => (u.a === p.id && u.b === top) || (u.b === p.id && u.a === top))) break; }
+    }
+    const drawn: { b: Branch; pts: Pt[]; col: string; w: number; k: number; a: number }[] = [];
+    for (const b of L.branches) {
+      const pts = this.path(b);
+      if (!pts) continue;
+      const n = this.nodes.get(b.child)!, p = P(s, b.child);
+      const live = this.fertile.has(b.child);
+      const hc = HOUSE_COLOURS[H(s, p.house).color];
+      const focus = this.house === null || p.house === this.house;
+      const col = mix(hc.main, mix("#b3aa98", "#4b423c", dark), live ? 0 : 0.8);
+      drawn.push({ b, pts, col, w: b.far ? 2.6 : live ? 5.5 : 3.2, k: this.grown.get(b.child) ?? 0, a: n.alpha * (b.far ? 0.62 : 1) * (focus ? 1 : 0.22) });
+    }
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    for (const d of drawn) if (d.k > 0) {
+      c.globalAlpha = d.a;
+      if (d.b.far) c.setLineDash([]);
+      this.trace(c, d.pts, d.k);
+      c.lineWidth = d.w + 4.5;
+      c.strokeStyle = d.b.far ? paper : mix(INK, "#000000", dark);
+      c.stroke();
+    }
+    for (const d of drawn) if (d.k > 0) {
+      c.globalAlpha = d.a;
+      const p = P(s, d.b.child);
+      if (p.bastard || p.standing === "exile" || p.disinherited) c.setLineDash([9, 9]);
+      this.trace(c, d.pts, d.k);
+      c.lineWidth = d.w;
+      c.strokeStyle = d.col;
+      c.stroke();
+      c.setLineDash([]);
+      if (heirPath.has(d.b.child) && d.k >= 1 && this.crown.mode === "on") {
+        for (let i = 0; i < 3; i++) {
+          const q = this.along(d.pts, (this.now * 0.42 + i / 3) % 1);
+          c.fillStyle = GOLD;
+          c.strokeStyle = INK;
+          c.lineWidth = 1.5;
+          c.beginPath();
+          c.moveTo(q.x, q.y - 5.5); c.lineTo(q.x + 4.5, q.y); c.lineTo(q.x, q.y + 5.5); c.lineTo(q.x - 4.5, q.y);
+          c.closePath();
+          c.fill();
+          c.stroke();
+        }
+      }
+      if (d.k < 1) { const q = this.along(d.pts, d.k); c.fillStyle = CREAM; c.beginPath(); c.arc(q.x, q.y, 5, 0, 6.283); c.fill(); }
+    }
+    c.globalAlpha = 1;
+    // Where a line stopped, a bare twig.
+    for (const [id, count] of L.twigs) {
+      const n = this.nodes.get(id);
+      if (!n) continue;
+      c.strokeStyle = mix("#a79d8a", "#5a4f47", dark);
+      c.lineWidth = 2.4;
+      c.globalAlpha = n.alpha;
+      for (let i = 0; i < Math.min(4, count); i++) {
+        const x = n.x - 24 + i * 9, y = n.y + 56, l = 13 + hash(id, i) * 10;
+        c.beginPath();
+        c.moveTo(x, y); c.lineTo(x - 2 + hash(i, id) * 4, y + l * 0.6); c.lineTo(x - 5 + hash(i, id, 2) * 10, y + l);
+        c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  /** Marriage is a cord plaited from both houses. How tight depends on them. */
+  private drawCouples(c: C, dark: number) {
+    const s = this.realm!;
+    for (const u of this.layout!.couples) {
+      const a = this.nodes.get(u.a), b = this.nodes.get(u.b);
+      if (!a || !b || a.scale <= 0.05 || b.scale <= 0.05) continue;
+      const k = this.tied.get(u.id) ?? 1;
+      const dir = Math.sign(b.x - a.x) || 1, x1 = a.x + dir * 30, x2 = b.x - dir * 30, len = x2 - x1;
+      const over = u.end !== null && !this.undead.has(u.a) && !this.undead.has(u.b);
+      const cols = [a, b].map((n) => mix(HOUSE_COLOURS[H(s, P(s, n.id).house).color].main, mix("#a79d8a", "#5a4f47", dark), over ? 0.75 : 0));
+      const amp = 4.5 + (1 - u.love) * 7, turns = Math.max(1, Math.round((Math.abs(len) / 38) * (0.7 + u.love)));
+      c.globalAlpha = Math.min(a.alpha, b.alpha) * (this.house === null ? 1 : 0.4);
+      for (const w of [0, 1]) for (let half = 0; half < turns; half++) {
+        for (const strand of (half % 2 ? [0, 1] : [1, 0])) {
+          c.beginPath();
+          for (let i = 0; i <= 6; i++) {
+            const t = ((half + i / 6) / turns) * k;
+            c.lineTo(x1 + len * t, a.y + (b.y - a.y) * t + Math.sin(((half + i / 6)) * Math.PI) * amp * (strand ? 1 : -1) * (half % 2 ? -1 : 1));
+          }
+          c.lineWidth = w ? 4.4 : 7.6;
+          c.strokeStyle = w ? cols[strand] : INK;
+          c.stroke();
+        }
+      }
+      c.globalAlpha = 1;
+    }
+  }
+
+  private drawCrest(c: C, o: Crest, dark: number) {
+    if (o.scale <= 0.01) return;
+    const s = this.realm!, h = H(s, o.id), col = HOUSE_COLOURS[h.color];
+    c.save();
+    c.globalAlpha = this.house === null || this.house === o.id ? 1 : 0.35;
+    c.translate(o.x, o.y);
+    c.rotate(o.rot);
+    c.scale(o.scale * 0.84, o.scale * 0.84);
+    const main = mix(col.main, "#8d867a", o.crack * 0.85), dk = mix(col.dark, "#5c574e", o.crack * 0.85);
+    const shield = (dx: number, dy: number) => { c.beginPath(); c.moveTo(-38 + dx, -42 + dy); c.lineTo(38 + dx, -42 + dy); c.lineTo(38 + dx, 4 + dy); c.lineTo(24 + dx, 28 + dy); c.lineTo(dx, 44 + dy); c.lineTo(-24 + dx, 28 + dy); c.lineTo(-38 + dx, 4 + dy); c.closePath(); };
+    shield(5, 5); c.fillStyle = dark > 0.5 ? "#000" : INK; c.fill();
+    c.save();
+    shield(0, 0); c.clip();
+    c.fillStyle = main; c.fillRect(-40, -44, 80, 90);
+    c.save(); c.translate(-40, -44); c.scale(0.8, 0.9); drawField(c, h.pattern, mix(main, dk, 0.45)); c.restore();
+    c.translate(-31, -38); c.scale(0.62, 0.62); drawSigil(c, h.sigil, CREAM, dk);
+    c.restore();
+    shield(0, 0); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
+    if (o.crack > 0.1) {
+      c.globalAlpha *= o.crack; c.lineWidth = 4;
+      c.beginPath(); c.moveTo(6, -44); c.lineTo(-6, -20); c.lineTo(9, -4); c.lineTo(-8, 16); c.lineTo(3, 44); c.stroke();
+      c.globalAlpha = 1;
+    }
+    this.tag(c, h.name.toUpperCase(), 0, 56, INK, CREAM, 13, 110);
+    c.restore();
+  }
+
+  private tag(c: C, text: string, x: number, y: number, bg: string, fg: string, size: number, max: number, extra = "") {
+    c.font = `${size}px ${DISPLAY}`;
+    c.textBaseline = "middle";
+    let w = c.measureText(text).width;
+    if (w > max) { size *= max / w; c.font = `${size}px ${DISPLAY}`; w = max; }
+    const small = extra ? size * 0.88 : 0;
+    let ew = 0;
+    if (extra) { c.save(); c.font = `700 ${small}px ${MONO}`; ew = c.measureText(extra).width + 5; c.restore(); }
+    const W = w + ew + 10, hh = size * 1.55;
+    c.fillStyle = bg;
+    c.fillRect(x - W / 2, y - hh / 2, W, hh);
+    c.fillStyle = fg;
+    c.textAlign = "left";
+    c.fillText(text, x - W / 2 + 5, y + size * 0.05);
+    if (extra) { c.font = `700 ${small}px ${MONO}`; c.globalAlpha *= 0.72; c.fillText(extra, x - W / 2 + 5 + w + 5, y + size * 0.05); c.globalAlpha /= 0.72; }
+  }
+
+  faceOf(p: Person, expr: Expr): Face {
+    const s = this.realm!;
+    const dress: Dress = p.standing === "cloister" ? "cloister" : this.crown.holder === p.id && this.crown.mode !== "float" || (p.crowned !== null && p.id === this.crown.holder) ? "royal"
+      : p.returned !== undefined && s.t - p.returned < 60 ? "stranger" : this.line[0] === p.id && p.died === null ? "heir" : "noble";
+    return { genes: p.genes, sex: p.sex, age: ageOf(s, p), colour: HOUSE_COLOURS[H(s, p.house).color], pattern: H(s, p.house).pattern, expr, dress, scar: p.scar, seed: p.id };
+  }
+  private sprite(f: Face, id: Id): HTMLCanvasElement {
+    const bucket = f.age < 3 ? 0 : f.age < 16 ? 1 + Math.floor(f.age / 3) : f.age < 48 ? 9 : 10 + Math.floor((f.age - 48) / 4);
+    const key = `${id}|${bucket}|${f.expr}|${f.dress}|${f.scar}|${f.colour.main}|${Math.round(f.genes.nose * 99)}`;
+    let v = this.sprites.get(key);
+    if (v) { this.sprites.delete(key); this.sprites.set(key, v); return v; }
+    v = document.createElement("canvas");
+    const z = 176;
+    v.width = v.height = z;
+    const c = v.getContext("2d")!;
+    c.scale(z / 100, z / 100);
+    drawFace(c, f);
+    this.sprites.set(key, v);
+    if (this.sprites.size > 260) this.sprites.delete(this.sprites.keys().next().value!);
+    return v;
+  }
+
+  private mind(p: Person): Expr {
+    const s = this.realm!;
+    if (p.standing === "jail") return "grief";
+    for (const t of s.threads) {
+      if (t.kind === "illness" && t.who === p.id) return "ill";
+      if (t.kind === "plot" && (t.by === p.id || t.allies.includes(p.id)) && !this.hiddenThreads.has(t.id)) return "sly";
+      if (t.kind === "affair" && (t.a === p.id || t.b === p.id)) return "love";
+      if (t.kind === "courtship" && t.suitors.some((q) => q.who === p.id)) return "love";
+      if (t.kind === "war" && t.sides.some((q) => q.claimant === p.id)) return "angry";
+    }
+    if (ageOf(s, p) < 14) return hash(p.id, Math.floor(s.t / 30)) > 0.4 ? "glad" : "calm";
+    const g = s.bonds.find((b) => b.a === p.id && b.kind === "grudge" && b.str > 0.72);
+    if (g && hash(p.id, Math.floor(s.t / 20)) > 0.5) return "angry";
+    return "calm";
+  }
+
+  private drawNode(c: C, n: Node, dark: number) {
+    if (n.scale <= 0.01) return;
+    const s = this.realm!, p = P(s, n.id);
+    const king = this.crown.holder === n.id && this.crown.mode !== "float";
+    const gone = n.stone > 0.5;
+    const f = this.faceOf(p, gone && n.split === 0 ? "dead" : n.expr ?? this.mind(p));
+    const img = this.sprite(f, n.id);
+    const size = king ? 80 : FACE;
+    const bob = this.fx.calm || gone ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3;
+    c.save();
+    const focus = this.house === null || p.house === this.house;
+    c.globalAlpha = n.alpha * (focus ? 1 : 0.25) * (1 - n.stone * 0.22);
+    c.translate(n.x, n.y + bob);
+    c.rotate(n.rot);
+    const sc = n.scale * (1 - n.stone * 0.14) * (this.hover === n.id || this.selected === n.id ? 1.07 : 1);
+    c.scale(sc, sc);
+    const r = size / 2;
+
+    if (king && this.mood.dark < 0.5) this.rays(c, r);
+    // Hard offset shadow: gold for the crown, ink for the rest.
+    c.fillStyle = king ? GOLD : p.id === this.selected ? CREAM : dark > 0.5 ? "#000000" : INK;
+    c.fillRect(-r + 5, -r + 5, size, size);
+    if (n.split > 0) this.drawSplit(c, img, f, n, r, size);
+    else {
+      c.save();
+      if (n.stone > 0.05) c.filter = `grayscale(${Math.round(n.stone * 92)}%) contrast(${100 - Math.round(n.stone * 12)}%)`;
+      c.drawImage(img, -r, -r, size, size);
+      c.filter = "none";
+      c.beginPath(); c.rect(-r, -r, size, size); c.clip();
+      c.translate(-r, -r);
+      c.scale(size / 100, size / 100);
+      const b = n.blinkAt < 0 ? 1 : 0;
+      drawEyes(c, f, n.gx, n.gy, b);
+      c.restore();
+    }
+    if (n.bars > 0.02) {
+      c.save();
+      c.beginPath(); c.rect(-r, -r, size, size); c.clip();
+      c.fillStyle = INK;
+      const drop = (1 - n.bars) * -size;
+      for (let i = 0; i < 4; i++) { const x = -r + 6 + i * (size - 12) / 3 - 2.5; c.fillStyle = INK; c.fillRect(x, -r + drop, 6, size); c.fillStyle = "#77736a"; c.fillRect(x + 1.2, -r + drop, 1.8, size); }
+      c.fillStyle = INK; c.fillRect(-r, -r + 12 + drop, size, 6); c.fillRect(-r, r - 18 + drop, size, 6);
+      c.restore();
+    }
+    if (n.flash > 0) { c.fillStyle = alpha(n.flashColour, n.flash * 0.75); c.fillRect(-r, -r, size, size); }
+    c.lineWidth = king ? 4 : 3;
+    c.strokeStyle = INK;
+    if (p.standing === "exile" && !gone) c.setLineDash([7, 6]);
+    c.strokeRect(-r, -r, size, size);
+    c.setLineDash([]);
+    if (king) { c.lineWidth = 2; c.strokeStyle = GOLD; c.strokeRect(-r + 4, -r + 4, size - 8, size - 8); }
+
+    // Name plate. Grows as the camera pulls back, so it stays legible.
+    const fs = clamp(8.2 / this.cam.z, 10.5, 15.5);
+    const born = s.startYear + Math.floor(p.born / 12);
+    if (gone) this.tag(c, p.crowned !== null ? called(p) : p.name, 0, r + 12, mix("#cfc7b8", "#3a322d", dark), mix("#5f594d", "#a59b8c", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
+    else this.tag(c, called(p), 0, r + 13, king ? GOLD : INK, king ? "#2a1e02" : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
+    this.badges(c, p, n, r, gone);
+    c.restore();
+
+    if (n.ghost > 0) { c.save(); c.globalAlpha = Math.sin(Math.min(1, n.ghost) * Math.PI) * 0.55; c.translate(n.x, n.y); c.restore(); }
+  }
+
+  private rays(c: C, r: number) {
+    c.save();
+    c.rotate(this.now * 0.12);
+    c.globalAlpha *= 0.26;
+    c.fillStyle = GOLD;
+    for (let i = 0; i < 12; i++) {
+      c.rotate(6.283 / 12);
+      c.beginPath(); c.moveTo(-5, -r * 0.6); c.lineTo(5, -r * 0.6); c.lineTo(i % 2 ? 11 : 15, -r - (i % 2 ? 22 : 36)); c.lineTo(i % 2 ? -11 : -15, -r - (i % 2 ? 22 : 36)); c.fill();
+    }
+    c.restore();
+  }
+
+  private drawSplit(c: C, img: HTMLCanvasElement, f: Face, n: Node, r: number, size: number) {
+    const k = clamp((1 - n.split) * 2.6), e = k * k;
+    for (const top of [false, true]) {
+      c.save();
+      if (top) { c.translate(e * 46, e * 34); c.rotate(e * 0.85); }
+      c.beginPath();
+      if (top) { c.moveTo(-r - 3, -r - 3); c.lineTo(r + 3, -r - 3); c.lineTo(r + 3, r * 0.3); c.lineTo(-r - 3, r * 0.62); }
+      else { c.moveTo(-r - 3, r * 0.62); c.lineTo(r + 3, r * 0.3); c.lineTo(r + 3, r + 3); c.lineTo(-r - 3, r + 3); }
+      c.closePath();
+      c.clip();
+      c.globalAlpha *= top ? 1 - clamp((k - 0.8) * 5) * 0.4 : 1;
+      c.drawImage(img, -r, -r, size, size);
+      c.save(); c.translate(-r, -r); c.scale(size / 100, size / 100); drawEyes(c, { ...f, expr: "fear" }, 0, -0.6, 0); c.restore();
+      c.lineWidth = 3; c.strokeStyle = INK; c.strokeRect(-r, -r, size, size);
+      c.restore();
+    }
+    c.lineWidth = 5; c.strokeStyle = BLOOD;
+    c.beginPath(); c.moveTo(-r, r * 0.62); c.lineTo(r, r * 0.3); c.stroke();
+  }
+
+  private badge(c: C, icon: IconName, x: number, y: number, bg: string, fg: string, size = 22) {
+    c.fillStyle = INK; c.fillRect(x - size / 2 - 2, y - size / 2 - 2, size + 4, size + 4);
+    c.fillStyle = bg; c.fillRect(x - size / 2, y - size / 2, size, size);
+    this.fx.icon(c, icon, x, y, size * 0.72, fg, 0, null);
+  }
+  private badges(c: C, p: Person, n: Node, r: number, gone: boolean) {
+    const s = this.realm!;
+    if (gone) { if (p.how) this.badge(c, DEATH_ICON[p.how], r - 3, r - 6, INK, mix(CREAM, "#8d867a", 0.2), 19); return; }
+    const rank = this.line.indexOf(n.id);
+    if (rank >= 0 && rank < 3 && this.crown.mode === "on") {
+      c.save();
+      c.translate(-r + 1, -r + 1);
+      c.rotate(-0.12);
+      const z = rank === 0 ? 25 : 20;
+      c.fillStyle = INK; c.fillRect(-z / 2 - 2, -z / 2 - 2, z + 4, z + 4);
+      c.fillStyle = rank === 0 ? GOLD : CREAM; c.fillRect(-z / 2, -z / 2, z, z);
+      c.fillStyle = INK; c.font = `${z * 0.72}px ${DISPLAY}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(rank + 1), 0, 1.5);
+      c.restore();
+    }
+    let y = r - 6;
+    const put = (i: IconName, bg: string, fg: string) => { this.badge(c, i, r - 2, y, bg, fg); y -= 26; };
+    if (p.standing === "exile") put("boat", CREAM, INK);
+    if (p.returned !== undefined) put("question", LOVE, INK);
+    for (const t of s.threads) {
+      if (t.kind === "pregnancy" && t.mother === n.id) { c.save(); c.translate(0, Math.sin(this.now * 5) * 1.6); put("cradle", CREAM, INK); c.restore(); }
+      if (t.kind === "illness" && t.who === n.id) this.candle(c, r + 11, r, 1 - t.progress);
+      if (t.kind === "regency" && t.regent === n.id) put("hands", GOLD, INK);
+    }
+  }
+  /** A life, burning down. */
+  private candle(c: C, x: number, base: number, left: number) {
+    const h = 8 + left * 40;
+    c.lineWidth = 2.5; c.strokeStyle = INK;
+    c.fillStyle = CREAM; c.fillRect(x - 5, base - h, 10, h); c.strokeRect(x - 5, base - h, 10, h);
+    c.fillStyle = "#cbbf9f"; c.fillRect(x + 1, base - h + 1, 3, h - 2);
+    c.fillStyle = INK; c.fillRect(x - 9, base, 18, 5);
+    const f = 1 + Math.sin(this.now * 17 + x) * 0.14, w = Math.sin(this.now * 9) * 1.5;
+    for (const [k, col] of [[1, "#ff7a2a"], [0.55, "#ffe27a"]] as [number, string][]) {
+      c.fillStyle = col;
+      c.beginPath(); c.moveTo(x - 5 * k, base - h - 5); c.quadraticCurveTo(x - 6 * k, base - h - 11 * k, x + w, base - h - 5 - 16 * k * f); c.quadraticCurveTo(x + 6 * k, base - h - 11 * k, x + 5 * k, base - h - 5); c.quadraticCurveTo(x, base - h, x - 5 * k, base - h - 5); c.fill();
+      if (k === 1) c.stroke();
+    }
+  }
+
+  // ---- what is going on between people --------------------------------------
+
+  private arc(a: Pt, b: Pt, lift: number, n = 28): Pt[] {
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+    const m = { x: (a.x + b.x) / 2 + (dy / d) * lift, y: (a.y + b.y) / 2 - (dx / d) * lift };
+    return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, k = 1 - t; return { x: k * k * a.x + 2 * k * t * m.x + t * t * b.x, y: k * k * a.y + 2 * k * t * m.y + t * t * b.y }; });
+  }
+  fuse(t: Extract<Thread, { kind: "plot" }>): Pt[] | null {
+    const a = this.nodes.get(t.by), b = this.nodes.get(t.victim);
+    if (!a || !b) return null;
+    const d = Math.hypot(b.x - a.x, b.y - a.y);
+    const pts = this.arc({ x: a.x, y: a.y + 20 }, { x: b.x - 40, y: b.y + 12 }, (hash(t.id) > 0.5 ? 1 : -1) * Math.min(110, 34 + d * 0.16), 34);
+    return pts.map((p, i) => ({ x: p.x + Math.sin(i * 0.9 + t.id) * 5, y: p.y + Math.cos(i * 0.8 + t.id) * 5 }));
+  }
+
+  private drawUndercurrents(c: C, dark: number) {
+    const s = this.realm!;
+    c.lineCap = "round";
+    // A child's real father, known only to a few and to you.
+    for (const x of s.secrets) {
+      if (x.kind !== "bastard" || !x.open || x.other === null || this.unborn.has(x.subject)) continue;
+      const a = this.nodes.get(x.other), b = this.nodes.get(x.subject);
+      if (!a || !b || P(s, x.subject).died !== null) continue;
+      c.setLineDash([2, 9]); c.lineDashOffset = -this.now * 14; c.lineWidth = 3; c.strokeStyle = alpha(LOVE, 0.75);
+      this.trace(c, this.arc(a, b, 40)); c.stroke(); c.setLineDash([]);
+    }
+    for (const t of s.threads) {
+      if (this.hiddenThreads.has(t.id)) continue;
+      if (t.kind === "affair") {
+        const a = this.nodes.get(t.a), b = this.nodes.get(t.b);
+        if (!a || !b) continue;
+        for (const w of [0, 1]) {
+          const pts = this.arc(a, b, 46 + w * 9).map((p, i, xs) => ({ x: p.x, y: p.y + Math.sin(i * 0.55 + this.now * 3 + w * 3.1) * 7 * Math.sin((i / (xs.length - 1)) * Math.PI) }));
+          c.lineWidth = 3.4; c.strokeStyle = alpha(w ? LOVE : "#a81e52", 0.9); this.trace(c, pts); c.stroke();
+          if (w && Math.random() < 0.02) { const q = this.along(pts, 0.2 + Math.random() * 0.6); this.fx.emit("heart", q.x, q.y, 1, { colours: [LOVE], speed: 8, up: 26, life: 1.8, size: 8, front: false }); }
+        }
+      } else if (t.kind === "courtship") {
+        const b = this.nodes.get(t.target);
+        t.suitors.forEach((q, i) => {
+          const a = this.nodes.get(q.who);
+          if (!a || !b) return;
+          const col = HOUSE_COLOURS[H(s, P(s, q.who).house).color];
+          const pts = this.arc(a, b, (i % 2 ? -1 : 1) * (44 + i * 16));
+          c.setLineDash([5, 9]); c.lineWidth = 3; c.strokeStyle = alpha(mix(col.main, CREAM, dark * 0.4), 0.7); this.trace(c, pts); c.stroke(); c.setLineDash([]);
+          this.trace(c, pts, q.score); c.lineWidth = 9; c.strokeStyle = INK; c.stroke();
+          this.trace(c, pts, q.score); c.lineWidth = 5; c.strokeStyle = col.main; c.stroke();
+        });
+      } else if (t.kind === "regency") {
+        const a = this.nodes.get(t.regent), b = this.nodes.get(t.child);
+        if (!a || !b) continue;
+        c.setLineDash([12, 7]); c.lineDashOffset = -this.now * 10; c.lineWidth = 3.5; c.strokeStyle = GOLD_DARK; this.trace(c, this.arc(a, b, -40)); c.stroke(); c.setLineDash([]);
+      } else if (t.kind === "war") {
+        t.sides.forEach((side) => {
+          const b = this.nodes.get(side.claimant);
+          if (!b) return;
+          for (const h of side.houses) {
+            const head = headOf(s, h), a = head && this.nodes.get(head.id);
+            if (!a || a.id === b.id) continue;
+            c.setLineDash([16, 12]); c.lineDashOffset = -this.now * 46; c.lineWidth = 6; c.strokeStyle = HOUSE_COLOURS[H(s, h).color].main; this.trace(c, this.arc(a, b, 30)); c.stroke(); c.setLineDash([]);
+          }
+        });
+      }
+    }
+    c.lineDashOffset = 0;
+  }
+
+  /** Fuses and tokens ride above the portraits: they are the thing to worry about. */
+  private drawThreadsAbove(c: C) {
+    const s = this.realm!;
+    for (const t of s.threads) {
+      if (this.hiddenThreads.has(t.id)) continue;
+      if (t.kind === "courtship") {
+        const b = this.nodes.get(t.target);
+        t.suitors.forEach((q, i) => {
+          const a = this.nodes.get(q.who);
+          if (!a || !b) return;
+          const p = this.along(this.arc(a, b, (i % 2 ? -1 : 1) * (44 + i * 16)), q.score);
+          const beat = 1 + Math.max(0, Math.sin(this.now * 5 + i)) * 0.16;
+          this.fx.icon(c, q.score > 0.8 ? "ring" : "heart", p.x, p.y, 23 * beat, q.score > 0.8 ? GOLD : LOVE);
+        });
+      }
+      if (t.kind !== "plot") continue;
+      const pts = this.fuse(t);
+      if (!pts) continue;
+      const k = clamp(t.progress);
+      c.lineCap = "round";
+      this.trace(c, pts, 1); c.lineWidth = 7; c.strokeStyle = INK; c.stroke();
+      c.lineWidth = 3.6; c.strokeStyle = "#d8b98a"; c.stroke();
+      c.setLineDash([3, 6]); c.lineWidth = 3.6; c.strokeStyle = "#8a6238"; c.stroke(); c.setLineDash([]);
+      this.trace(c, pts, k); c.lineWidth = 7.4; c.strokeStyle = "#3b332d"; c.stroke(); c.lineWidth = 3; c.strokeStyle = "#6e6259"; c.stroke();
+      const e = pts[pts.length - 1];
+      this.bomb(c, e.x, e.y, k);
+      const q = this.along(pts, k);
+      const f = 1 + Math.random() * 0.5;
+      c.save(); c.translate(q.x, q.y); c.rotate(this.now * 7);
+      for (const [r, col] of [[13, "#ff7a2a"], [8, "#ffd84a"], [3.5, "#fffbe6"]] as [number, string][]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 12; i++) { const z = (i % 2 ? 0.42 : 1) * r * f; c.lineTo(Math.cos((i / 12) * 6.283) * z, Math.sin((i / 12) * 6.283) * z); } c.fill(); }
+      c.restore();
+      if (Math.random() < 0.5) this.fx.emit("spark", q.x, q.y, 1, { colours: ["#ffd84a", "#ff7a2a"], speed: 120, g: 160, life: 0.5, size: 3 });
+    }
+  }
+  private bomb(c: C, x: number, y: number, k: number) {
+    const j = k > 0.75 ? (Math.random() - 0.5) * (k - 0.7) * 9 : 0;
+    c.save(); c.translate(x + j, y + 10 + j);
+    c.fillStyle = INK; c.beginPath(); c.arc(0, 0, 13, 0, 6.283); c.fill();
+    c.fillStyle = "#3a3742"; c.beginPath(); c.arc(-1, -1, 9.500, 0, 6.283); c.fill();
+    c.fillStyle = "#8d8a99"; c.fillRect(-7, -6, 5, 3.500);
+    c.fillStyle = INK; c.fillRect(-4.500, -16, 9, 6);
+    c.lineWidth = 2; c.strokeStyle = alpha(CREAM, 0.85); c.beginPath(); c.arc(0, 0, 14, 0, 6.283); c.stroke();
+    c.restore();
+  }
+
+  /** Loves and grudges of whoever is selected or under the cursor. */
+  private drawTies(c: C) {
+    const s = this.realm!, id = this.hover ?? this.selected;
+    if (id === null) return;
+    const a = this.nodes.get(id);
+    if (!a) return;
+    for (const b of s.bonds) {
+      if ((b.a !== id && b.b !== id) || b.str < 0.25) continue;
+      const o = this.nodes.get(b.a === id ? b.b : b.a);
+      if (!o) continue;
+      const out = b.a === id, pts = this.arc(out ? a : o, out ? o : a, b.kind === "grudge" ? 34 : -34, 18);
+      const col = b.kind === "grudge" ? "#e0202e" : b.kind === "love" ? LOVE : "#2f9e6a";
+      const shape = b.kind === "grudge" ? pts.map((p, i) => (i % 2 && i < 18 ? { x: p.x + 5, y: p.y - 6 } : p)) : pts;
+      c.lineJoin = "miter";
+      this.trace(c, shape); c.lineWidth = 6 + b.str * 2; c.strokeStyle = INK; c.stroke();
+      this.trace(c, shape); c.lineWidth = 2 + b.str * 2.5; c.strokeStyle = col; c.stroke();
+      const e = this.along(pts, 0.72);
+      this.fx.icon(c, b.kind === "grudge" ? "dagger" : b.kind === "love" ? "heart" : "hands", e.x, e.y, 18, col);
+    }
+  }
+
+  private drawCrownNow(c: C) {
+    const cr = this.crown;
+    if (cr.mode === "none") return;
+    const n = cr.holder !== null ? this.nodes.get(cr.holder) : undefined;
+    if (cr.mode === "on" && (!n || n.scale <= 0.05)) return;
+    const s = this.realm!;
+    const col = cr.holder !== null ? HOUSE_COLOURS[H(s, P(s, cr.holder).house).color].main : BLOOD;
+    c.save();
+    c.translate(cr.x, cr.y);
+    if (cr.mode === "float") {
+      c.save(); c.rotate(this.now * 0.3); c.fillStyle = alpha(GOLD, 0.2);
+      for (let i = 0; i < 10; i++) { c.rotate(0.6283); c.beginPath(); c.moveTo(-3, 0); c.lineTo(3, 0); c.lineTo(17, -92); c.lineTo(-17, -92); c.fill(); }
+      c.restore();
+    }
+    c.rotate(cr.rot);
+    const z = cr.mode === "on" ? 46 * Math.min(1.3, n!.scale) : 64;
+    drawCrown(c, z, col);
+    c.restore();
+  }
+
+  // ---- banners -------------------------------------------------------------
+
+  private banners() {
+    const s = this.realm!, small = this.w < 700;
+    const w = small ? 38 : 50, gap = small ? 8 : 16;
+    const cur = this.crown.holder !== null ? P(s, this.crown.holder).house : null;
+    const hs = s.houses.filter((h) => (h.fallen === null || s.people.some((p) => p.house === h.id && this.undead.has(p.id))) && s.people.some((p) => p.house === h.id && !this.unborn.has(p.id)))
+      .sort((a, b) => (a.id === cur ? -1 : b.id === cur ? 1 : a.id - b.id));
+    return hs.map((h, i) => ({ h, x: (small ? 12 : 22) + i * (w + gap), w, len: (small ? 44 : 58) + (this.power.get(h.id) ?? 30) * (small ? 0.4 : 0.62), crown: h.id === cur }));
+  }
+  private hitBanner(p: Pt): Id | null {
+    if (!this.realm) return null;
+    for (const b of this.banners()) if (p.x > b.x - 4 && p.x < b.x + b.w + 4 && p.y < b.len + 14) return b.h.id;
+    return null;
+  }
+  bannerAt(id: Id): Pt {
+    const b = this.banners().find((x) => x.h.id === id);
+    return b ? { x: b.x + b.w / 2, y: b.len } : { x: 60, y: 60 };
+  }
+  /** How long a banner hangs is how strong the house is. */
+  private drawBanners(c: C, s: Realm, dark: number) {
+    void s;
+    for (const b of this.banners()) {
+      const col = HOUSE_COLOURS[b.h.color], key = `${b.h.id}`;
+      let sp = this.bannerSprites.get(key);
+      if (!sp) {
+        sp = document.createElement("canvas"); sp.width = 120; sp.height = 300;
+        const g = sp.getContext("2d")!;
+        g.fillStyle = col.main; g.fillRect(0, 0, 120, 300);
+        g.save(); g.scale(1.2, 1.2); drawField(g, b.h.pattern, mix(col.main, col.dark, 0.5), 100, 250); g.restore();
+        g.fillStyle = CREAM; g.fillRect(8, 0, 4, 300); g.fillRect(108, 0, 4, 300);
+        this.bannerSprites.set(key, sp);
+      }
+      const { x, w, len } = b;
+      const wave = (y: number) => this.fx.calm ? 0 : Math.sin(y * 0.055 - this.now * 2.3 + b.h.id) * (y / len) * 4.5;
+      const outline = (ox: number, oy: number) => {
+        c.beginPath(); c.moveTo(x + ox, oy);
+        for (let y = 0; y <= len; y += 6) c.lineTo(x + ox + wave(y), y + oy);
+        c.lineTo(x + w / 2 + ox + wave(len - 12), len - 12 + oy); c.lineTo(x + w + ox + wave(len), len + oy);
+        for (let y = len; y >= 0; y -= 6) c.lineTo(x + w + ox + wave(y), y + oy);
+        c.closePath();
+      };
+      c.globalAlpha = this.house === null || this.house === b.h.id ? 1 : 0.35;
+      outline(4, 4); c.fillStyle = dark > 0.5 ? "#000" : alpha(INK, 0.9); c.fill();
+      c.save(); outline(0, 0); c.clip();
+      for (let y = 0; y < len; y += 3) c.drawImage(sp, 0, (y / len) * 300, 120, (3 / len) * 300 + 1, x + wave(y) - 1, y, w + 2, 3.6);
+      // Folds of light.
+      for (let y = 0; y < len; y += 3) { const l = Math.cos(y * 0.055 - this.now * 2.3 + b.h.id) * (y / len); c.fillStyle = l > 0 ? `rgba(255,255,255,${l * 0.12})` : `rgba(0,0,0,${-l * 0.16})`; c.fillRect(x - 6, y, w + 12, 3.2); }
+      const z = w * 0.78; c.save(); c.translate(x + (w - z) / 2 + wave(len * 0.45), len * 0.46 - z / 2 + 2); c.scale(z / 100, z / 100); drawSigil(c, b.h.sigil, CREAM, col.dark); c.restore();
+      c.restore();
+      outline(0, 0); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
+      c.fillStyle = INK; c.fillRect(x - 6, 0, w + 12, 6);
+      if (b.crown) { c.save(); c.translate(x + w / 2 + wave(16), 20); drawCrown(c, w * 0.42, col.main); c.restore(); }
+      this.tag(c, b.h.name.toUpperCase(), x + w / 2 + wave(len) * 0.6, len + 11, b.crown ? GOLD : INK, b.crown ? "#2a1e02" : CREAM, this.w < 700 ? 7.5 : 9, w + 10);
+      c.globalAlpha = 1;
+    }
+  }
+}
+export { backOut };
