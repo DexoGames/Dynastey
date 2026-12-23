@@ -28,7 +28,7 @@ export function Scene({ realm, event: e, secs, onPick, onSkip, beside }: Props) 
 
 const COLD: Partial<Record<Happening["type"], string>> = {
   murder: "Murder", wrongcup: "The wrong cup", execute: "The block", exposed: "Caught", annul: "Set aside", usurp: "Usurped", foiled: "Foiled",
-  exile: "Banished", jail: "To the tower", escape: "Escaped", betray: "Betrayal", madness: "Madness", warend: "The war is over", death: "Dead", survived: "Missed",
+  exile: "Banished", jail: "To the tower", escape: "Escaped", betray: "Betrayal", madness: "Madness", warend: "The war is over", death: "Dead", survived: "Missed", confess: "Confession", reveal: "The truth is out", pretender: "A stranger", abdicate: "The crown is put down", disinherit: "Cut off", haunt: "Haunted", blackmail: "A quiet word", duel: "A duel", pardon: "Forgiven", rebel: "Revolt", law: "A new law", lovechild: "Born in secret",
 };
 
 function Card({ realm, e, onPick }: { realm: Realm; e: Happening; onPick: (id: Id) => void }) {
