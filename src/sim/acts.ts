@@ -7,6 +7,7 @@ import { lineOfSuccession } from "./succession";
 import { startWar, claimantFell } from "./war";
 import { nameRight, passOn } from "./houses";
 import { bequeath, betrothed, forswear, jilt, sworn } from "./vows";
+import { crownOver, endSchism, schisms, take } from "./land";
 import { claimOf } from "./claims";
 import { gather } from "./intrigue";
 import type { DeathHow, EventType, Happening, Id, Person, Realm, Secret } from "./types";
@@ -205,11 +206,13 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
     return; // claimantFell settles the rest
   }
 
+  // Whoever already kneels to a second crown will follow it.
+  const sworn2 = (ps: Person[]) => ps.map((p) => (p.rival ? crownOver(s, p.house)?.houses.filter((h) => !ps.some((q) => q.house === h)) ?? [] : []));
   const recentWar = s.director.used.war ?? 0;
   if (heir) {
     const rivals = living(s)
-      .filter((p) => p.id !== heir.id && (line.includes(p.id) || p.standing === "exile" || headOf(s, p.house)?.id === p.id || p.returned !== undefined))
-      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id), line) - recentWar * 0.3 - 0.27 }))
+      .filter((p) => p.id !== heir.id && (line.includes(p.id) || p.standing === "exile" || headOf(s, p.house)?.id === p.id || p.returned !== undefined || p.rival) && (p.rival || !crownOver(s, p.house)))
+      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id), line) - (p.rival ? -0.3 : recentWar * 0.3 + 0.2) }))
       .filter((x) => x.v > 0.08 && chance(s, 0.35 + x.v))
       .sort((a, b) => b.v - a.v);
     const bold = rivals.filter((x, i) => rivals.findIndex((y) => y.p.house === x.p.house) === i).slice(0, 2).map((x) => x.p);
@@ -219,18 +222,18 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
       const e = emit(s, "oathbreak", { who: [b, heir], houses: [b.house], causes: [v.event, cause], heat: 5.8, text: say(s, ["{0} swore to crown {1}. {0} has changed {his0} mind.", "{0} kneels to nobody, whatever {he0} swore to {1}."]) });
       forswear(s, v, e.id);
     }
-    if (bold.length) startWar(s, "succession", [heir, ...bold], [cause]);
+    if (bold.length) startWar(s, "succession", [heir, ...bold], [cause], sworn2([heir, ...bold]));
     else crown(s, heir, "heir", [cause]);
     return;
   }
   const lords = livingHouses(s)
     .map((h) => headOf(s, h.id))
-    .filter((p): p is Person => !!p && adult(s, p) && p.standing === "free")
+    .filter((p): p is Person => !!p && adult(s, p) && p.standing === "free" && (p.rival || !crownOver(s, p.house)))
     .sort((a, b) => H(s, b.house).power * (0.5 + b.drives.ambition) - H(s, a.house).power * (0.5 + a.drives.ambition))
     .slice(0, 3);
   // With no heir, the strongest lord usually gets it. Usually.
   const [one, two] = lords.map((p) => H(s, p.house).power * (0.5 + p.drives.ambition));
-  if (lords.length > 1 && chance(s, 0.1 + 0.55 * (two / Math.max(1, one)) ** 3)) startWar(s, "succession", lords, [cause]);
+  if (lords.length > 1 && chance(s, 0.1 + 0.55 * (two / Math.max(1, one)) ** 3)) startWar(s, "succession", lords, [cause], sworn2(lords));
   else if (lords.length) crown(s, lords[0], "elected", [cause]);
   else {
     // Nobody at all. The realm sends for a stranger.
@@ -260,6 +263,7 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   if (s.law === "chosen") s.chosenHeir = null;
   const h = H(s, p.house);
   h.power = clamp(h.power + 14, 0, 100);
+  for (const t of schisms(s)) if (t.king === p.id) endSchism(s, t); else t.houses = t.houses.filter((x) => x !== p.house);
   if (how === "founding") return;
   const newDynasty = oldHouse !== null && oldHouse !== p.house;
   const age = Math.floor(ageOf(s, p));
@@ -271,6 +275,7 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
       : how === "war" ? say(s, ["{0} wins the crown.", "Nobody is left to object. {0} is crowned."])
       : say(s, [`{0} is crowned at ${age}.`, `At ${age}, {0} takes the throne.`, `{0}, ${age}, is crowned in the rain.`, `{0} is crowned at ${age}. Not everyone kneels quickly.`]);
   const e = emit(s, "coronation", { who: [p], houses: [p.house], causes, heat: newDynasty ? 8.5 : 6.5, text, title: newDynasty ? `House ${h.name} takes the throne` : undefined });
+  take(s, s.regions[s.capital], p.house, e);
   if (kid) {
     const r = chooseRegent(s, p);
     if (r) {
@@ -335,6 +340,8 @@ export function sentence(s: Realm, culprit: Person, cause: Id, severity: number,
   const regent = threadsOf(s, "regency")[0];
   const judge = regent ? P(s, regent.regent) : s.monarch !== null ? P(s, s.monarch) : null;
   if (!judge || judge.id === culprit.id) return null;
+  // Justice stops at the border.
+  if (crownOver(s, culprit.house) && crownOver(s, culprit.house) !== crownOver(s, judge.house)) return null;
   const op = opinion(s, judge, culprit) / 100;
   const harsh = severity + (0.5 - judge.drives.mercy) * 0.9 + (judge.drives.temper - 0.5) * 0.4 - op * 0.5 + range(s, -0.15, 0.15);
   const young = !adult(s, culprit);

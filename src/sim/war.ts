@@ -4,6 +4,8 @@ import {
 import { chance, clamp, int, pick, range } from "./rng";
 import { placeName } from "./names";
 import { apply, crown, kill, say, type Fate } from "./acts";
+import { crownOver, endSchism, holdings, overrun, raiseCrown, schisms } from "./land";
+import { cadet } from "./houses";
 import { thank } from "./claims";
 import { betroth, betrothed, forswear, giveWard, hostagesPay, spare, sworn } from "./vows";
 import { related } from "./realm";
@@ -13,6 +15,8 @@ type War = ThreadOf<"war">;
 
 /** Every house picks a side according to who its head can stand. */
 export function startWar(s: Realm, reason: WarReason, claimants: Person[], causes: (Id | null)[], sworn2: Id[][] = [], maker: Id | null = null): War {
+  // Nobody fights their own family and keeps the family name.
+  for (const [i, c] of claimants.entries()) if (i > 0 && c.house === claimants[0].house && holdings(s, c.house).length > 1 && livingHouses(s).length < 10) cadet(s, c, causes.find((x) => x !== null) ?? null, claimants[0]);
   const sides: WarSide[] = claimants.map((c) => ({ claimant: c.id, houses: [], str: 0, start: 0 }));
   const broken: { head: Person; to: Person; event: Id }[] = [];
   for (const h of livingHouses(s)) {
@@ -23,7 +27,7 @@ export function startWar(s: Realm, reason: WarReason, claimants: Person[], cause
     let best = own;
     if (own >= 0 && claimants.filter((c) => c.house === h.id).length > 1) best = 0;
     if (own < 0) {
-      if (!head) continue;
+      if (!head || crownOver(s, h.id)) continue; // somebody else's war
       const likes = claimants.map((c) => opinion(s, head, c) + houseRel(s, h.id, c.house) * 40 + (sworn(s, head.id, c.id) ? 12 + head.honour * 60 : 0) + (living(s).some((q) => q.house === h.id && q.ward === c.house) ? 24 : 0) + range(s, -15, 15));
       best = likes.indexOf(Math.max(...likes));
       if (likes[best] < -12 && head.drives.valour < 0.6) continue; // sits it out
@@ -46,6 +50,8 @@ export function startWar(s: Realm, reason: WarReason, claimants: Person[], cause
       ? say(s, [`${list} ${names.length > 2 ? "all" : "both"} want the crown.`, `${list} go to war for the crown.`])
       : reason === "rebellion" ? "{1} raises an army against {0}."
       : reason === "return" ? "{1} lands with an army to take {0}'s crown."
+      : reason === "reunite" ? "{0} marches to end {1}'s crown."
+      : reason === "conquest" ? "{1} marches on {0}. One crown is enough."
       : reason === "claim" ? "{1} goes to war for {0}'s crown."
       : "{1} marches on {0} under a dead name.",
   });
@@ -105,6 +111,7 @@ export function tickWar(s: Realm, w: War) {
       `Three days of rain at ${place}. {0} has better boots.`, `{0} burns {1}'s supplies at ${place}.`, `Both sides claim ${place}. Only {0} is still standing.`,
     ]),
   });
+  if (chance(s, 0.6)) overrun(s, win.houses, lose.houses, e);
   s.director.until = s.t + 14;
   const fighters = (side: WarSide) =>
     living(s).filter((p) => p.standing === "free" && ageOf(s, p) >= 18 && ageOf(s, p) < 65 && side.houses.includes(p.house) && (p.drives.valour > 0.45 || p.id === side.claimant));
@@ -124,7 +131,26 @@ export function tickWar(s: Realm, w: War) {
   if (!s.threads.includes(w)) return;
   const strong = Math.max(...w.sides.map((z) => z.str));
   for (const z of [...w.sides]) if (z.str < strong * 0.3 && w.sides.length > 1) fallOut(s, w, z, e.id);
-  if (s.threads.includes(w) && w.rounds > 7) fallOut(s, w, [...w.sides].sort((a, b) => a.str - b.str)[0], e.id);
+  if (!s.threads.includes(w)) return;
+  // Some wars nobody can win. They draw a line instead, and both keep a crown.
+  const [hi, lo] = [...w.sides].sort((a, b) => b.str - a.str);
+  if (lo && w.sides.length === 2 && w.rounds >= 4 && lo.str > hi.str * 0.5 && chance(s, 0.3) && partition(s, w, hi, lo, e.id)) return;
+  if (w.rounds > 7) fallOut(s, w, [...w.sides].sort((a, b) => a.str - b.str)[0], e.id);
+}
+
+function partition(s: Realm, w: War, hi: WarSide, lo: WarSide, cause: Id): boolean {
+  const main = lo.claimant === s.monarch ? lo : hi, x = main === hi ? lo : hi, K = P(s, main.claimant), X = P(s, x.claimant);
+  if (K.house === X.house || !holdings(s, X.house).some((r) => r.id !== s.capital) || !adult(s, X)) return false;
+  dropThread(s, w);
+  s.owed = null;
+  if (s.monarch !== K.id) crown(s, K, "war", [cause]);
+  const n = schisms(s).filter((t) => t.king !== X.id).length;
+  const e = emit(s, "secede", { who: [X, K], houses: [X.house, K.house], causes: [w.cause, cause], heat: 8, title: n ? "Three crowns" : "Two crowns", text: say(s, ["Neither can win. {0} and {1} draw a line across the map, and both keep a crown.", "{0} and {1} stop fighting, and start calling each other cousin. There are two crowns now."]) });
+  raiseCrown(s, X, x.houses.filter((h) => h !== K.house), e);
+  s.director.phase = "fallout";
+  s.director.phaseStart = s.t;
+  s.director.until = s.t + int(s, 14, 30);
+  return true;
 }
 
 /** A side collapses. If only one is left, that is the answer. */
@@ -147,9 +173,15 @@ function settle(s: Realm, w: War, won: WarSide, lost: WarSide[], cause: Id) {
     who: [W, ...lost.map((l) => l.claimant)], houses: [W.house], causes: [w.cause, cause], heat: 7.5,
     text: say(s, [`{0} wins the war after ${years} ${years === 1 ? "year" : "years"}.`, `The war is over. {0} has won.`]),
   });
-  for (const h of won.houses) H(s, h).power = clamp(H(s, h).power + 8, 0, 100);
+  for (const l of lost) {
+    for (const t of schisms(s)) if (t.king === l.claimant) endSchism(s, t);
+    // The bill is paid in land.
+    const L = P(s, l.claimant).house, n = L === W.house ? 0 : Math.ceil(holdings(s, L).length * (0.65 - W.drives.mercy * 0.4));
+    for (let i = 0; i < n; i++) overrun(s, won.houses, [L], e);
+  }
+  for (const h of won.houses) H(s, h).power = clamp(H(s, h).power + 4, 0, 100);
   for (const l of lost) for (const h of l.houses) {
-    H(s, h).power = clamp(H(s, h).power - 16, 6, 100);
+    H(s, h).power = clamp(H(s, h).power - 9, 4, 100);
     shiftRel(s, h, W.house, -0.25);
   }
   const helped = s.owed?.houses[w.reason === "succession" ? 0 : 1] ?? [], took = s.monarch !== W.id;
@@ -175,6 +207,7 @@ export function settleByTreaty(s: Realm, w: War, hi: WarSide, lo: WarSide, cause
   s.owed = null;
   const A = P(s, hi.claimant), B = P(s, lo.claimant);
   const e = emit(s, "warend", { who: [A, B], houses: [A.house, B.house], causes: [w.cause, cause], heat: 6.8, title: "A treaty", text: say(s, ["{0} keeps the crown. {1} keeps {his1} head.", "{1} gives up the crown to {0}, and goes home alive."]) });
+  for (const t of schisms(s)) if (t.king === B.id) endSchism(s, t);
   if (s.monarch !== A.id) crown(s, A, "war", [e.id]);
   if (B.id !== s.monarch && alive(B)) B.standing = "free";
   for (const x of [A, B]) x.honour = clamp(x.honour + 0.06);

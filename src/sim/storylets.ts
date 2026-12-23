@@ -4,6 +4,7 @@ import {
 } from "./realm";
 import { chance, clamp, int, pick, range } from "./rng";
 import { addSecret, apply, canMarry, crown, kill, marry, say, sentence, stake } from "./acts";
+import { crownOver, foothold, lands, r$, take } from "./land";
 import { bloodlines, isBlood, unmask } from "./blood";
 import { startWar } from "./war";
 import { present, summon } from "./relevance";
@@ -12,7 +13,7 @@ import { gather, intrigues } from "./intrigue";
 import { betrothed, held } from "./vows";
 import type { PlotMotive } from "./types";
 import { lineOfSuccession } from "./succession";
-import type { EventType, Id, Law, Person, Prophecy, Realm } from "./types";
+import type { EventType, Id, Law, Person, Prophecy, Realm, Region } from "./types";
 
 /**
  * A candidate is something that could honestly happen this month, given who
@@ -41,6 +42,7 @@ function quarrel(s: Realm, cause: Id, a: Person, b: Person): string {
     case "rumour": case "reveal": return "over what was said";
     case "jilt": case "betrothal": return "over a broken promise";
     case "inherit": case "cadet": case "disinherit": return "over an inheritance";
+    case "raid": case "seize": case "revolt": case "decree": return "over land";
     case "claim": case "challenge": case "backing": case "coronation": case "deposed": return "over the crown";
     case "war": case "battle": case "warend": case "betray": return "over the war";
     default: return "over an old grudge";
@@ -243,6 +245,7 @@ export function candidates(s: Realm): Candidate[] {
   }
 
   bloodlines(s, add);
+  lands(s, add);
 
   // ---- secrets -----------------------------------------------------------
 
@@ -383,7 +386,7 @@ export function candidates(s: Realm): Candidate[] {
   if (king && !war && !lately("war", 12 * 24, () => true)) {
     for (const h of houses) {
       const head = headOf(s, h.id);
-      if (!head || head === king || head.standing !== "free" || !adult(s, head) || h.id === king.house) continue;
+      if (!head || head === king || crownOver(s, h.id) || head.standing !== "free" || !adult(s, head) || h.id === king.house) continue;
       const hate = -opinion(s, head, king) / 100;
       add("rebel", [head, king], head.drives.ambition * 0.45 + hate * 0.4 + (h.power - H(s, king.house).power) / 160 + (regency ? 0.12 : 0) + 0.04 - (held(s, head, king.house) ? 0.25 : 0) + (s.t - s.reigns[s.reigns.length - 1].start > 60 ? 0.1 : 0), 8.6, [grudgeOf(head, king)?.cause], () => {
         const c = grudgeOf(head, king)?.cause ?? null;
@@ -563,14 +566,16 @@ function prophesy(s: Realm, king: Person, line: Id[]) {
   addThread(s, { kind: "prophecy", text: e.text, test: k.test, expires: s.t + 12 * (k.test.kind === "crowns" ? 10 : 45), cause: e.id });
 }
 
-export function upstart(s: Realm, quiet = false) {
+export function upstart(s: Realm, quiet = false, where: Region | null = null, cause: Id | null = null) {
+  const r = where ?? (quiet ? null : foothold(s));
   const h = addHouse(s, { power: range(s, 20, 46) });
   const like = freshGenes(s);
   const f = addPerson(s, { house: h.id, age: range(s, 30, 44), like });
   const e = quiet ? null : emit(s, "newhouse", {
-    who: [f], houses: [h], heat: 4, title: `House ${h.name}`,
-    text: say(s, ["{0} buys a castle and a coat of arms. {h0} is a noble house now.", "{0} saves a royal hunting dog, and is made a lord. {h0} rises.", "{h0} comes down from the north, led by {0}.", "{0} lends the crown money, and is paid in titles. Meet {h0}.", "{0} finds silver, and founds {h0}.", "{0} was a pirate, and is now a lord. Meet {h0}."]),
+    who: [f], houses: [h], causes: [cause], heat: 4, title: `House ${h.name}`,
+    text: where ? say(s, [`{0} led the crowd in ${r$(where)}, and now leads the place. Meet {h0}.`, `${r$(where)} picks a lord of its own: {0}, a miller. {h0} is a noble house now.`, `{0} was a blacksmith last week. ${r$(where)} is {h0} land now.`]) : say(s, ["{0} buys a castle and a coat of arms. {h0} is a noble house now.", "{0} saves a royal hunting dog, and is made a lord. {h0} rises.", "{h0} comes down from the north, led by {0}.", "{0} lends the crown money, and is paid in titles. Meet {h0}.", "{0} finds silver, and founds {h0}.", "{0} was a pirate, and is now a lord. Meet {h0}."]),
   });
+  if (r && e) take(s, r, h.id, e);
   const n = int(s, 1, 2);
   for (let i = 0; i < n; i++) {
     const age = range(s, 17, 27);

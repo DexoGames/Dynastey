@@ -40,7 +40,7 @@ function nextPhase(s: Realm) {
 /** Different causes, same spectacle: they share one appetite. */
 const WARLIKE = new Set(["rebel", "return", "pretender"]);
 /** These are always tempting, so they tire faster. */
-const HABITS = new Set(["plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint"]);
+const HABITS = new Set(["plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint", "raid", "seize", "grant"]);
 const NOVEL_SPAN = 0.989;
 
 export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {
@@ -66,7 +66,7 @@ function fated(s: Realm, c: Candidate): number {
   let v = 0;
   for (const t of threadsOf(s, "prophecy")) {
     const q = t.test;
-    if (q.kind === "house" && c.who[0]?.house === q.house && ["rebel", "plot", "courtship", "rival", "pretender", "claim"].includes(c.type)) v += 0.5;
+    if (q.kind === "house" && c.who[0]?.house === q.house && ["rebel", "plot", "courtship", "rival", "pretender", "claim", "secede"].includes(c.type)) v += 0.5;
     if (q.kind === "kin" && c.type === "plot" && c.who[1]?.id === q.who && closeKin(s, c.who[0], c.who[1])) v += 0.6;
     if (q.kind === "never" && c.who.some((p) => p.id === q.who) && ["plot", "disinherit", "cloister", "law", "duel", "rumour", "claim"].includes(c.type)) v += 0.55;
     if (q.kind === "crowns" && c.type === "plot" && c.who[1]?.id === s.monarch) v += 0.6;

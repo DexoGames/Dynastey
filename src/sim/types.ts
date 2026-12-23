@@ -58,6 +58,8 @@ export interface Person {
   crowned: number | null;
   /** Wore the crown once, and lived to see somebody else in it. */
   former?: boolean;
+  /** Calls themself monarch, whatever the other one says. */
+  rival?: boolean;
   epithet?: string;
   scar: boolean;
   /** How well the audience knows them. The director prefers a known cast. */
@@ -188,11 +190,13 @@ export type Thread = {
       way?: "named" | "silent" | "given"; to?: Id; aware?: boolean }
   | { kind: "illness"; who: Id; fatal: boolean; pace: number }
   | { kind: "war"; name: string; reason: WarReason; sides: WarSide[]; next: number; rounds: number }
+  /** A second crown, and the houses that kneel to it. */
+  | { kind: "schism"; king: Id; houses: Id[] }
   | { kind: "regency"; regent: Id; child: Id }
   | { kind: "prophecy"; text: string; test: Prophecy; expires: number }
 );
 
-export type WarReason = "succession" | "rebellion" | "return" | "pretender" | "claim";
+export type WarReason = "succession" | "rebellion" | "return" | "pretender" | "claim" | "reunite" | "conquest";
 export type PlotMotive = "throne" | "grudge" | "love" | "fear" | "heir";
 export type ThreadKind = Thread["kind"];
 export type ThreadOf<K extends ThreadKind> = Extract<Thread, { kind: K }>;
@@ -214,7 +218,8 @@ export type EventType =
   | "quiet" | "illness" | "recover" | "maimed" | "saga" | "pact" | "epithet"
   | "unite" | "inherit" | "squabble" | "favoured" | "claim" | "backing" | "challenge" | "deposed" | "accord"
   | "betrothal" | "oath" | "oathbreak" | "loan" | "repaid" | "default" | "reward" | "slighted" | "favourite"
-  | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned";
+  | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned"
+  | "raid" | "seize" | "revolt" | "grant" | "decree" | "secede" | "kneel" | "defect";
 
 export interface Happening {
   id: Id;
@@ -234,6 +239,10 @@ export interface Happening {
   quiet?: boolean;
   how?: DeathHow;
   title?: string;
+  /** Land that changed hands because of this. */
+  land?: { region: Id; to: Id | null }[];
+  /** Where it happened, as a region id plus one. */
+  at?: number;
   /** Somebody's parents have just changed. This is who they were until now. */
   was?: { child: Id; father: Id | null; mother: Id | null };
 }
@@ -279,6 +288,28 @@ export interface Director {
   picks: Pick[];
 }
 
+export type Terrain = "plain" | "forest" | "hill" | "marsh" | "moor" | "coast";
+export interface Region {
+  id: Id;
+  name: string;
+  kind: Terrain;
+  x: number;
+  y: number;
+  /** Its outline, and which region is over each edge. Null is the sea. */
+  poly: [number, number][];
+  across: (Id | null)[];
+  near: Id[];
+  wealth: number;
+  /** How little it likes being ruled by anybody, 0..1. */
+  wild: number;
+  /** The house that rules it, if one does. */
+  holder: Id | null;
+  /** The house its people still think of as theirs. */
+  heart: Id | null;
+  since: number;
+  unrest: number;
+}
+
 export type Law = "eldest" | "sons" | "youngest" | "chosen";
 
 export interface Realm {
@@ -289,6 +320,9 @@ export interface Realm {
   startYear: number;
   nextId: Id;
   people: Person[];
+  regions: Region[];
+  /** Whoever wears the crown holds this. */
+  capital: Id;
   houses: House[];
   unions: Union[];
   bonds: Bond[];

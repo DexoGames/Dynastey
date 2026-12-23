@@ -9,13 +9,14 @@ import { tickVows, tickWards } from "./vows";
 import { present, summon, tickCourt } from "./relevance";
 import { endParley } from "./intrigue";
 import { comeOfAge, feel, upbringing } from "./nature";
+import { might, settleIn, survey, tickLand } from "./land";
 import { realmName } from "./names";
 import { upstart } from "./storylets";
 import type { Happening, Realm } from "./types";
 
 export function createRealm(seed: number): Realm {
   const s: Realm = {
-    seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], houses: [], unions: [], bonds: [], secrets: [], threads: [], vows: [], feast: null, owed: null,
+    seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], regions: [], capital: 0, houses: [], unions: [], bonds: [], secrets: [], threads: [], vows: [], feast: null, owed: null,
     log: [], reigns: [], sagas: [], pulse: [], rel: {}, monarch: null, law: "eldest", chosenHeir: null,
     director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100, said: {},
   };
@@ -23,6 +24,7 @@ export function createRealm(seed: number): Realm {
   s.startYear = 900 + Math.floor(range(s, 0, 30)) * 10;
   s.law = range(s, 0, 1) < 0.55 ? "sons" : "eldest";
 
+  survey(s);
   const royal = addHouse(s, { power: 62 });
   const like = freshGenes(s);
   const king = addPerson(s, { house: royal.id, age: range(s, 43, 50), like });
@@ -35,8 +37,8 @@ export function createRealm(seed: number): Realm {
   for (const age of [range(s, 20, 22), range(s, 18, 19.5), range(s, 9, 14)]) addPerson(s, { house: royal.id, mother, father, age });
   addPerson(s, { house: royal.id, age: range(s, 32, 41), like });
   addPerson(s, { house: other.id, age: range(s, 18, 24), like: brother.genes });
-  upstart(s, true);
-  upstart(s, true);
+  const { h: third } = upstart(s, true), { h: fourth } = upstart(s, true);
+  settleIn(s, [[royal.id, 4], [other.id, 3], [third.id, 3], [fourth.id, 2]]);
   for (const h of s.houses) h.head = headOf(s, h.id)?.id ?? null;
   royal.head = king.id;
   other.head = consort.id;
@@ -57,6 +59,7 @@ export function step(s: Realm): Happening[] {
   tickWards(s);
   endParley(s);
   tickCourt(s);
+  tickLand(s);
   for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
   // A realm needs people in it, and somebody on the chair.
   if (s.t % 6 === 0 && (livingHouses(s).length < 3 || present(s).length < 9)) {
@@ -81,7 +84,7 @@ export function step(s: Realm): Happening[] {
       b.str *= b.kind === "grudge" ? 0.985 : 0.97;
       return b.str > 0.1 && s.people[b.a].died === null && s.people[b.b].died === null;
     });
-    for (const h of s.houses) if (h.fallen === null) h.power += (38 - h.power) * 0.02 + range(s, -2.5, 2.5);
+    for (const h of s.houses) if (h.fallen === null) h.power = Math.max(3, h.power + (might(s, h.id) - h.power) * 0.16 + range(s, -2, 2));
   }
   return s.log.slice(from);
 }

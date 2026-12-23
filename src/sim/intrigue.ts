@@ -8,6 +8,7 @@ import { cadet, leadsOrWill, unite } from "./houses";
 import { betroth, betrothed, giveWard, grudgeStr, held, keep, lordsOf, spare, sworn, vow } from "./vows";
 import { settleByTreaty } from "./war";
 import { schemeAgainst, type Add } from "./storylets";
+import { crownOver, holdings } from "./land";
 import type { Id, Person, Realm } from "./types";
 
 /**
@@ -45,7 +46,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
         addBond(s, a.id, b.id, "grudge", 0.22 + a.drives.temper * 0.2, e.id);
       });
       // Sharing a house gets harder once somebody owns it.
-      if (adult(s, a) && houses.length < 8 && headOf(s, a.house)?.id === b.id && a.house === b.house && H(s, a.house).power > 18 && !regency && !war && ageOf(s, a) < 58) {
+      if (adult(s, a) && houses.length < 9 && headOf(s, a.house)?.id === b.id && a.house === b.house && H(s, a.house).power > 18 && !regency && !war && ageOf(s, a) < 58) {
         const hurt = grudgeStr(s, a.id, b.id);
         if (hurt > 0.3) add("cadet", [a, b], hurt * 0.55 + a.drives.ambition * 0.35, 5.8, [g(a, b)?.cause], () => cadet(s, a, g(a, b)?.cause ?? null, b));
       }
@@ -133,9 +134,11 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     if (a.house === b.house || a.standing !== "free" || b.standing !== "free" || !leadsOrWill(s, a) || !leadsOrWill(s, b)) continue;
     const child = childrenOf(s, a.id).find((c) => alive(c) && isParent(b, c) && !c.bastard && ageOf(s, c) > 3);
     const A = H(s, a.house), B = H(s, b.house);
+    // Joining only appeals to families who cannot stand alone.
+    if (houses.length < 6 || holdings(s, A.id).length + holdings(s, B.id).length > 4 || A.arms.length || B.arms.length) continue;
     if (!child || A.power < 24 || B.power < 24 || s.t - Math.max(A.founded, B.founded) < 12 * 14) continue;
     const keepsA = king?.house !== B.id && (king?.house === A.id || child.house === A.id || A.power >= B.power);
-    add("unite", [a, b, child], 0.42 + u.love * 0.2 + (a.drives.ambition + b.drives.ambition) * 0.14 + houseRel(s, A.id, B.id) * 0.12, 7.2, [u.event], () =>
+    add("unite", [a, b, child], 0.2 + u.love * 0.2 + (a.drives.ambition + b.drives.ambition) * 0.14 + houseRel(s, A.id, B.id) * 0.12, 7.2, [u.event], () =>
       keepsA ? unite(s, A.id, B.id, a, b, [u.event], child) : unite(s, B.id, A.id, b, a, [u.event], child));
   }
 
@@ -145,7 +148,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     const list = claimants(s, king, line);
     const boy = ageOf(s, king) < 16;
     for (const { p, c } of list) {
-      if (!adult(s, p) || p.standing === "jail" || since("claim", 60, (e) => e.who[0] === p.id)) continue;
+      if (!adult(s, p) || crownOver(s, p.house) || p.standing === "jail" || since("claim", 60, (e) => e.who[0] === p.id)) continue;
       const word = sworn(s, p.id, king.id);
       add("claim", [p, king], p.drives.ambition * 0.75 + c.str * 0.62 + grudgeStr(s, p.id, king.id) * 0.2 - opinion(s, p, king) / 300 - (word ? p.honour * 0.3 : 0) - (held(s, p, king.house) ? 0.2 : 0) - (boy ? 0.36 : 0.5), 5.8 + (boy ? 0.5 : 0),
         [g(p, king)?.cause, s.log.filter((e) => e.type === "coronation" && e.who[0] === king.id).pop()?.id], () => press(s, p, king, c, null, [g(p, king)?.cause, s.log.filter((e) => e.type === "coronation" && e.who[0] === king.id).pop()?.id]));

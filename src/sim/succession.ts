@@ -36,7 +36,8 @@ export function lineOfSuccession(s: Realm, from: Id | null = s.monarch, limit = 
   const house = P(s, from).house;
   const crowned = new Set(s.reigns.map((r) => r.who));
   let level: Id[] = [from];
-  for (let i = 0; i < 5 && out.length < limit; i++) {
+  // Beyond nephews and first cousins, blood is only an opinion.
+  for (let i = 0; i < 2 && out.length < limit; i++) {
     const up: Id[] = [];
     for (const id of level) {
       const p = P(s, id);

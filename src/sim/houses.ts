@@ -1,8 +1,9 @@
 import { addBond, addHouse, adult, ageOf, alive, childrenOf, DRIVES, emit, H, headOf, isParent, membersOf, P, shiftRel, siblings, spouseOf, unionOf } from "./realm";
 import { clamp } from "./rng";
 import { say } from "./acts";
+import { inheritLand, splitLand, take } from "./land";
 import { ordered } from "./succession";
-import type { Happening, Id, Person, Realm } from "./types";
+import type { Happening, Id, Person, Realm, Region } from "./types";
 
 /**
  * Houses descend the way crowns do: to the children first, then outward through
@@ -67,9 +68,9 @@ export function passOn(s: Realm, dead: Person, wasHead: boolean, cause: Id) {
   if (kin && years > 8) {
     const own = H(s, kin.house);
     if (h.parent === own.id || own.parent === h.id) {
-      own.power = clamp(own.power + h.power * 0.5, 0, 100);
       h.fallen = s.t; h.joined = own.id;
-      emit(s, "inherit", { who: [kin, dead], houses: [own, h], causes: [cause], heat: 3.6, text: "{h1} has died out. Its land goes back to {h0}." });
+      const e = emit(s, "inherit", { who: [kin, dead], houses: [own, h], causes: [cause], heat: 3.6, text: "{h1} has died out. Its land goes back to {h0}." });
+      inheritLand(s, h.id, own.id, e, true);
       return;
     }
     if (!leadsOrWill(s, kin) && kin.id !== s.monarch) {
@@ -82,20 +83,22 @@ export function passOn(s: Realm, dead: Person, wasHead: boolean, cause: Id) {
       emit(s, "inherit", { who: [kin, dead], houses: [h, old], causes: [cause], heat: 4.6, text: say(s, ["{1} was the last of {h0}. {0} is next of kin, and takes the name.", "{0} leaves {h1} to inherit {h0} from {1}."]) });
       return;
     }
-    if (h.power >= 33 && years > 45 && own.arms.length < 2) { unite(s, own.id, h.id, kin, dead, [cause]); return; }
-    own.power = clamp(own.power + h.power * 0.4, 0, 100);
+    if (h.power >= 42 && years > 70 && own.arms.length < 1 && own.power < 45) { unite(s, own.id, h.id, kin, dead, [cause]); return; }
     h.fallen = s.t; h.joined = own.id;
-    emit(s, "inherit", { who: [kin, dead], houses: [own, h], causes: [cause], heat: 3.6, text: say(s, ["{1} was the last of {h1}. The land goes to {0}.", "{h1} has died out. {0} of {h0} inherits what is left."]) });
+    const e = emit(s, "inherit", { who: [kin, dead], houses: [own, h], causes: [cause], heat: 3.6, text: say(s, ["{1} was the last of {h1}. The land goes to {0}.", "{h1} has died out. {0} of {h0} inherits what is left."]) });
+    // Only what they can reach. The rest is somebody else's chance.
+    inheritLand(s, h.id, own.id, e);
     return;
   }
   h.fallen = s.t;
-  emit(s, "extinct", {
+  const e = emit(s, "extinct", {
     who: [dead], houses: [h], causes: [cause], heat: years > 60 ? 6.5 : 5, title: `The end of ${h.name}`,
     text: say(s, [
       `{0} was the last of {h0}. It lasted ${years} ${years === 1 ? "year" : "years"}.`,
       `{h0} ends with {0}, after ${years} ${years === 1 ? "year" : "years"}.`,
     ]),
   });
+  inheritLand(s, h.id, null, e);
 }
 
 /** Two houses become one: quartered arms, both names, everybody under the same roof. */
@@ -103,7 +106,7 @@ export function unite(s: Realm, keep: Id, join: Id, heir: Person, other: Person,
   const A = H(s, keep), B = H(s, join);
   const were = membersOf(s, join);
   const wed = alive(other);
-  A.power = clamp(A.power + B.power * 0.65 + 6, 0, 100);
+  A.power = clamp(A.power + B.power * 0.4, 0, 100);
   A.arms = [...A.arms, { color: B.color, sigil: B.sigil, pattern: B.pattern }].slice(-2);
   A.name = `${A.base}-${B.base}`;
   for (const k of DRIVES) A.ways[k] = (A.ways[k] * A.power + B.ways[k] * B.power) / Math.max(1, A.power + B.power);
@@ -117,6 +120,7 @@ export function unite(s: Realm, keep: Id, join: Id, heir: Person, other: Person,
       ? child ? say(s, ["{0} and {1} join their houses. {2} will inherit both."]) : "{0} and {1} join their houses."
       : say(s, ["{1} was the last of {h1}. {0} inherits it all.", "{0} inherits {h1} from {1}, and joins the two names."]),
   });
+  inheritLand(s, join, keep, e, true);
   // A joined name is a name somebody has lost.
   for (const q of were) if (wed && adult(s, q) && q.id !== other.id && q.id !== heir.id && q.drives.ambition + q.drives.temper > 1.05 && !isParent(other, q) && !isParent(q, other))
     addBond(s, q.id, other.id, "grudge", 0.5, e.id);
@@ -124,7 +128,7 @@ export function unite(s: Realm, keep: Id, join: Id, heir: Person, other: Person,
 }
 
 /** Somebody walks out and puts up a banner of their own. */
-export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person | null = null) {
+export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person | null = null, gift: Region | null = null) {
   const old = x.house;
   const h = addHouse(s, { power: H(s, old).power * (over ? 0.6 : 0.5), parent: old, tongue: H(s, old).tongue });
   h.head = h.founder = x.id;
@@ -139,6 +143,7 @@ export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person
     text: over ? say(s, ["{0} falls out with {1}, and leaves with half the men. The new house is {h0}.", "{0} and {1} split {h1} in two. {0}'s half is called {h0}."])
       : say(s, ["{0} founds a new house: {h0}.", "{0} is given land, and founds {h0}."]),
   });
+  if (gift) take(s, gift, h.id, e); else splitLand(s, old, h.id, !!over, e);
   if (over) addBond(s, over.id, x.id, "grudge", 0.55, e.id);
   return e;
 }
