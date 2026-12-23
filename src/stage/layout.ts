@@ -170,11 +170,10 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
   const spots = new Map<Id, Spot>(), crests = new Map<Id, Spot>();
   const place = (at: Block["at"], sign: number) => { for (const q of at) (q.crest ? crests : spots).set(q.id, { x: q.x * sign, y: q.y }); };
   const c = centre.map((x) => x.b);
-  place(pack([...c, ...right.map((x) => x.b)], 40).at, 1);
-  // Lay the left side out as a mirror image, against the same centre.
-  const l = pack([...c.map(flip), ...left.map((x) => flip(x.b))], 40);
-  const own = new Set(c.flatMap((b) => b.at.map((q) => `${q.crest}${q.id}`)));
-  place(l.at.filter((q) => !own.has(`${q.crest}${q.id}`)), -1);
+  const east = pack([...c, ...right.map((x) => x.b)], 40);
+  place(east.at, 1);
+  // The left side is packed as a mirror image, around everything already down.
+  if (left.length) place(pack([flip({ boxes: east.boxes, at: [], rootX: c[0]?.rootX ?? 0 }), ...left.map((x) => flip(x.b))], 40).at, -1);
 
   // ---- lines ---------------------------------------------------------------
   const branches: Branch[] = [];
