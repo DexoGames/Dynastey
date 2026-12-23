@@ -971,7 +971,7 @@ export class Stage {
     const a = this.nodes.get(t.by), b = this.nodes.get(t.victim);
     if (!a || !b) return null;
     const d = Math.hypot(b.x - a.x, b.y - a.y);
-    const pts = this.arc({ x: a.x, y: a.y + 20 }, { x: b.x - 40, y: b.y + 12 }, (hash(t.id) > 0.5 ? 1 : -1) * Math.min(110, 34 + d * 0.16), 34);
+    const pts = this.arc({ x: a.x, y: a.y + 20 }, { x: b.x + (a.x > b.x ? 44 : -44), y: b.y + 12 }, (hash(t.id) > 0.5 ? 1 : -1) * Math.min(110, 34 + d * 0.16), 34);
     return pts.map((p, i) => ({ x: p.x + Math.sin(i * 0.9 + t.id) * 5, y: p.y + Math.cos(i * 0.8 + t.id) * 5 }));
   }
 

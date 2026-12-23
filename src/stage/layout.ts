@@ -6,7 +6,7 @@ import type { Id, Person, Realm, Union } from "../sim/types";
  * every house grows from its own crest, and married partners sit together on
  * whichever branch the couple calls home. Dead ends are folded away.
  */
-export const PX_YEAR = 7.7;
+export const PX_YEAR = 10;
 export const SPOUSE = 98;
 const DROP = 132;
 export const yearY = (t: number) => (t / 12) * PX_YEAR;
@@ -64,7 +64,7 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
   };
   for (const p of people) {
     if (p.died === null) climb(p.id, 2);
-    else if (s.t - p.died < 12 * 14 || p.crowned !== null || reveal?.has(p.id)) climb(p.id, 0);
+    else if (s.t - p.died < 12 * (p.crowned !== null ? 70 : 8) || reveal?.has(p.id)) climb(p.id, 0);
   }
   for (const u of s.unions) if (show.has(u.b) && !show.has(u.a) && home(u.b) === u.a) show.add(u.a);
 
@@ -112,7 +112,9 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
     }
     return { boxes, at, roots: rs };
   };
-  const person = (id: Id, x: number): Box => ({ x1: x - 43, x2: x + 43, y1: Y.get(id)! - 42, y2: Y.get(id)! + 60 });
+  // The dead take up less of the world than they used to.
+  const half = (id: Id) => (people[id].died !== null && !reveal?.has(id) ? 34 : 43);
+  const person = (id: Id, x: number): Box => ({ x1: x - half(id), x2: x + half(id), y1: Y.get(id)! - 42, y2: Y.get(id)! + 60 });
 
   const build = (id: Id): Block => {
     const mates = partners.get(id) ?? [];
