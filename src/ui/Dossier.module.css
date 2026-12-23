@@ -12,6 +12,7 @@
 .kin { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .kin svg { color: var(--gold); }
 .ties { display: flex; align-items: center; gap: 9px; font-size: 0.74rem; }
+.bonds { display: flex; flex-wrap: wrap; gap: 10px 20px; }
 .love svg { color: var(--love); }
 .friend svg { color: #4fc98a; }
 .grudge > svg { color: #ff4552; }
@@ -24,4 +25,11 @@
 .follow { flex-shrink: 0; padding: 8px; border: 2px solid var(--bone); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .follow:hover, .on { background: var(--bone); color: var(--ink); }
 @keyframes up { from { opacity: 0; transform: translateY(40px); } }
-@media (max-width: 900px) { .dossier { left: 8px; right: 8px; width: auto; bottom: 8px; max-height: calc(100% - 16px); gap: 9px; } .dossier header { padding-top: 26px; } .life { max-height: 90px; } }
+/* On a phone the tree stays in view: the file shrinks to who they are and who they mind about. */
+@media (max-width: 700px) {
+    .dossier { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 60%; gap: 9px; padding: 0 12px 12px; }
+    .dossier header { margin: 0 -12px; padding: 14px 12px 11px; }
+    .dossier header > span { zoom: 0.62; margin-top: 18px; }
+    .dossier h2 { font-size: 1.1rem; }
+    .traits, .life { display: none; }
+}

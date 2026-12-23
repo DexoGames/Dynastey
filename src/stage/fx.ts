@@ -79,7 +79,7 @@ export class Fx {
     const pts = Array.from({ length: 22 }, (_, i) => ({ a: (i / 22) * 6.283 + R() * 0.16, r: i % 2 ? 0.45 + R() * 0.18 : 0.7 + R() * 0.55 }));
     const drops = Array.from({ length: 7 }, () => ({ a: R() * 6.283, d: 1.05 + R() * 0.75, s: 0.05 + R() * 0.1 }));
     this.act(hold, (c, k, age) => {
-      const g = size * backOut(Math.min(1, age / 0.16));
+      const g = size * Math.max(0, backOut(Math.min(1, age / 0.16)));
       c.globalAlpha = k > 0.75 ? (1 - k) * 4 : 1;
       c.fillStyle = colour;
       c.beginPath();
