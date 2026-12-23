@@ -270,7 +270,7 @@ const pull = (s: Realm, p: Person, line: Id[]) =>
 
 export function canMarry(s: Realm, a: Person, b: Person): boolean {
   return alive(a) && alive(b) && a.id !== b.id && adult(s, a) && adult(s, b) && !unionOf(s, a) && !unionOf(s, b)
-    && a.standing === "free" && b.standing === "free" && !related(s, a, b) && !(anchored(s, a) && anchored(s, b));
+    && a.standing === "free" && b.standing === "free" && !related(s, a.id, b.id) && !(anchored(s, a) && anchored(s, b));
 }
 
 export function marry(s: Realm, x: Person, y: Person, love: number, causes: (Id | null)[], text?: string, type: EventType = "wedding"): Happening {

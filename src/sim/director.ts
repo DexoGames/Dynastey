@@ -1,9 +1,9 @@
-import { alive, bond, closeKin, emit, H, houseRel, P, siblings, threadsOf } from "./realm";
+import { alive, closeKin, emit, P, siblings, threadsOf } from "./realm";
 import { clamp, chance, int, rnd } from "./rng";
 import { candidates, type Candidate } from "./storylets";
 import { stake } from "./acts";
 import { lineOfSuccession } from "./succession";
-import type { EventType, Phase, Realm } from "./types";
+import type { Phase, Realm } from "./types";
 
 /**
  * The drama manager. It never invents an event and never rigs an outcome: it
@@ -129,6 +129,3 @@ export function tickProphecy(s: Realm, from: number) {
     }
   }
 }
-
-export const TYPES_WITH_FX: EventType[] = ["birth", "wedding"];
-void bond; void H; void houseRel;

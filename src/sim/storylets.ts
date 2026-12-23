@@ -1,6 +1,6 @@
 import {
   addBond, addHouse, addLove, addPerson, addThread, adult, ageOf, alive, bond, closeKin, compat, dropThread, emit, freshGenes, H, headOf,
-  houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unionOf, yearOf,
+  houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, spouseOf, threadsOf, unionOf, yearOf,
 } from "./realm";
 import { chance, clamp, int, pick, range } from "./rng";
 import { addSecret, apply, canMarry, crown, kill, marry, say, sentence, stake } from "./acts";
@@ -125,7 +125,7 @@ export function candidates(s: Realm): Candidate[] {
         addBond(s, sp.id, y.id, "grudge", 0.75, e.id);
         addBond(s, sp.id, x.id, "grudge", 0.45, e.id);
         if (sp === king) sentence(s, y, e.id, 0.5, `for loving ${x.name}`);
-        else if (x === king && chance(s, 0.4)) annul(s, x, sp, e.id, y);
+        else if (x === king && chance(s, 0.4)) annul(s, x, sp, e.id);
       });
       if (canMarry(s, y, { ...x, union: null }) && x.sex !== y.sex && x.drives.mercy < 0.45 && !has(s, (q) => q.kind === "plot" && q.by === x.id))
         add("plot", [x, sp], (1 - x.drives.mercy) * 0.5 + x.drives.guile * 0.3, 5.4, [t.cause], () => plot(s, x, sp, "love", [t.cause]));
@@ -139,7 +139,7 @@ export function candidates(s: Realm): Candidate[] {
       const heirless = !s.people.some((c) => alive(c) && isParent(king, c));
       const years = (s.t - u.start) / 12;
       if (years > 5 && (heirless || u.love < 0.2))
-        add("annul", [king, q], (heirless ? 0.45 : 0.15) + (1 - king.drives.mercy) * 0.3 + (1 - king.drives.faith) * 0.15, 6.6, [bond(s, king.id, q.id, "grudge")?.cause], () => annul(s, king, q, null, null));
+        add("annul", [king, q], (heirless ? 0.45 : 0.15) + (1 - king.drives.mercy) * 0.3 + (1 - king.drives.faith) * 0.15, 6.6, [bond(s, king.id, q.id, "grudge")?.cause], () => annul(s, king, q, null));
     }
   }
 
@@ -289,9 +289,7 @@ export function candidates(s: Realm): Candidate[] {
     const kids = s.people.filter((c) => alive(c) && isParent(king, c) && !c.bastard && c.standing === "free");
     const fav = [...kids].sort((a, b) => opinion(s, king, b) - opinion(s, king, a))[0];
     if (fav && heir && fav !== heir && adult(s, fav)) {
-      const laws: Law[] = ["eldest", "sons", "youngest"];
-      const why = s.law === "sons" && fav.sex === "f" ? "eldest" : fav === kids.sort((a, b) => b.born - a.born)[0] ? "youngest" : "chosen";
-      void laws;
+      const why: Law = s.law === "sons" && fav.sex === "f" ? "eldest" : fav === kids.sort((a, b) => b.born - a.born)[0] ? "youngest" : "chosen";
       if (why !== s.law) add("law", [king, fav, heir], 0.1 + (opinion(s, king, fav) - opinion(s, king, heir)) / 110 + king.drives.guile * 0.15, 6.4, [], () => {
         s.law = why;
         if (why === "chosen") s.chosenHeir = fav.id;
@@ -459,7 +457,7 @@ function plot(s: Realm, by: Person, v: Person, motive: "throne" | "grudge" | "lo
   addThread(s, { kind: "plot", by: by.id, victim: v.id, allies: [], motive, pace: 0.035 + by.drives.guile * 0.05 + by.drives.temper * 0.03, cause: e.id });
 }
 
-function annul(s: Realm, x: Person, sp: Person, cause: Id | null, _lover: Person | null) {
+function annul(s: Realm, x: Person, sp: Person, cause: Id | null) {
   const u = unionOf(s, x);
   if (!u) return;
   u.end = s.t;
@@ -534,8 +532,7 @@ export function upstart(s: Realm, quiet = false) {
   const n = int(s, 2, 3);
   for (let i = 0; i < n; i++) {
     const age = range(s, 17, 27);
-    const y = addPerson(s, { house: h.id, age: i === 0 ? ageOf(s, f) - range(s, 2, 8) : age, like });
-    void y;
+    addPerson(s, { house: h.id, age: i === 0 ? ageOf(s, f) - range(s, 2, 8) : age, like });
   }
   return { h, f, e };
 }
@@ -557,7 +554,5 @@ function cadet(s: Realm, x: Person) {
   x.house = h.id;
   for (const c of s.people) if (alive(c) && isParent(x, c) && !unionOf(s, c) && c.house === old) c.house = h.id;
   shiftRel(s, old, h.id, 0.2);
-  const e = emit(s, "cadet", { who: [x], houses: [h, old], heat: 5, title: `House ${h.name}`, text: say(s, ["{0} is tired of standing behind other people, and founds a house of {his0} own: {h0}.", "{0} is given land to keep {him0} quiet. {He0} names it {h0} and is not quiet."]) });
-  const u = unionOf(s, x);
-  void u; void e; void siblings;
+  emit(s, "cadet", { who: [x], houses: [h, old], heat: 5, title: `House ${h.name}`, text: say(s, ["{0} is tired of standing behind other people, and founds a house of {his0} own: {h0}.", "{0} is given land to keep {him0} quiet. {He0} names it {h0} and is not quiet."]) });
 }

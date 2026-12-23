@@ -62,6 +62,7 @@ export function ancestors(s: Realm, id: Id, depth: number, out = new Map<Id, num
 }
 /** Share a great-grandparent, by blood rather than by paperwork. */
 export function related(s: Realm, a: Id, b: Id): boolean {
+  if (P(s, a).birthHouse === P(s, b).birthHouse) return true;
   const x = ancestors(s, a, 3);
   for (const k of ancestors(s, b, 3).keys()) if (x.has(k)) return true;
   return false;

@@ -1,5 +1,4 @@
-import { closeKin, H, isParent, P } from "./realm";
-import { emit } from "./realm";
+import { closeKin, emit, H, isParent, P } from "./realm";
 import type { EventType, Happening, Id, Realm, Saga } from "./types";
 
 /**
