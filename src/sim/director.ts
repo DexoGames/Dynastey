@@ -17,7 +17,7 @@ const RATE: Record<Phase, number> = { calm: 0.1, build: 0.17, peak: 0.3, fallout
 function want(s: Realm): number {
   const d = s.director;
   const along = clamp((s.t - d.phaseStart) / Math.max(1, d.until - d.phaseStart));
-  return d.phase === "calm" ? 2.6 : d.phase === "build" ? 3.4 + along * 3.4 : d.phase === "peak" ? 7.8 : 3.2;
+  return d.phase === "calm" ? 2.6 : d.phase === "build" ? 3.4 + along * 3.4 : d.phase === "peak" ? 7 : 3.2;
 }
 
 function nextPhase(s: Realm) {

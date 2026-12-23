@@ -351,12 +351,13 @@ export function candidates(s: Realm): Candidate[] {
 
   // ---- ambition with an army ---------------------------------------------
 
-  if (king && !war) {
+  // Armies are expensive. Nobody raises a second one straight away.
+  if (king && !war && !lately("war", 12 * 11, () => true)) {
     for (const h of houses) {
       const head = headOf(s, h.id);
       if (!head || head === king || head.standing !== "free" || !adult(s, head) || h.id === king.house) continue;
       const hate = -opinion(s, head, king) / 100;
-      add("rebel", [head, king], head.drives.ambition * 0.45 + hate * 0.4 + (h.power - H(s, king.house).power) / 160 + (regency ? 0.12 : 0) + (s.t - s.reigns[s.reigns.length - 1].start > 60 ? 0.1 : 0), 8.6, [grudgeOf(head, king)?.cause], () => {
+      add("rebel", [head, king], head.drives.ambition * 0.45 + hate * 0.4 + (h.power - H(s, king.house).power) / 160 + (regency ? 0.12 : 0) - 0.1 + (s.t - s.reigns[s.reigns.length - 1].start > 60 ? 0.1 : 0), 8.6, [grudgeOf(head, king)?.cause], () => {
         const c = grudgeOf(head, king)?.cause ?? null;
         startWar(s, "rebellion", [king, head], [c]);
       });
@@ -424,7 +425,7 @@ export function candidates(s: Realm): Candidate[] {
     const x = pick(s, adults);
     if (x) {
       const how = pick(s, ["pie", "goose", "bath", "drown", "vanished", "hunt", "vanished"] as const);
-      add("death", [x], 0.16 + (1 - x.drives.guile) * 0.12, 4.5 + stake(s, x.id, line) * 4, [], () => kill(s, x, how));
+      add("death", [x], (0.2 + (1 - x.drives.guile) * 0.12) * (1 - stake(s, x.id, line) * 0.75), 4.5 + stake(s, x.id, line) * 4, [], () => kill(s, x, how));
     }
   }
   if (s.t - s.lastPlague > 12 * 38 && all.length > 20)

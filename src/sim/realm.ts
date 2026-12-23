@@ -44,7 +44,7 @@ export const traitsOf = (p: Person, n = 3): { drive: Drive; high: boolean; label
     .slice(0, n)
     .map(({ d, x }) => ({ drive: d, high: x > 0, label: TRAITS[d][x > 0 ? 1 : 0] }));
 
-export function called(s: Realm, p: Person): string {
+export function called(p: Person): string {
   if (p.crowned === null) return p.name;
   const n = p.regnal > 1 ? ` ${roman(p.regnal)}` : "";
   return `${p.sex === "f" ? "Queen" : "King"} ${p.name}${n}`;
@@ -211,7 +211,7 @@ export function render(s: Realm, text: string, who: Id[], houses: Id[]): string 
     .replace(/\{(h?)(\d)\}/g, (_, h, i) => {
       const id = (h ? houses : who)[+i];
       if (id === undefined) return "someone";
-      return h ? `[h${id}|${H(s, id).name}]` : `[p${id}|${called(s, P(s, id))}]`;
+      return h ? `[h${id}|${H(s, id).name}]` : `[p${id}|${called(P(s, id))}]`;
     })
     .replace(/\{([Hh])(e|im|is)(\d)\}/g, (_, c, k, i) => {
       const w = pron[P(s, who[+i])?.sex ?? "m"][("h" + k) as "he"];
