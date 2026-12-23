@@ -1,0 +1,108 @@
+import { closeKin, H, isParent, P } from "./realm";
+import { emit } from "./realm";
+import type { EventType, Happening, Id, Realm, Saga } from "./types";
+
+/**
+ * The story sifter. It reads the log after the fact, looking for shapes that
+ * nobody planned: a feud, a revenge, a climb from nowhere. Finding one names it,
+ * and the director then prefers beats that keep it going.
+ */
+const HOSTILE: EventType[] = ["insult", "plot", "foiled", "murder", "wrongcup", "duel", "battle", "execute", "exile", "jail", "annul", "reveal", "betray", "elope", "exposed", "rebel", "blackmail"];
+
+function note(s: Realm, key: string, title: string, who: Id[], houses: Id[], events: Id[], size: number, text: string) {
+  const old = s.sagas.find((g) => g.key === key);
+  if (old) {
+    const grew = size > old.size;
+    old.size = Math.max(size, old.size);
+    old.events = events;
+    old.t = s.t;
+    if (!grew) return;
+    old.title = title;
+    return;
+  }
+  const g: Saga = { id: s.nextId++, key, title, who, houses, events, t: s.t, size };
+  s.sagas.push(g);
+  emit(s, "saga", { who, houses, causes: events.slice(-4), heat: 5, title, text });
+}
+
+const chainHas = (s: Realm, e: Happening, f: (x: Happening) => boolean, depth = 6): Happening | null => {
+  if (depth === 0) return null;
+  for (const c of e.causes) {
+    const x = s.log[c];
+    if (f(x)) return x;
+    const y = chainHas(s, x, f, depth - 1);
+    if (y) return y;
+  }
+  return null;
+};
+
+export function sift(s: Realm, from: number) {
+  const fresh = s.log.slice(from);
+  for (const e of fresh) {
+    if (e.type === "saga") continue;
+
+    // A feud: the same two houses, hurting each other, again and again.
+    if (HOSTILE.includes(e.type) && e.who.length > 1) {
+      const [a, b] = [P(s, e.who[0]).house, P(s, e.who[1]).house];
+      if (a !== b) {
+        const run = s.log.filter((x) => x.t > s.t - 12 * 45 && HOSTILE.includes(x.type) && x.who.length > 1 && x.heat > 3.5 &&
+          [P(s, x.who[0]).house, P(s, x.who[1]).house].sort().join() === [a, b].sort().join());
+        if (run.length >= 5) {
+          const [x, y] = [a, b].sort((p, q) => p - q);
+          const years = Math.round((s.t - run[0].t) / 12);
+          note(s, `feud-${x}-${y}`, `The ${H(s, x).name} and ${H(s, y).name} feud`, [], [x, y], run.map((r) => r.id), run.length,
+            `{h0} and {h1} have been at each other for ${Math.max(1, years)} years. People have started calling it a feud.`);
+        }
+      }
+    }
+
+    const killer = e.who[0] !== undefined && P(s, e.who[0]).died === e.t ? P(s, e.who[0]).killer : undefined;
+    if (killer !== undefined && ["death", "murder", "execute", "wrongcup"].includes(e.type)) {
+      const dead = P(s, e.who[0]);
+      const k = P(s, killer);
+      // Blood for blood: the killer's kin were killed by the one now dead.
+      const old = s.people.find((v) => v.killer === dead.id && v.id !== k.id && (closeKin(s, v, k)));
+      if (old) {
+        const first = s.log.find((x) => x.who[0] === old.id && x.t === old.died);
+        note(s, `blood-${old.id}-${dead.id}`, "Blood for blood", [k.id, old.id, dead.id], [k.house], [...(first ? [first.id] : []), e.id], 1,
+          `{2} killed {1}. ${Math.max(1, Math.round((s.t - old.died!) / 12))} years later, {0} has killed {2}.`);
+      }
+      if (closeKin(s, k, dead)) note(s, `kin-${k.id}`, "Kinslayer", [k.id, dead.id], [k.house], [e.id], 1, "{0} has killed {1}, who used to carry {him0} on {his1} shoulders, or the other way round.");
+      if (k.kills >= 3) note(s, `kills-${k.id}`, `The many funerals of ${k.name}`, [k.id], [k.house], s.log.filter((x) => x.who[1] === k.id && P(s, x.who[0]).killer === k.id).map((x) => x.id), k.kills, `{0} has now put ${k.kills} people in the ground.`);
+    }
+
+    if (e.type === "coronation") {
+      const p = P(s, e.who[0]);
+      const born = s.log.find((x) => x.who[0] === p.id && (x.type === "birth" || x.type === "lovechild"));
+      const cast = s.log.find((x) => (x.type === "exile" || x.type === "jail" || x.type === "disinherit") && (x.type === "disinherit" ? x.who[1] : x.who[0]) === p.id);
+      if (cast) note(s, `back-${p.id}`, "From the gutter to the throne", [p.id], [p.house], [cast.id, e.id], 1, `${cast.type === "exile" ? "Banished" : cast.type === "jail" ? "Locked away" : "Disinherited"} ${Math.max(1, Math.round((s.t - cast.t) / 12))} years ago, {0} now wears the crown.`);
+      else if (born?.type === "lovechild" && !born.secret) note(s, `bastard-${p.id}`, "The bastard king".replace("king", p.sex === "f" ? "queen" : "king"), [p.id], [p.house], [born.id, e.id], 1, "Born on the wrong side of the blanket, {0} has ended up on the right side of the throne.");
+      const recent = s.reigns.filter((r) => r.start > s.t - 60);
+      if (recent.length >= 3) note(s, `three-${recent[0].start}`, `The years of ${["", "", "", "three", "four", "five", "six"][Math.min(6, recent.length)]} crowns`, recent.map((r) => r.who).slice(-3), [], recent.map((r) => s.log.find((x) => x.type === "coronation" && x.t === r.start)?.id ?? e.id), recent.length, "{0}, then {1}, then {2}, all inside five years. The royal tailor has asked for payment in advance.");
+      const imp = s.secrets.find((x) => x.kind === "impostor" && x.subject === p.id && x.open);
+      if (imp) note(s, `imp-${p.id}`, "Nobody on the throne", [p.id], [p.house], [imp.event, e.id], 1, "The realm has crowned a complete stranger. Only the stranger knows.");
+      const bas = s.secrets.find((x) => x.kind === "bastard" && x.subject === p.id && x.open);
+      if (bas && bas.other !== null) note(s, `cuckoo-${p.id}`, "A cuckoo crowned", [p.id, bas.other], [p.house], [bas.event, e.id], 1, "{0} is crowned by right of blood. The blood is {1}'s.");
+    }
+
+    if ((e.type === "wedding" || e.type === "elope") && e.who.length > 1) {
+      const [a, b] = [P(s, e.who[0]), P(s, e.who[1])];
+      const feud = s.sagas.find((g) => g.key.startsWith("feud") && g.houses.includes(a.house) && g.houses.includes(b.house));
+      if (feud) note(s, `lovers-${a.id}-${b.id}`, "Across the feud", [a.id, b.id], [a.house, b.house], [...feud.events.slice(-2), e.id], 1, "{0} and {1} have married across the {h0} and {h1} feud. Both families sat with their backs to the altar.");
+      for (const x of [a, b]) {
+        const n = s.unions.filter((u) => u.a === x.id || u.b === x.id).length;
+        if (n >= 3) note(s, `wed-${x.id}`, `The ${["", "", "", "three", "four", "five", "six", "seven"][Math.min(7, n)]} marriages of ${x.name}`, [x.id], [x.house], s.log.filter((y) => (y.type === "wedding" || y.type === "elope") && y.who.includes(x.id)).map((y) => y.id), n, "{0} is married again. The cake is smaller each time.");
+      }
+    }
+
+    // A child finishing what was done to a parent.
+    if (e.type === "plot" && e.causes.length) {
+      const by = P(s, e.who[0]);
+      const root = chainHas(s, e, (x) => ["execute", "murder", "death", "reveal"].includes(x.type) && x.who.some((w) => isParent(P(s, w), by)));
+      if (root && s.t - root.t > 60) note(s, `vow-${by.id}`, "A long memory", [by.id, e.who[1]], [by.house], [root.id, e.id], 1, `{0} was {his0} parent's child ${Math.round((s.t - root.t) / 12)} years ago, and still is.`);
+    }
+  }
+
+  const r = s.reigns[s.reigns.length - 1];
+  if (r && r.end === null && s.t - r.start === 12 * 40) note(s, `long-${r.who}`, "Forty years on the throne", [r.who], [r.house], [], 1, "{0} has ruled for forty years. Most people alive have never met another monarch.");
+}

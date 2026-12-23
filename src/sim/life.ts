@@ -1,8 +1,8 @@
 import {
-  addBond, addLove, addThread, adult, ageOf, alive, bond, dropThread, emit, living, opinion, P, spouseOf, threadsOf, unionOf,
+  addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, living, opinion, P, spouseOf, threadsOf,
 } from "./realm";
-import { chance, clamp, int, pick, range } from "./rng";
-import { addSecret, birth, chooseRegent, kill, marry, canMarry, say, sentence, stake, cancelSchemes } from "./acts";
+import { chance, clamp, pick, range } from "./rng";
+import { addSecret, birth, chooseRegent, kill, marry, canMarry, say, sentence, stake } from "./acts";
 import { lineOfSuccession } from "./succession";
 import type { Id, Person, Realm, ThreadOf } from "./types";
 
@@ -159,7 +159,7 @@ function tickPlot(s: Realm, t: ThreadOf<"plot">) {
       text: snitch ? "{2} loses {his2} nerve and tells {1} that {0} means to kill {him1}." : say(s, ["{0}'s plot against {1} is found out. It was written down, for some reason.", "A letter goes to the wrong room, and {1} learns that {0} wants {him1} dead."]),
     });
     addBond(s, v.id, by.id, "grudge", 0.8, e.id);
-    if (by.id !== s.monarch) sentence(s, by, e.id, 0.52, say(s, [`for plotting against {v}`]).replace("{v}", v.name));
+    if (by.id !== s.monarch) sentence(s, by, e.id, 0.52, `for plotting against ${v.name}`);
     return;
   }
   if (t.progress < 1) return;
@@ -179,7 +179,6 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
       text: say(s, ["{0} drinks the cup {1} poured for {2}. {1} has to look surprised.", "The poison was for {2}. {0} got to the wine first."]),
     });
     addSecret(s, "murder", by.id, w.id, [by.id, ...t.allies], e.id);
-    addBond(s, by.id, by.id, "grudge", 0, e.id);
     return;
   }
   if (roll < 0.36) {
@@ -198,7 +197,7 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
     return;
   }
   const TEXT = {
-    poison: ["{1} pours {0} a drink. {0} does not finish it.", "{0} dies after supper. {1} washes the cup {him1}self.".replace("{him1}self", "personally")],
+    poison: ["{1} pours {0} a drink. {0} does not finish it.", "{0} dies after supper. {1} washes the cup personally."],
     dagger: ["{0} is found stabbed on the back stairs. {1} leads the prayers.", "{1}'s man finds {0} alone in the chapel."],
     fall: ["{0} falls from the east tower. {1} was the last to speak to {him0}.", "{1} shows {0} the view from the battlements."],
     hunt: ["{0} is killed by a stray arrow. {1} chose the archer.", "{1} suggests a hunt. {0} is the only thing shot."],
@@ -235,5 +234,3 @@ export function tickThreads(s: Realm) {
     else if (t.kind === "regency") tickRegency(s, t);
   }
 }
-
-export { addLove, cancelSchemes, unionOf };

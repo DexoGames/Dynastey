@@ -1,0 +1,66 @@
+import { addHouse, addPerson, emit, freshGenes } from "./realm";
+import { range } from "./rng";
+import { crown } from "./acts";
+import { direct, tickProphecy } from "./director";
+import { sift } from "./sifter";
+import { tickLife, tickThreads } from "./life";
+import { tickWar } from "./war";
+import { threadsOf } from "./realm";
+import { realmName } from "./names";
+import { upstart } from "./storylets";
+import type { Happening, Realm } from "./types";
+
+export function createRealm(seed: number): Realm {
+  const s: Realm = {
+    seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], houses: [], unions: [], bonds: [], secrets: [], threads: [],
+    log: [], reigns: [], sagas: [], pulse: [], rel: {}, monarch: null, law: "eldest", chosenHeir: null,
+    director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100,
+  };
+  s.name = realmName(s);
+  s.startYear = 900 + Math.floor(range(s, 0, 30)) * 10;
+  s.law = range(s, 0, 1) < 0.55 ? "sons" : "eldest";
+
+  const royal = addHouse(s, { power: 62 });
+  const like = freshGenes(s);
+  const king = addPerson(s, { house: royal.id, age: range(s, 43, 50), like });
+  const other = addHouse(s, { power: 48 });
+  const consort = addPerson(s, { house: other.id, sex: king.sex === "m" ? "f" : "m", age: range(s, 40, 43) });
+  const brother = addPerson(s, { house: other.id, age: range(s, 34, 45), like: consort.genes });
+  s.unions.push({ id: 0, a: king.id, b: consort.id, start: -12 * 22, end: null, love: range(s, 0.2, 0.8) });
+  king.union = consort.union = 0;
+  const [mother, father] = king.sex === "f" ? [king.id, consort.id] : [consort.id, king.id];
+  for (const age of [range(s, 20, 22), range(s, 18, 19.5), range(s, 9, 14)]) addPerson(s, { house: royal.id, mother, father, age });
+  addPerson(s, { house: royal.id, age: range(s, 32, 41), like });
+  addPerson(s, { house: other.id, age: range(s, 18, 24), like: brother.genes });
+  upstart(s, true);
+  upstart(s, true);
+  crown(s, king, "founding", []);
+  king.crowned = 0;
+  for (const p of s.people.slice(0, 5)) p.fame = 2.5;
+  emit(s, "founding", { who: [king], houses: [royal.id], heat: 5, title: s.name, text: `{0} of {h0} rules ${s.name}, and expects to be remembered for it.` });
+  return s;
+}
+
+/** Advance one month. Returns only what happened during it. */
+export function step(s: Realm): Happening[] {
+  const from = s.log.length;
+  s.t++;
+  tickLife(s);
+  tickThreads(s);
+  for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
+  direct(s);
+  tickProphecy(s, from);
+  sift(s, from);
+  // Bonds fade, except the ones worth keeping.
+  if (s.t % 12 === 0) {
+    s.pulse.push(s.director.tension);
+    s.bonds = s.bonds.filter((b) => {
+      b.str *= b.kind === "grudge" ? 0.985 : 0.97;
+      return b.str > 0.1 && s.people[b.a].died === null && s.people[b.b].died === null;
+    });
+    for (const h of s.houses) if (h.fallen === null) h.power += (38 - h.power) * 0.02 + range(s, -2.5, 2.5);
+  }
+  return s.log.slice(from);
+}
+
+export const fork = (s: Realm): Realm => structuredClone(s);
