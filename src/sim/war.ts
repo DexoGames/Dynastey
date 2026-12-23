@@ -4,7 +4,7 @@ import {
 import { chance, clamp, int, pick, range } from "./rng";
 import { placeName } from "./names";
 import { apply, crown, kill, say, type Fate } from "./acts";
-import { crownOver, endSchism, holdings, overrun, raiseCrown, schisms } from "./land";
+import { crownOver, endSchism, front, holdings, overrun, raiseCrown, schisms, seatOf } from "./land";
 import { cadet } from "./houses";
 import { thank } from "./claims";
 import { betroth, betrothed, forswear, giveWard, hostagesPay, spare, sworn } from "./vows";
@@ -111,6 +111,8 @@ export function tickWar(s: Realm, w: War) {
       `Three days of rain at ${place}. {0} has better boots.`, `{0} burns {1}'s supplies at ${place}.`, `Both sides claim ${place}. Only {0} is still standing.`,
     ]),
   });
+  const field = front(s, win.houses, lose.houses) ?? seatOf(s, L.house) ?? seatOf(s, W.house);
+  if (field) e.at = field.id + 1;
   if (chance(s, 0.6)) overrun(s, win.houses, lose.houses, e);
   s.director.until = s.t + 14;
   const fighters = (side: WarSide) =>

@@ -28,7 +28,7 @@ export function Scene({ realm, holder, event: e, secs, onPick, onSkip, beside }:
 
 const COLD: Partial<Record<Happening["type"], string>> = {
   murder: "Murder", wrongcup: "The wrong cup", execute: "The block", exposed: "Caught", annul: "Set aside", usurp: "Usurped", foiled: "Foiled",
-  exile: "Banished", jail: "To the tower", escape: "Escaped", betray: "Betrayal", madness: "Madness", warend: "The war is over", death: "Dead", survived: "Missed", confess: "Confession", reveal: "The truth is out", pretender: "A stranger", abdicate: "The crown is put down", disinherit: "Cut off", haunt: "Haunted", blackmail: "A quiet word", duel: "A duel", pardon: "Forgiven", rebel: "Revolt", law: "A new law", lovechild: "Born in secret", ambush: "The doors are locked", challenge: "A challenge", deposed: "Dethroned", accord: "A bargain", oathbreak: "An oath broken", claim: "A better claim", jilt: "Jilted", inherit: "An inheritance", favourite: "The favourite", squabble: "Family", oath: "An oath", ward: "Hostage", rumour: "A rumour", owned: "Family", hint: "Curious",
+  exile: "Banished", jail: "To the tower", escape: "Escaped", betray: "Betrayal", madness: "Madness", warend: "The war is over", death: "Dead", survived: "Missed", confess: "Confession", secede: "Two crowns", kneel: "One crown again", defect: "A change of flag", raid: "A raid", revolt: "Revolt", reveal: "The truth is out", pretender: "A stranger", abdicate: "The crown is put down", disinherit: "Cut off", haunt: "Haunted", blackmail: "A quiet word", duel: "A duel", pardon: "Forgiven", rebel: "Revolt", law: "A new law", lovechild: "Born in secret", ambush: "The doors are locked", challenge: "A challenge", deposed: "Dethroned", accord: "A bargain", oathbreak: "An oath broken", claim: "A better claim", jilt: "Jilted", inherit: "An inheritance", favourite: "The favourite", squabble: "Family", oath: "An oath", ward: "Hostage", rumour: "A rumour", owned: "Family", hint: "Curious",
 };
 
 function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e: Happening; onPick: (id: Id) => void }) {
@@ -48,7 +48,7 @@ function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e
             const c = colourOf(realm, id), side = w?.sides.find((x) => x.claimant === id);
             return (
               <div key={id} className={s.side} style={{ "--c": c.main, "--cd": c.dark, "--i": i, flexGrow: side ? 0.6 + side.start / total : 1 } as CSSProperties}>
-                <Portrait realm={realm} id={id} size={92} expr="angry" crown={holder === id} />
+                <Portrait realm={realm} id={id} size={92} expr="angry" crown={holder === id || P(realm, id).rival} />
                 <h2>{P(realm, id).name}</h2>
                 <div className={s.allies}>{side?.houses.map((h) => <Shield key={h} house={H(realm, h)} size={22} />)}</div>
               </div>
@@ -140,7 +140,7 @@ function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e
     <article className={cx(s.card, s.scandal, e.secret && s.hushed)} style={tint}>
       <span className={s.how}><Icon name={icon} size={46} /></span>
       <div className={s.body}><h2>{e.title ?? COLD[e.type] ?? A?.name}</h2>{line}</div>
-      <div className={s.cast}>{e.who.slice(0, 3).map((id) => <Portrait key={id} realm={realm} id={id} size={58} crown={holder === id} expr={P(realm, id).died === e.t && !(e.how && id === e.who[0]) ? "fear" : undefined} />)}</div>
+      <div className={s.cast}>{e.who.slice(0, 3).map((id) => <Portrait key={id} realm={realm} id={id} size={58} crown={holder === id || P(realm, id).rival} expr={P(realm, id).died === e.t && !(e.how && id === e.who[0]) ? "fear" : undefined} />)}</div>
     </article>
   );
 }

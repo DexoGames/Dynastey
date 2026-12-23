@@ -1,5 +1,6 @@
 import { createRealm, step } from "./sim/sim";
 import { threadsOf } from "./sim/realm";
+import { schisms } from "./sim/land";
 import type { Happening, Id, Realm } from "./sim/types";
 import type { Stage } from "./stage/stage";
 
@@ -26,6 +27,9 @@ export class Player {
   realm: Realm;
   stage: Stage | null = null;
   told: Happening[] = [];
+  /** The map as announced: who holds each region, and who kneels to a second crown. */
+  land: (Id | null)[] = [];
+  crowns: { king: Id; houses: Id[] }[] = [];
   now: Happening | null = null;
   speed: number = 1;
   paused = false;
@@ -43,6 +47,12 @@ export class Player {
     this.realm = createRealm(seed);
     this.queue = [...this.realm.log];
     this.left = 1.8;
+    this.redraw();
+  }
+  private redraw() { this.land = this.realm.regions.map((r) => r.holder); this.recrown(); }
+  private recrown() {
+    this.crowns = schisms(this.realm).map((t) => ({ king: t.king, houses: [...t.houses] }));
+    if (this.stage) this.stage.rivals = new Set(this.crowns.map((t) => t.king));
   }
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   snapshot = () => this.version;
@@ -56,6 +66,7 @@ export class Player {
     this.realm = createRealm(seed);
     this.queue = [...this.realm.log];
     this.told = [];
+    this.redraw();
     this.now = null;
     this.left = 1.8;
     this.month = 0;
@@ -100,7 +111,7 @@ export class Player {
       for (const t of s.threads) if (fresh.has(t.cause) && t.kind !== "pregnancy") st.hiddenThreads.add(t.id);
       this.queue = es;
       st.behind = true;
-    }
+    } else this.redraw();
     if (es.length || s.t % 6 === 0) st.sync();
     if (es.length || s.t % 3 === 0) this.changed();
   }
@@ -115,6 +126,8 @@ export class Player {
     if (e.type === "newhouse") for (const p of s.people) if (p.birthHouse === e.houses[0]) st.unborn.delete(p.id);
     for (const id of [...st.undead]) if (e.who[0] === id && e.how) st.undead.delete(id);
     for (const t of s.threads) if (t.cause === e.id) st.hiddenThreads.delete(t.id);
+    for (const x of e.land ?? []) this.land[x.region] = x.to;
+    if (e.type === "secede" || e.type === "kneel" || e.type === "defect" || e.type === "coronation") this.recrown();
     if (e.type === "founding") st.fx.bump(5);
     st.sync();
     const real = beat(e) / this.speed;
@@ -127,6 +140,7 @@ export class Player {
   private settle() {
     const st = this.stage!, s = this.realm;
     st.behind = false;
+    this.redraw();
     st.unborn.clear();
     st.before.clear();
     st.undead.clear();

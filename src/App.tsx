@@ -8,6 +8,7 @@ import { cx } from "./ui/bits";
 import { Booth } from "./ui/Booth";
 import { Dossier, HouseCard } from "./ui/Dossier";
 import { Epilogue } from "./ui/Epilogue";
+import { Map } from "./ui/Map";
 import { Nav } from "./ui/Nav";
 import { Ribbon } from "./ui/Ribbon";
 import { Scene } from "./ui/Scene";
@@ -21,6 +22,7 @@ export function App() {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Id | null>(null);
   const [house, setHouse] = useState<Id | null>(null);
+  const [big, setBig] = useState(false);
   const [free, setFree] = useState(false);
   const [booth, setBooth] = useState(false);
   const [tail, setTail] = useState<Id | null>(null);
@@ -51,6 +53,7 @@ export function App() {
     setHouse(null);
     if (player.stage) { player.stage.selected = id; player.stage.house = null; }
   }, []);
+  const lordOf = useCallback((h: Id) => { setHouse(h); setPicked(null); if (player.stage) { player.stage.house = h; player.stage.selected = null; } }, []);
   const show = useCallback((id: Id) => { pick(id); player.stage?.gotoMonth(P(player.realm, id).born, id); }, [pick]);
   const see = useCallback((e: Happening) => { const w = e.who.find((id) => player.stage?.layout?.spots.has(id)); player.stage?.gotoMonth(e.t, w); }, []);
   const follow = useCallback((id: Id | null) => {
@@ -65,7 +68,8 @@ export function App() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === " " && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); player.toggle(); }
       else if (e.key >= "1" && e.key <= String(SPEEDS.length)) player.setSpeed(SPEEDS[+e.key - 1]);
-      else if (e.key === "Escape") pick(null);
+      else if (e.key === "Escape") { pick(null); setBig(false); }
+      else if (e.key.toLowerCase() === "m") setBig((b) => !b);
       else if (e.key.toLowerCase() === "d") setBooth((b) => !b);
     };
     addEventListener("hashchange", onHash);
@@ -92,11 +96,12 @@ export function App() {
           && <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onClose={() => pick(null)} />}
         {picked === null && house !== null && house < r.houses.length && <HouseCard player={player} id={house} onPick={show} onClose={() => pick(null)} />}
         <Scene beside={picked !== null || house !== null} realm={r} holder={holder} event={player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />
+        {big && <Map player={player} house={house} onHouse={lordOf} big onBig={() => setBig(false)} />}
         {player.done && <Epilogue player={player} onNew={() => fresh()} onPick={() => undefined} />}
       </main>
-      <Side player={player} onPick={show} onSee={see} />
+      <Side player={player} onPick={show} onSee={see} map={<Map player={player} house={house} onHouse={lordOf} onBig={() => setBig(!big)} />} />
       <Ribbon player={player} onGo={(t, id) => stage?.gotoMonth(t, id)} />
-      <p className="sr" aria-live="polite">{player.now && player.now.heat > 6 ? player.now.text.replace(/\[[ph]\d+\|([^\]]+)\]/g, "$1") : ""}</p>
+      <p className="sr" aria-live="polite">{player.now && player.now.heat > 6 ? player.now.text.replace(/\[[phr]\d+\|([^\]]+)\]/g, "$1") : ""}</p>
     </div>
   );
 }

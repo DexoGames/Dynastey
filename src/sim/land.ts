@@ -144,7 +144,7 @@ export function take(s: Realm, r: Region, h: Id | null, e: Happening | null) {
   r.holder = h;
   r.since = s.t;
   if (h !== null && r.heart !== h) r.unrest = clamp(r.unrest + 0.1);
-  if (e) (e.land ??= []).push({ region: r.id, to: h });
+  if (e) { (e.land ??= []).push({ region: r.id, to: h }); e.at ??= r.id + 1; }
 }
 const borders = (s: Realm, r: Region, h: Id) => r.near.some((x) => s.regions[x].holder === h);
 
@@ -170,11 +170,13 @@ export const vacant = (s: Realm) => s.regions.filter((r) => r.holder === null);
 export const foothold = (s: Realm): Region | null =>
   vacant(s).sort((a, b) => b.wealth - a.wealth)[0] ?? s.regions.filter((r) => r.id !== s.capital && r.unrest > 0.42 && holdings(s, r.holder!).length > 2).sort((a, b) => b.unrest - a.unrest)[0] ?? null;
 
+/** Where two sides meet: the shakiest region on the losing edge. */
+export const front = (s: Realm, win: Id[], lose: Id[]): Region | null =>
+  s.regions.filter((r) => r.holder !== null && lose.includes(r.holder) && r.id !== s.capital && win.some((h) => borders(s, r, h))).sort((a, b) => b.unrest - a.unrest + (b.wealth - a.wealth) * 0.4)[0] ?? null;
 /** Land changes hands with the fortunes of war: somewhere on the edge between the two sides. */
-export function overrun(s: Realm, win: Id[], lose: Id[], e: Happening, spare2 = true): Region | null {
-  const edge = s.regions.filter((r) => r.holder !== null && lose.includes(r.holder) && (!spare2 || r.id !== s.capital) && win.some((h) => borders(s, r, h)));
-  if (!edge.length) return null;
-  const r = edge.sort((a, b) => b.unrest - a.unrest + (b.wealth - a.wealth) * 0.4)[0];
+export function overrun(s: Realm, win: Id[], lose: Id[], e: Happening): Region | null {
+  const r = front(s, win, lose);
+  if (!r) return null;
   const to = win.filter((h) => borders(s, r, h)).sort((a, b) => holdings(s, a).length - holdings(s, b).length)[0];
   take(s, r, to, e);
   return r;
@@ -291,6 +293,7 @@ export function lands(s: Realm, add: Add) {
         ? r.heart === a.house ? say(s, [`{0} takes ${r$(r)} back from {1}.`, `${r$(r)} was {h0} land once. {0} rides in and says it is again.`])
           : say(s, [`{0} rides into ${r$(r)}, and stays. It was {1}'s.`, `{0} moves the border stones. ${r$(r)} is {h0} land now.`, `{h0} takes ${r$(r)} from {h1} in a wet afternoon.`, `{0} finds an old map that says ${r$(r)} is {his0}. {1} has no army and no map.`, `{0}'s men come to ${r$(r)} for a wedding, and do not leave.`])
         : say(s, [`{0} marches on ${r$(r)}. {1} marches {him0} back.`, `{1} holds ${r$(r)} against {0}, just.`, `{0} attacks ${r$(r)}, and loses the baggage.`, `${r$(r)} shuts its gates on {0}. {1} sends biscuits.`]) });
+      e.at = r.id + 1;
       addBond(s, b.id, a.id, "grudge", won ? 0.5 : 0.3, e.id);
       shiftRel(s, a.house, b.house, -0.35);
       const [w, l] = won ? [a, b] : [b, a];
@@ -366,6 +369,7 @@ export function lands(s: Realm, add: Add) {
     add("secede", [l, king], v, 8, [g?.cause], () => {
       const e = emit(s, "secede", { who: [l, king], houses: [l.house], causes: [g?.cause], heat: 8.2, title: rivals.length ? "Three crowns" : "Two crowns", text: say(s, [`{0} is crowned in ${r$(seat)}, and will not kneel to {1}.`, `{0} orders a crown in ${r$(seat)}. {1} already has one.`, `{0} stops sending taxes to {1}, and starts signing as monarch in ${r$(seat)}.`]) });
       const lean = lords.filter((q) => q !== l && q !== king && q.house !== king.house && !crownOver(s, q.house) && opinion(s, q, l) + houseRel(s, q.house, l.house) * 40 + (holdings(s, q.house).some((r) => borders(s, r, l.house)) ? 14 : -12) - opinion(s, q, king) - (sworn(s, q.id, king.id) ? q.honour * 60 : 0) - rule * 30 > 0).slice(0, 2);
+      e.at = seat.id + 1;
       raiseCrown(s, l, lean.map((q) => q.house), e);
       addBond(s, king.id, l.id, "grudge", 0.7, e.id);
       shiftRel(s, king.house, l.house, -0.5);

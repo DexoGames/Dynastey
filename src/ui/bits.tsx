@@ -66,14 +66,15 @@ export function Shield({ house, size = 40 }: { house: House; size?: number }) {
   return <canvas ref={ref} style={{ width: size, height: h, display: "block" }} aria-hidden="true" />;
 }
 
-/** Renders [p12|Name] and [h3|Name] as links in their house's colours. */
+/** Renders [p12|Name] and [h3|Name] as links in their house's colours. [r5|Name] is a place. */
 export function Prose({ realm, text, onPick, dark = true }: { realm: Realm; text: string; onPick?: (id: Id) => void; dark?: boolean }) {
-  const parts = text.split(/(\[[ph]\d+\|[^\]]+\])/g);
+  const parts = text.split(/(\[[phr]\d+\|[^\]]+\])/g);
   return (
     <>
       {parts.map((t, i) => {
-        const m = t.match(/^\[([ph])(\d+)\|([^\]]+)\]$/);
+        const m = t.match(/^\[([phr])(\d+)\|([^\]]+)\]$/);
         if (!m) return <Fragment key={i}>{t}</Fragment>;
+        if (m[1] === "r") return <b key={i} className={s.name}>{m[3]}</b>;
         const id = +m[2], c = m[1] === "p" ? colourOf(realm, id) : houseColour(H(realm, id));
         const style: CSSProperties = { color: dark ? mix(c.light, "#ffffff", 0.18) : c.dark };
         return m[1] === "p" && onPick

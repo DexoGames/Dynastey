@@ -54,6 +54,8 @@ export class Stage {
   line: Id[] = [];
   private pairs = new Map<string, Couple>();
   fertile = new Set<Id>();
+  /** Whoever else says they are the monarch. */
+  rivals = new Set<Id>();
   crown = { mode: "on" as "on" | "fly" | "float" | "none", holder: null as Id | null, x: 0, y: 0, rot: 0, from: { x: 0, y: 0 }, k: 0, dur: 1, land: null as null | (() => void) };
   cam = { x: 0, y: 0, z: 0.8 };
   camTo = { x: 0, y: 0, z: 0.8 };
@@ -543,6 +545,13 @@ export class Stage {
     this.drawTies(c);
     this.drawThreadsAbove(c, dark);
     this.fx.drawActs(c, false);
+    for (const id of this.rivals) {
+      const n = this.nodes.get(id);
+      if (!n || n.scale < 0.05 || id === this.crown.holder) continue;
+      c.save(); c.translate(n.x, n.y - 36 * n.scale); c.rotate(n.rot - 0.09);
+      drawCrown(c, 38 * Math.min(1.3, n.scale), HOUSE_COLOURS[H(s, P(s, id).house).color].main);
+      c.restore();
+    }
     this.drawCrownNow(c);
     this.fx.drawBits(c, true);
     c.restore();
@@ -821,7 +830,7 @@ export class Stage {
 
   faceOf(p: Person, expr: Expr): Face {
     const s = this.realm!;
-    const dress: Dress = p.standing === "cloister" ? "cloister" : this.crown.holder === p.id && this.crown.mode !== "float" || (p.crowned !== null && p.id === this.crown.holder) ? "royal"
+    const dress: Dress = p.standing === "cloister" ? "cloister" : this.rivals.has(p.id) || this.crown.holder === p.id && this.crown.mode !== "float" || (p.crowned !== null && p.id === this.crown.holder) ? "royal"
       : p.returned !== undefined && s.t - p.returned < 60 ? "stranger" : this.line[0] === p.id && p.died === null ? "heir" : "noble";
     return { genes: p.genes, sex: p.sex, age: ageOf(s, p), colour: HOUSE_COLOURS[H(s, p.house).color], pattern: H(s, p.house).pattern, expr, dress, scar: p.scar, seed: p.id };
   }
@@ -949,6 +958,7 @@ export class Stage {
   /** What to call somebody, going only by what has been announced. */
   title(p: Person): string {
     if (this.crown.holder === p.id) return called({ ...p, former: false });
+    if (p.rival && !this.rivals.has(p.id)) return called({ ...p, rival: false });
     return p.died === null && p.id === this.realm!.monarch ? p.name : called(p);
   }
 
@@ -1185,10 +1195,10 @@ export class Stage {
   private banners() {
     const s = this.realm!, small = this.w < 700;
     const w = small ? 38 : 50, gap = small ? 8 : 16;
-    const cur = this.crown.holder !== null ? P(s, this.crown.holder).house : null;
+    const cur = this.crown.holder !== null ? P(s, this.crown.holder).house : null, also = new Set([...this.rivals].map((id) => P(s, id).house));
     const hs = s.houses.filter((h) => (h.fallen === null || s.people.some((p) => p.house === h.id && this.undead.has(p.id))) && s.people.some((p) => p.house === h.id && !this.unborn.has(p.id)))
       .sort((a, b) => (a.id === cur ? -1 : b.id === cur ? 1 : a.id - b.id));
-    return hs.map((h, i) => ({ h, x: (small ? 12 : 22) + i * (w + gap), w, len: (small ? 44 : 58) + (this.power.get(h.id) ?? 30) * (small ? 0.4 : 0.62), crown: h.id === cur }));
+    return hs.map((h, i) => ({ h, x: (small ? 12 : 22) + i * (w + gap), w, len: (small ? 44 : 58) + (this.power.get(h.id) ?? 30) * (small ? 0.4 : 0.62), crown: h.id === cur || also.has(h.id) }));
   }
   private hitBanner(p: Pt): Id | null {
     if (!this.realm) return null;

@@ -3,7 +3,7 @@ import { living, livingHouses, yearOf } from "../src/sim/realm";
 // npm run tell -- <seed> <years> [min heat]
 const [seed = 7, years = 60, heat = 0] = process.argv.slice(2).map(Number);
 const s = createRealm(seed);
-const plain = (t: string) => t.replace(/\[[ph]\d+\|([^\]]+)\]/g, "$1");
+const plain = (t: string) => t.replace(/\[[phr]\d+\|([^\]]+)\]/g, "$1");
 const show = (es: typeof s.log) => es.forEach((e) => e.heat >= heat && console.log(`${yearOf(s, e.t)}  ${e.type.padEnd(11)} ${e.heat.toFixed(1).padStart(4)} ${e.secret ? "(secret) " : ""}${plain(e.text)}${e.causes.length ? `  <${e.causes.map((c) => s.log[c].type).join(",")}>` : ""}`));
 show(s.log);
 while (s.t < years * 12) show(step(s));

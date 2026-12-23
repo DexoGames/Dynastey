@@ -159,6 +159,13 @@ export function perform(st: Stage, e: Happening, secs: number) {
       }, { delay: 0.35 });
       break;
     }
+    case "raid": case "seize":
+      if (b !== undefined && e.type === "raid") { lunge(a, B, 170); fx.slam("swords", (A.x + B.x) / 2, (A.y + B.y) / 2, 40, CREAM, () => { fx.bump(3); st.emote(b, "angry", 4); }, { delay: 0.25 }); }
+      st.emote(a, "glad", 3); st.pop(a, 3); break;
+    case "revolt": st.emote(a, e.land ? "grief" : "angry", 4); st.kick(a, 150, 0); if (b !== undefined) st.emote(b, "glad", 4); break;
+    case "secede": fx.bump(8); fx.ring(A.x, A.y, col(a).main, 110, 0, 7); st.pop(a, 7); st.emote(a, "glad", 5); if (b !== undefined && s.people[b].died === null) st.emote(b, "angry", 5); break;
+    case "kneel": st.kick(a, 0, 240); if (b !== undefined) st.emote(b, "glad", 4); break;
+    case "defect": st.emote(a, "sly", 4); if (b !== undefined) st.emote(b, "glad", 4); if (d !== undefined) st.emote(d, "angry", 4); break;
     case "betray":
       fx.bump(6); st.emote(a, "sly", 5); if (b !== undefined) st.emote(b, "angry", 5); if (d !== undefined) st.emote(d, "glad", 4);
       fx.slam("mask", A.x, A.y - 56, 46, col(a).main, () => fx.ring(A.x, A.y, col(a).main)); if (d !== undefined) fx.fly("flag", B, () => st.pos(d), 0.9, { size: 34, fill: col(a).main, arc: 110 });

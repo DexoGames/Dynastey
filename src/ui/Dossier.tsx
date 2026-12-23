@@ -68,7 +68,7 @@ export function HouseCard({ player, id, onPick, onClose }: { player: Player; id:
         <button className={s.close} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
       </header>
       <div className={s.traits}>{manner(h, 3).map((t) => <span key={t.label}>{t.label}</span>)}</div>
-      {us.length > 0 && <div className={s.kin}>{us.slice(0, 12).map((p) => <Portrait key={p.id} realm={r} id={p.id} size={p.id === head?.id ? 46 : 32} crown={r.monarch === p.id} onPick={onPick} />)}</div>}
+      {us.length > 0 && <div className={s.kin}>{us.slice(0, 12).map((p) => <Portrait key={p.id} realm={r} id={p.id} size={p.id === head?.id ? 46 : 32} crown={r.monarch === p.id || st?.rivals.has(p.id)} onPick={onPick} />)}</div>}
     </section>
   );
 }

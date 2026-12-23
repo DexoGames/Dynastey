@@ -4,7 +4,7 @@ import { adult, alive, P } from "../src/sim/realm";
 /** How children come into the world, who knows about it, and what comes of it. Pass a seed to read the stories. */
 const N = 40, YEARS = 250, one = Number(process.argv[2]);
 const c: Record<string, number> = {}, bump = (k: string, n = 1) => (c[k] = (c[k] ?? 0) + n), ages: number[] = [];
-const strip = (x: string) => x.replace(/\[[ph]\d+\|([^\]]+)\]/g, "$1");
+const strip = (x: string) => x.replace(/\[[phr]\d+\|([^\]]+)\]/g, "$1");
 for (let k = 1; k <= (one ? 1 : N); k++) {
   const s = createRealm(one || k * 7919);
   while (s.t < YEARS * 12) step(s);
