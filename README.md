@@ -8,6 +8,9 @@ npm run dev        # play it
 npm test           # determinism, forking, marriages, prose, tree layout
 npm run tell -- 21 250 5   # read a realm as text: seed, years, minimum drama
 npm run build
+npx tsx scripts/stats.ts     # how often everything happens
+npx tsx scripts/people.ts    # how different people and houses are
+npx tsx scripts/lives.ts 7   # read some life stories
 ```
 
 The seed is in the URL (`/#mira`), so a link always replays the same realm.
@@ -19,7 +22,7 @@ The seed is in the URL (`/#mira`), so a link always replays the same realm.
 | D | director's view: what could have happened, and what was picked |
 | Esc | close a person |
 
-Drag and scroll to explore, click a person to open their file, click **Follow** to keep them in shot, click a mark in the chronicle to see what led to it, click the strip along the bottom to visit a reign.
+Drag and scroll to explore, click a person for their story so far, click a banner to see what a house is like, click **Follow** to keep them in shot, click a mark in the chronicle to see what led to it, click the strip along the bottom to visit a reign.
 
 ## How the story is made
 
@@ -31,10 +34,24 @@ Nobody writes the plot. Three layers do, each in `src/sim`:
 
 Every event stores the events that caused it.
 
+## Where characters come from
+
+`nature.ts`. People are born with a nature, mostly from one parent or the other with a surprise or two. Until 17, whoever is actually raising them pulls on it: parents, a regent, or the lord holding them hostage. A loved carer is copied, a hated one is defied, and stubborn children ignore both. Houses have ways of their own, a slow average of their people. After that, betrayals, wars and deaths leave marks, and time wears them down.
+
+## What lets the big stories happen
+
+None of these is a scripted plot. They are rules that anyone can end up caught in.
+
+- `houses.ts`: who inherits a house, and when houses split, join or die out.
+- `claims.ts`: anyone with a better case than the monarch can gather backers and say so. The monarch can back down, bargain or fight.
+- `vows.ts`: oaths, debts, betrothals and hostages, and what breaking them costs.
+- `intrigue.ts`: sibling rivalry, favourites, rumours, kingmakers and peace talks that may not be meant.
+- `biography.ts`: turns a life into a few short sentences, using only what has been shown.
+
 ## Where things are
 
 - `src/sim`: the realm. No DOM, plain JSON state with its own random stream, so `fork(realm)` runs a possible future without touching the real one. That is the piece betting odds would need.
-- `src/stage`: the canvas tree. `layout.ts` places people, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes.
+- `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes.
 - `src/player.ts`: holds back results and reveals them one beat at a time. Pace lives in `beat()`.
 - `src/ui`: everything around the tree.
 - `/lab.html` (dev only): contact sheet of portraits, crests and icons.
