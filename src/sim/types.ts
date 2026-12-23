@@ -47,6 +47,12 @@ export interface Person {
   /** Somebody who came back from the dead and may not be who they say. */
   returned?: number;
   kills: number;
+  /** What their word is worth, 0..1. Kept promises raise it, broken ones do not. */
+  honour: number;
+  /** How widely it is whispered that their father is somebody else. */
+  doubt: number;
+  /** The house raising them as a guest who may not leave. */
+  ward: Id | null;
 }
 
 export type DeathHow =
@@ -79,7 +85,33 @@ export interface House {
   power: number;
   /** Cadet houses remember where they split from. */
   parent: Id | null;
+  /** Whoever inherited it last. Read it through headOf, which copes with the dead. */
+  head: Id | null;
+  /** The name before any other was stitched on to it. */
+  base: string;
+  /** Houses that have been joined to this one, oldest first. */
+  arms: Id[];
+  /** The house this one was joined to, if it did not simply die out. */
+  joined: Id | null;
 }
+
+/** Something one person owes another. Breaking it is remembered for longer than keeping it. */
+export interface Vow {
+  id: Id;
+  /** fealty: to support `about` for the crown. debt: money. favour: thanks for a crown. */
+  kind: "fealty" | "debt" | "favour";
+  by: Id;
+  to: Id;
+  about: Id | null;
+  size: number;
+  due: number | null;
+  event: Id;
+}
+
+/** For a while, the guests are under somebody else's roof. */
+export interface Feast { host: Id; guests: Id[]; until: number; event: Id; truce: boolean }
+
+export type Ground = "child" | "elder" | "twin" | "son" | "nearer" | "parent" | "deposed" | "blood" | "spouse";
 
 export interface Bond {
   a: Id;
@@ -114,7 +146,11 @@ export type Thread = {
   progress: number;
 } & (
   | { kind: "courtship"; target: Id; suitors: { who: Id; score: number }[]; motive: "love" | "crown" | "peace" }
-  | { kind: "plot"; by: Id; victim: Id; allies: Id[]; motive: "throne" | "grudge" | "love" | "fear"; pace: number }
+  | { kind: "plot"; by: Id; victim: Id; allies: Id[]; motive: PlotMotive; pace: number }
+  /** Somebody thinks the wrong person is on the throne, and is counting friends. */
+  | { kind: "claim"; by: Id; against: Id; maker: Id | null; ground: Ground; str: number; backers: Id[]; pace: number }
+  /** Two families have promised each other a wedding. */
+  | { kind: "betrothal"; a: Id; b: Id; sworn: [Id, Id] }
   | { kind: "affair"; a: Id; b: Id }
   | { kind: "pregnancy"; mother: Id; father: Id; due: number }
   | { kind: "illness"; who: Id; fatal: boolean; pace: number }
@@ -123,7 +159,8 @@ export type Thread = {
   | { kind: "prophecy"; text: string; test: Prophecy; expires: number }
 );
 
-export type WarReason = "succession" | "rebellion" | "return" | "pretender";
+export type WarReason = "succession" | "rebellion" | "return" | "pretender" | "claim";
+export type PlotMotive = "throne" | "grudge" | "love" | "fear" | "heir";
 export type ThreadKind = Thread["kind"];
 export type ThreadOf<K extends ThreadKind> = Extract<Thread, { kind: K }>;
 
@@ -141,7 +178,10 @@ export type EventType =
   | "rebel" | "war" | "battle" | "betray" | "warend" | "coronation" | "regency" | "usurp" | "cadet"
   | "newhouse" | "extinct" | "tourney" | "plague" | "prophecy" | "fulfilled" | "unfulfilled" | "pretender"
   | "legitimise" | "madness" | "abdicate" | "jail" | "escape" | "execute" | "pardon" | "confess" | "haunt"
-  | "quiet" | "illness" | "recover" | "maimed" | "saga" | "pact" | "epithet";
+  | "quiet" | "illness" | "recover" | "maimed" | "saga" | "pact" | "epithet"
+  | "unite" | "inherit" | "squabble" | "favoured" | "claim" | "backing" | "challenge" | "deposed" | "accord"
+  | "betrothal" | "oath" | "oathbreak" | "loan" | "repaid" | "default" | "reward" | "slighted" | "favourite"
+  | "ward" | "homecoming" | "rumour" | "parley" | "ambush";
 
 export interface Happening {
   id: Id;
@@ -217,6 +257,8 @@ export interface Realm {
   bonds: Bond[];
   secrets: Secret[];
   threads: Thread[];
+  vows: Vow[];
+  feast: Feast | null;
   log: Happening[];
   reigns: Reign[];
   sagas: Saga[];

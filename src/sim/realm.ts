@@ -31,8 +31,12 @@ export const spouseOf = (s: Realm, p: Person): Person | null => {
 export const childrenOf = (s: Realm, id: Id) => s.people.filter((p) => p.father === id || p.mother === id);
 export const membersOf = (s: Realm, h: Id) => s.people.filter((p) => alive(p) && p.house === h);
 export const headOf = (s: Realm, h: Id): Person | null => {
+  const king = s.monarch !== null ? s.people[s.monarch] : null;
+  if (king && king.house === h) return king;
+  const known = s.houses[h].head !== null ? s.people[s.houses[h].head!] : null;
+  if (known && alive(known) && known.house === h && known.standing !== "cloister") return known;
   const m = membersOf(s, h).filter((p) => p.standing !== "cloister");
-  return m.sort((a, b) => (b.id === s.monarch ? 1 : 0) - (a.id === s.monarch ? 1 : 0) || a.born - b.born)[0] ?? null;
+  return m.sort((a, b) => a.born - b.born)[0] ?? null;
 };
 export const livingHouses = (s: Realm) => s.houses.filter((h) => h.fallen === null);
 export const threadsOf = <K extends ThreadKind>(s: Realm, k: K) => s.threads.filter((t) => t.kind === k) as ThreadOf<K>[];
@@ -102,9 +106,18 @@ export function opinion(s: Realm, a: Person, b: Person): number {
   let v = (compat(a, b) - 0.4) * 30 + (b.drives.charm - 0.5) * 24;
   if (isParent(a, b)) v += 38;
   else if (isParent(b, a)) v += 26;
-  else if (siblings(a, b)) v += 18;
+  else if (siblings(a, b)) {
+    // Brothers and sisters start out fond, until there is something to inherit.
+    v += 20;
+    const father = a.father !== null && a.father === b.father ? P(s, a.father) : a.mother !== null ? P(s, a.mother) : null;
+    const prize = father && (father.crowned !== null || H(s, a.house).head === father.id || H(s, a.house).head === b.id || b.crowned !== null);
+    if (prize && ageOf(s, a) > 12) v -= a.drives.ambition * (b.born < a.born || b.crowned !== null ? 46 : 28);
+    if (a.father !== b.father || a.mother !== b.mother) v -= 12;
+  }
   if (spouseOf(s, a)?.id === b.id) v += ((unionOf(s, a)?.love ?? 0.5) - 0.35) * 60;
   v += a.house === b.house ? 8 : houseRel(s, a.house, b.house) * 30;
+  v += (b.honour - 0.5) * (14 + a.drives.faith * 22);
+  if (a.ward !== null && a.ward === b.house) v += 8;
   for (const x of s.bonds)
     if (x.a === a.id && x.b === b.id) v += x.kind === "love" ? 60 * x.str : x.kind === "friend" ? 40 * x.str : -85 * x.str;
   return clamp(v, -100, 100);
@@ -164,8 +177,9 @@ export function addPerson(s: Realm, o: NewPerson): Person {
     born: s.t - Math.round((o.age ?? 0) * 12), died: null, house: o.house, birthHouse: o.house,
     father, mother, trueFather: o.trueFather ?? null, bastard: o.bastard ?? false, disinherited: false,
     standing: "free", union: null, genes, drives: fp && mp ? mixDrives(s, fp, mp) : freshDrives(s),
-    regnal: 0, crowned: null, scar: false, fame: 0, kills: 0,
+    regnal: 0, crowned: null, scar: false, fame: 0, kills: 0, honour: 0, doubt: 0, ward: null,
   };
+  p.honour = clamp(0.34 + p.drives.faith * 0.2 + p.drives.mercy * 0.14 + (1 - p.drives.guile) * 0.1);
   s.people.push(p);
   return p;
 }
@@ -185,13 +199,21 @@ export function addHouse(s: Realm, o: Partial<Pick<House, "power" | "parent" | "
   const h: House = {
     id: s.houses.length, name: houseName(s), color: freeOf(HOUSE_COLOURS, "color"), sigil: freeOf(SIGIL_COUNT, "sigil"),
     pattern: Math.floor(rnd(s) * 6), tongue: o.tongue ?? pick(s, spare.length ? spare : tongues),
-    founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null,
+    founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null, head: null, base: "", arms: [], joined: null,
   };
+  h.base = h.name;
   s.houses.push(h);
   return h;
 }
 export const HOUSE_COLOURS = 11;
 export const SIGIL_COUNT = 14;
+
+/** How little somebody looks like the parents on paper, 0..1. Real children come out near zero. */
+export function unlike(s: Realm, p: Person): number {
+  if (p.father === null || p.mother === null) return 0;
+  const f = P(s, p.father).genes, m = P(s, p.mother).genes;
+  return GENE_KEYS.reduce((n, k) => n + Math.max(0, Math.min(Math.abs(p.genes[k] - f[k]), Math.abs(p.genes[k] - m[k])) - 0.04), 0) / GENE_KEYS.length;
+}
 
 // ---- the record ----------------------------------------------------------
 
@@ -253,7 +275,8 @@ export function threadCast(t: Thread): Id[] {
   switch (t.kind) {
     case "courtship": return [t.target, ...t.suitors.map((x) => x.who)];
     case "plot": return [t.by, t.victim, ...t.allies];
-    case "affair": return [t.a, t.b];
+    case "affair": case "betrothal": return [t.a, t.b];
+    case "claim": return [t.by, t.against, ...(t.maker !== null ? [t.maker] : [])];
     case "pregnancy": return [t.mother, t.father];
     case "illness": return [t.who];
     case "war": return t.sides.map((x) => x.claimant);

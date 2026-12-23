@@ -11,7 +11,7 @@ import type { Happening, Realm } from "./types";
 
 export function createRealm(seed: number): Realm {
   const s: Realm = {
-    seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], houses: [], unions: [], bonds: [], secrets: [], threads: [],
+    seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], houses: [], unions: [], bonds: [], secrets: [], threads: [], vows: [], feast: null,
     log: [], reigns: [], sagas: [], pulse: [], rel: {}, monarch: null, law: "eldest", chosenHeir: null,
     director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100, said: {},
   };

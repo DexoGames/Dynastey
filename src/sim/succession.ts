@@ -4,7 +4,7 @@ import type { Id, Person, Realm } from "./types";
 const fit = (p: Person) =>
   alive(p) && !p.disinherited && !p.bastard && p.standing !== "cloister" && p.standing !== "exile";
 
-function ordered(s: Realm, id: Id): Person[] {
+export function ordered(s: Realm, id: Id): Person[] {
   const kids = childrenOf(s, id).sort((a, b) => a.born - b.born);
   if (s.law === "sons") kids.sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === "m" ? -1 : 1));
   if (s.law === "youngest") kids.reverse();
