@@ -153,9 +153,12 @@ export interface NewPerson {
 
 export function addPerson(s: Realm, o: NewPerson): Person {
   const sex = o.sex ?? (chance(s, 0.5) ? "m" : "f");
-  const house = H(s, o.house);
   const father = o.father ?? null;
   const mother = o.mother ?? null;
+  // Nobody is born into a name that has died out: they take the other parent's, or whoever took the name in.
+  let house = H(s, o.house);
+  for (const q of [mother, father]) if (house.fallen !== null && q !== null) house = H(s, P(s, q).house);
+  while (house.fallen !== null && house.joined !== null) house = H(s, house.joined);
   const blood = o.trueFather ?? father;
   const fp = blood !== null ? P(s, blood) : null;
   const womb = o.trueMother ?? mother, mp = womb !== null ? P(s, womb) : null;
@@ -166,7 +169,7 @@ export function addPerson(s: Realm, o: NewPerson): Person {
     : o.like ? likeGenes(s, o.like) : freshGenes(s);
   const p: Person = {
     id: s.people.length, name: o.name ?? personName(s, sex, house.tongue, forebears), sex,
-    born: s.t - Math.round((o.age ?? 0) * 12), died: null, house: o.house, birthHouse: o.house,
+    born: s.t - Math.round((o.age ?? 0) * 12), died: null, house: house.id, birthHouse: house.id,
     father, mother, trueFather: o.trueFather ?? null, trueMother: o.trueMother ?? null, bastard: o.bastard ?? false, disinherited: false,
     standing: "free", union: null, genes, drives: {} as Person["drives"], nature: {} as Person["nature"], will: clamp(0.1 + rnd(s) * 0.85), taught: [], grown: null,
     regnal: 0, crowned: null, scar: false, fame: 0, kills: 0, honour: 0, doubt: 0, ward: null,
