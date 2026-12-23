@@ -51,6 +51,8 @@ export interface Person {
   /** Regnal number, once crowned. */
   regnal: number;
   crowned: number | null;
+  /** Wore the crown once, and lived to see somebody else in it. */
+  former?: boolean;
   epithet?: string;
   scar: boolean;
   /** How well the audience knows them. The director prefers a known cast. */

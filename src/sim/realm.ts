@@ -51,7 +51,7 @@ export const traitsOf = (p: Person, n = 3, least = 0.17): { drive: Drive; high: 
     .map(({ d, x }) => ({ drive: d, high: x > 0, label: TRAITS[d][x < -0.34 ? 0 : x < 0 ? 1 : x < 0.34 ? 2 : 3] }));
 
 export function called(p: Person): string {
-  if (p.crowned === null) return p.name;
+  if (p.crowned === null || p.former) return p.name;
   const n = p.regnal > 1 ? ` ${roman(p.regnal)}` : "";
   return `${p.sex === "f" ? "Queen" : "King"} ${p.name}${n}`;
 }

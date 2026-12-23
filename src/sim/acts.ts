@@ -249,6 +249,9 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   p.disinherited = false;
   p.ward = null;
   p.regnal = 1 + s.reigns.filter((r) => P(s, r.who).name === p.name && P(s, r.who).sex === p.sex).length;
+  if (s.monarch !== null && s.monarch !== p.id && alive(P(s, s.monarch))) P(s, s.monarch).former = true;
+  for (const x of s.reigns) if (x.who !== p.id && alive(P(s, x.who))) P(s, x.who).former = true;
+  delete p.former;
   p.crowned = s.t;
   s.reigns.push({ who: p.id, house: p.house, start: s.t, end: null });
   if (s.law === "chosen") s.chosenHeir = null;
@@ -259,7 +262,7 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   const age = Math.floor(ageOf(s, p));
   const kid = age < 16;
   const text = newDynasty
-    ? say(s, ["{0} is crowned at " + age + ". {h0} takes the throne from [h" + oldHouse + "|" + H(s, oldHouse!).name + "].", "The crown leaves [h" + oldHouse + "|" + H(s, oldHouse!).name + "]. {0} of {h0} is crowned."])
+    ? say(s, ["{0} is crowned at " + age + ". [h" + oldHouse + "|" + H(s, oldHouse!).name + "] loses the crown.", "{0} is crowned. [h" + oldHouse + "|" + H(s, oldHouse!).name + "] is out."])
     : kid
       ? `{0} is crowned at ${age === 0 ? "a few months old" : age}. The crown is too big.`
       : how === "war" ? say(s, ["{0} wins the crown.", "Nobody is left to object. {0} is crowned."])

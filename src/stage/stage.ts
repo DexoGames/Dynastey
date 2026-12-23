@@ -732,7 +732,7 @@ export class Stage {
       const p = this.cord(cp, 0)!, q = this.cord(cp, 1)!, len = Math.abs(q.x - p.x);
       const over = u.end !== null && (cut > 0 || (u.endHow === "death" && !this.undead.has(u.a) && !this.undead.has(u.b)));
       const cols = [a, b].map((n) => mix(HOUSE_COLOURS[H(s, P(s, n.id).house).color].main, mix("#a79d8a", "#5a4f47", dark), over ? 0.7 : 0));
-      const amp = 4 + (1 - u.love) * 4, turns = Math.max(1, Math.round((len / 38) * (0.7 + u.love)));
+      const amp = 4.6 + (1 - u.love) * 2.4, turns = Math.max(2, Math.round((len / 38) * (0.7 + u.love)));
       // The knot belongs to the children. The tear is always on the far side of it.
       const at = knot ? clamp((knot.x - p.x) / (q.x - p.x || 1)) : 0.5, tear = at < 0.6 ? at + (1 - at) * 0.5 : at * 0.5, gap = cut * Math.min(0.2, 13 / Math.max(1, len));
       c.globalAlpha = Math.min(a.alpha, b.alpha) * (this.house === null ? 1 : 0.4);
@@ -748,10 +748,6 @@ export class Stage {
         c.lineWidth = (w ? 3.6 : 6.8) - (over ? 1 : 0);
         c.strokeStyle = w ? cols[strand] : INK;
         c.stroke();
-      }
-      if (cp.kids && knot && k > 0.6) {
-        c.fillStyle = INK; c.beginPath(); c.arc(knot.x, knot.y, 6.5, 0, 6.283); c.fill();
-        c.fillStyle = over ? mix(CREAM, "#8d867a", 0.4) : CREAM; c.beginPath(); c.arc(knot.x, knot.y, 3.4, 0, 6.283); c.fill();
       }
       c.globalAlpha = 1;
     }
@@ -1207,7 +1203,7 @@ export class Stage {
       outline(0, 0); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
       c.fillStyle = INK; c.fillRect(x - 6, 0, w + 12, 6);
       if (b.crown) { c.save(); c.translate(x + w / 2 + wave(16), 20); drawCrown(c, w * 0.42, col.main); c.restore(); }
-      this.tag(c, b.h.name.toUpperCase(), x + w / 2 + wave(len) * 0.6, len + 11, b.crown ? GOLD : INK, b.crown ? "#2a1e02" : CREAM, this.w < 700 ? 7.5 : 9, w + 10);
+      b.h.name.toUpperCase().split("-").forEach((word, i) => this.tag(c, word, x + w / 2 + wave(len) * 0.6, len + 11 + i * (this.w < 700 ? 11 : 13), b.crown ? GOLD : INK, b.crown ? "#2a1e02" : CREAM, this.w < 700 ? 7.5 : 9, w + 10));
       c.globalAlpha = 1;
     }
   }

@@ -193,7 +193,7 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
     return { boxes, at, roots: rs };
   };
   // The dead take up less of the world than they used to.
-  const half = (id: Id) => (people[id].died !== null && !reveal?.has(id) ? 34 : 43);
+  const half = (id: Id) => (id === s.monarch ? 54 : people[id].died !== null && !reveal?.has(id) ? 34 : 43);
   const person = (id: Id, x: number): Box => ({ x1: x - half(id), x2: x + half(id), y1: Y.get(id)! - 42, y2: Y.get(id)! + 60 });
   const rails = new Map<Id, number>();
 

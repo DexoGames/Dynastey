@@ -75,7 +75,7 @@ function Entry({ realm, e, onPick, onOpen, open }: { realm: Realm; e: Happening;
         {e.causes.length > 0 && <i>{e.causes.length}</i>}
       </button>
       <div>
-        {e.title && <h3>{e.title}</h3>}
+        {e.title && e.type !== "newhouse" && e.type !== "cadet" && <h3>{e.title}</h3>}
         <p><Prose realm={realm} text={e.text} onPick={onPick} /></p>
       </div>
     </div>
