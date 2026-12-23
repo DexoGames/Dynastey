@@ -9,7 +9,7 @@ import { tickClaim } from "./claims";
 import { betrothed, tickBetrothal } from "./vows";
 import type { Id, Person, Realm, ThreadOf } from "./types";
 
-const POPULATION = 34;
+const POPULATION = 40;
 
 /** Ageing, illness, conception. The parts of history nobody plots. */
 export function tickLife(s: Realm) {

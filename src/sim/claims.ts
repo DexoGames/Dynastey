@@ -104,7 +104,7 @@ function challenge(s: Realm, t: ThreadOf<"claim">, p: Person, k: Person) {
   const loyal = livingHouses(s).filter((h) => h.id !== k.house && h.id !== p.house && !t.backers.includes(h.id) && (lean(s, h.id, p, k, t.str) < -18 || sworn(s, headOf(s, h.id)?.id ?? -1, k.id)));
   const theirs = H(s, k.house).power * (p.house === k.house ? 0.6 : 1) + loyal.reduce((n, h) => n + H(s, h.id).power * 0.6, 0);
   const odds = mine / Math.max(1, theirs), nerve = p.drives.ambition * 0.5 + p.drives.valour * 0.5;
-  if (odds * (0.7 + nerve) < 0.62) {
+  if (odds * (0.7 + nerve) < 0.8) {
     const e = emit(s, "claim", { who: [p, k], causes: [t.cause], heat: 3, text: say(s, ["{0} counts supporters, stops at one, and lets it go for now.", "Nobody will march for {0}. {1} never hears about it."]) });
     addBond(s, p.id, k.id, "grudge", 0.4, e.id);
     return;

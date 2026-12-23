@@ -209,7 +209,7 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
   if (heir) {
     const rivals = living(s)
       .filter((p) => p.id !== heir.id && (line.includes(p.id) || p.standing === "exile" || headOf(s, p.house)?.id === p.id || p.returned !== undefined))
-      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id), line) - recentWar * 0.28 - 0.17 }))
+      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id), line) - recentWar * 0.3 - 0.27 }))
       .filter((x) => x.v > 0.08 && chance(s, 0.35 + x.v))
       .sort((a, b) => b.v - a.v);
     const bold = rivals.filter((x, i) => rivals.findIndex((y) => y.p.house === x.p.house) === i).slice(0, 2).map((x) => x.p);
@@ -230,7 +230,7 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
     .slice(0, 3);
   // With no heir, the strongest lord usually gets it. Usually.
   const [one, two] = lords.map((p) => H(s, p.house).power * (0.5 + p.drives.ambition));
-  if (lords.length > 1 && chance(s, 0.25 + 0.6 * (two / Math.max(1, one)) ** 3)) startWar(s, "succession", lords, [cause]);
+  if (lords.length > 1 && chance(s, 0.1 + 0.55 * (two / Math.max(1, one)) ** 3)) startWar(s, "succession", lords, [cause]);
   else if (lords.length) crown(s, lords[0], "elected", [cause]);
   else {
     // Nobody at all. The realm sends for a stranger.
