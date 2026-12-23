@@ -66,7 +66,7 @@ export function sift(s: Realm, from: number) {
         note(s, `blood-${old.id}-${dead.id}`, "Blood for blood", [k.id, old.id, dead.id], [k.house], [...(first ? [first.id] : []), e.id], 1,
           `{2} killed {1}. ${Math.max(1, Math.round((s.t - old.died!) / 12))} years later, {0} has killed {2}.`);
       }
-      if (closeKin(s, k, dead)) note(s, `kin-${k.id}`, "Kinslayer", [k.id, dead.id], [k.house], [e.id], 1, "{0} has killed {1}, who used to carry {him0} on {his1} shoulders, or the other way round.");
+      if (closeKin(s, k, dead)) note(s, `kin-${k.id}`, "Kinslayer", [k.id, dead.id], [k.house], [e.id], 1, "{0} has killed {1}, {his0} own family. The portraits in the long gallery are turned to the wall.");
       if (k.kills >= 3) note(s, `kills-${k.id}`, `The many funerals of ${k.name}`, [k.id], [k.house], s.log.filter((x) => x.who[1] === k.id && P(s, x.who[0]).killer === k.id).map((x) => x.id), k.kills, `{0} has now put ${k.kills} people in the ground.`);
     }
 
@@ -98,7 +98,8 @@ export function sift(s: Realm, from: number) {
     if (e.type === "plot" && e.causes.length) {
       const by = P(s, e.who[0]);
       const root = chainHas(s, e, (x) => ["execute", "murder", "death", "reveal"].includes(x.type) && x.who.some((w) => isParent(P(s, w), by)));
-      if (root && s.t - root.t > 60) note(s, `vow-${by.id}`, "A long memory", [by.id, e.who[1]], [by.house], [root.id, e.id], 1, `{0} was {his0} parent's child ${Math.round((s.t - root.t) / 12)} years ago, and still is.`);
+      const lost = root?.who.map((w) => P(s, w)).find((q) => isParent(q, by) && q.died !== null);
+      if (root && lost && lost.id !== e.who[1] && s.t - root.t > 60) note(s, `vow-${by.id}`, "A long memory", [by.id, e.who[1], lost.id], [by.house], [root.id, e.id], 1, `{0} was a child when {2} died. ${Math.round((s.t - root.t) / 12)} years on, {he0} has come for {1}.`);
     }
   }
 

@@ -62,6 +62,8 @@ export interface Union {
   end: number | null;
   endHow?: "death" | "annulled";
   love: number;
+  /** The wedding, so that children can be traced back to it. */
+  event: Id | null;
 }
 
 export interface House {
@@ -226,4 +228,6 @@ export interface Realm {
   chosenHeir: Id | null;
   director: Director;
   lastPlague: number;
+  /** When each phrasing was last used, so the chronicler does not repeat himself. */
+  said: Record<string, number>;
 }

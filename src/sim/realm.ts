@@ -32,8 +32,7 @@ export const childrenOf = (s: Realm, id: Id) => s.people.filter((p) => p.father 
 export const membersOf = (s: Realm, h: Id) => s.people.filter((p) => alive(p) && p.house === h);
 export const headOf = (s: Realm, h: Id): Person | null => {
   const m = membersOf(s, h).filter((p) => p.standing !== "cloister");
-  const m2 = m.filter((p) => p.birthHouse === h || p.crowned !== null);
-  return (m2.length ? m2 : m).sort((a, b) => (b.id === s.monarch ? 1 : 0) - (a.id === s.monarch ? 1 : 0) || a.born - b.born)[0] ?? null;
+  return m.sort((a, b) => (b.id === s.monarch ? 1 : 0) - (a.id === s.monarch ? 1 : 0) || a.born - b.born)[0] ?? null;
 };
 export const livingHouses = (s: Realm) => s.houses.filter((h) => h.fallen === null);
 export const threadsOf = <K extends ThreadKind>(s: Realm, k: K) => s.threads.filter((t) => t.kind === k) as ThreadOf<K>[];

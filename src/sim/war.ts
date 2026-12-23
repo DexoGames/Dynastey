@@ -87,6 +87,7 @@ export function tickWar(s: Realm, w: War) {
     text: say(s, [
       `At ${place}, {0}'s army breaks {1}'s.`, `{0} wins at ${place}. The river ran the wrong colour for a week.`,
       `Fog at ${place}. {0} attacks through it, and {1} loses half {his1} men.`, `{1} holds the hill at ${place} until noon. {0} takes it by dusk.`,
+      `The bridge at ${place} falls with half of {1}'s knights on it.`, `At ${place} it rains for three days. {0}'s side has better boots.`, `{0} burns the supply carts at ${place}, and {1}'s army eats its horses.`, `Both sides claim ${place}. Only {0} is still standing on it.`,
     ]),
   });
   s.director.until = s.t + 14;

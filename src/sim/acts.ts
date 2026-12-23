@@ -8,7 +8,13 @@ import { startWar, claimantFell } from "./war";
 import type { DeathHow, EventType, Happening, Id, Person, Realm, Secret } from "./types";
 
 /** Choose a phrasing without disturbing the simulation's dice. */
-export const say = (s: Realm, xs: string[]) => xs[Math.floor(hash(s.seed, s.log.length, 7) * xs.length)];
+export function say(s: Realm, xs: string[]): string {
+  // Least recently used first; ties are broken by a stateless hash.
+  const key = (x: string) => x.replace(/\d+/g, "#").slice(0, 48);
+  const best = xs.map((x, i) => ({ x, v: (s.said[key(x)] ?? -9999) + hash(s.seed, s.log.length, i) * 900 })).sort((a, b) => a.v - b.v)[0].x;
+  s.said[key(best)] = s.log.length;
+  return best;
+}
 
 /** How close somebody stands to the crown, 0..1. */
 export function stake(s: Realm, id: Id, line = lineOfSuccession(s)): number {
@@ -279,7 +285,7 @@ export function marry(s: Realm, x: Person, y: Person, love: number, causes: (Id 
   const ya = anchored(s, y);
   const xStays = xa !== ya ? xa : pull(s, x, line) >= pull(s, y, line);
   const [a, b] = xStays ? [x, y] : [y, x];
-  const u = { id: s.unions.length, a: a.id, b: b.id, start: s.t, end: null, love: clamp(love) };
+  const u = { id: s.unions.length, a: a.id, b: b.id, start: s.t, end: null, love: clamp(love), event: null as Id | null };
   s.unions.push(u);
   a.union = b.union = u.id;
   shiftRel(s, a.house, b.house, 0.3);
@@ -295,6 +301,7 @@ export function marry(s: Realm, x: Person, y: Person, love: number, causes: (Id 
       ? say(s, ["{0} marries {1}. They appear to mean it.", "{0} and {1} are wed, and dance until the candles give out.", "{0} weds {1} of {h1}. Several people cry, two of them from joy."])
       : say(s, ["{0} marries {1}, and {h0} and {h1} shake hands over their heads.", "{0} and {1} are wed. Both look at the ceiling.", "{0} marries {1} of {h1}. The dowry is handsome."])),
   });
+  u.event = e.id;
   if (love > 0.55) addBond(s, a.id, b.id, "love", love, e.id), addBond(s, b.id, a.id, "love", love, e.id);
   return e;
 }

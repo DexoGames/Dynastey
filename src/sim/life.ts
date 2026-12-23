@@ -50,7 +50,7 @@ export function tickLife(s: Realm) {
     const royal = u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : 1;
     const fertile = clamp((45 - age) / 14, 0.15, 1);
     if (chance(s, 0.024 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
-      addThread(s, { kind: "pregnancy", mother: m.id, father: f.id, due: s.t + 8, cause: s.log.length ? s.log.length - 1 : 0 });
+      addThread(s, { kind: "pregnancy", mother: m.id, father: f.id, due: s.t + 8, cause: u.event ?? 0 });
   }
   for (const u of s.unions) if (u.end === null && chance(s, 0.02)) u.love = clamp(u.love + range(s, -0.09, 0.08));
 }
@@ -197,10 +197,10 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
     return;
   }
   const TEXT = {
-    poison: ["{1} pours {0} a drink. {0} does not finish it.", "{0} dies after supper. {1} washes the cup personally."],
-    dagger: ["{0} is found stabbed on the back stairs. {1} leads the prayers.", "{1}'s man finds {0} alone in the chapel."],
+    poison: ["{1} pours {0} a drink. {0} does not finish it.", "{0} dies after supper. {1} washes the cup personally.", "{0} is given a bad oyster. {1} had asked for it specially.", "{0}'s physician prescribes a tonic. {1} pays the physician."],
+    dagger: ["{0} is found stabbed on the back stairs. {1} leads the prayers.", "{1}'s man finds {0} alone in the chapel.", "{0} is late for dinner. {1} says not to wait."],
     fall: ["{0} falls from the east tower. {1} was the last to speak to {him0}.", "{1} shows {0} the view from the battlements."],
-    hunt: ["{0} is killed by a stray arrow. {1} chose the archer.", "{1} suggests a hunt. {0} is the only thing shot."],
+    hunt: ["{0} is killed by a stray arrow. {1} chose the archer.", "{1} suggests a hunt. {0} is the only thing shot.", "{0} rides into the trees with {1}. One horse comes back."],
   }[method];
   const e = kill(s, v, method, { type: "murder", killer: by, secret: !seen, causes: [t.cause], text: say(s, TEXT) });
   if (seen) {

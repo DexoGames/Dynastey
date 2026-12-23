@@ -12,7 +12,7 @@ import type { Phase, Realm } from "./types";
  * pay off something the audience has already seen?), cast (do we know them?),
  * stakes (how near the crown?) and novelty.
  */
-const RATE: Record<Phase, number> = { calm: 0.17, build: 0.3, peak: 0.5, fallout: 0.24 };
+const RATE: Record<Phase, number> = { calm: 0.1, build: 0.17, peak: 0.3, fallout: 0.13 };
 
 function want(s: Realm): number {
   const d = s.director;
@@ -31,13 +31,13 @@ function nextPhase(s: Realm) {
   const climax = s.log.slice(-6).some((e) => e.t >= d.phaseStart && e.heat >= 8);
   if (d.phase === "peak" && climax && !war) return go("fallout", 8, 18);
   if (s.t < d.until || war) return;
-  if (d.phase === "calm") go("build", 22, 60);
+  if (d.phase === "calm") go("build", 36, 84);
   else if (d.phase === "build") go("peak", 8, 16);
   else if (d.phase === "peak") go("fallout", 6, 14);
-  else go("calm", 8, 26);
+  else go("calm", 16, 44);
 }
 
-const NOVEL_SPAN = 0.986;
+const NOVEL_SPAN = 0.989;
 
 export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {
   const d = s.director;
@@ -54,7 +54,7 @@ export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSucces
   const stale = d.used[c.type] ?? 0;
   const tired = Math.max(0, ...c.who.map((p) => d.tired[p.id] ?? 0));
   const sagas = c.who.length > 1 && s.sagas.slice(-6).some((g) => g.houses.length > 1 && c.who.every((p) => g.houses.includes(p.house))) ? 0.25 : 0;
-  return c.like + fit * 1.4 + Math.min(1, callback) * 0.9 + cast * 0.4 + stakes * 0.55 + sagas + fated(s, c) - stale * 0.62 - tired * 0.16;
+  return c.like + fit * 1.4 + Math.min(1, callback) * 0.9 + cast * 0.4 + stakes * 0.55 + sagas + fated(s, c) - stale * 0.8 - tired * 0.16;
 }
 
 /** A prophecy leans on the scales a little. Not enough to be sure of anything. */

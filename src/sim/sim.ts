@@ -14,7 +14,7 @@ export function createRealm(seed: number): Realm {
   const s: Realm = {
     seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], houses: [], unions: [], bonds: [], secrets: [], threads: [],
     log: [], reigns: [], sagas: [], pulse: [], rel: {}, monarch: null, law: "eldest", chosenHeir: null,
-    director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100,
+    director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100, said: {},
   };
   s.name = realmName(s);
   s.startYear = 900 + Math.floor(range(s, 0, 30)) * 10;
@@ -26,7 +26,7 @@ export function createRealm(seed: number): Realm {
   const other = addHouse(s, { power: 48 });
   const consort = addPerson(s, { house: other.id, sex: king.sex === "m" ? "f" : "m", age: range(s, 40, 43) });
   const brother = addPerson(s, { house: other.id, age: range(s, 34, 45), like: consort.genes });
-  s.unions.push({ id: 0, a: king.id, b: consort.id, start: -12 * 22, end: null, love: range(s, 0.2, 0.8) });
+  s.unions.push({ id: 0, a: king.id, b: consort.id, start: -12 * 22, end: null, love: range(s, 0.2, 0.8), event: null });
   king.union = consort.union = 0;
   const [mother, father] = king.sex === "f" ? [king.id, consort.id] : [consort.id, king.id];
   for (const age of [range(s, 20, 22), range(s, 18, 19.5), range(s, 9, 14)]) addPerson(s, { house: royal.id, mother, father, age });
