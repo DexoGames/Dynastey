@@ -6,10 +6,10 @@ import { isScene } from "../player";
 import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Scene.module.css";
 
-interface Props { realm: Realm; event: Happening | null; secs: number; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean }
+interface Props { realm: Realm; holder: Id | null; event: Happening | null; secs: number; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean }
 
 /** Small beats get a subtitle. Large ones get a title card cut for the occasion. */
-export function Scene({ realm, event: e, secs, onPick, onSkip, beside }: Props) {
+export function Scene({ realm, holder, event: e, secs, onPick, onSkip, beside }: Props) {
   if (!e) return null;
   const style = { "--secs": `${Math.max(0.6, secs)}s` } as CSSProperties;
   if (!isScene(e)) {
@@ -23,7 +23,7 @@ export function Scene({ realm, event: e, secs, onPick, onSkip, beside }: Props) 
       </div>
     );
   }
-  return <div className={cx(s.dock, beside && s.beside)} key={e.id} style={style} onClick={onSkip}><Card realm={realm} e={e} onPick={onPick} /></div>;
+  return <div className={cx(s.dock, beside && s.beside)} key={e.id} style={style} onClick={onSkip}><Card realm={realm} holder={holder} e={e} onPick={onPick} /></div>;
 }
 
 const COLD: Partial<Record<Happening["type"], string>> = {
@@ -31,7 +31,7 @@ const COLD: Partial<Record<Happening["type"], string>> = {
   exile: "Banished", jail: "To the tower", escape: "Escaped", betray: "Betrayal", madness: "Madness", warend: "The war is over", death: "Dead", survived: "Missed", confess: "Confession", reveal: "The truth is out", pretender: "A stranger", abdicate: "The crown is put down", disinherit: "Cut off", haunt: "Haunted", blackmail: "A quiet word", duel: "A duel", pardon: "Forgiven", rebel: "Revolt", law: "A new law", lovechild: "Born in secret", ambush: "The doors are locked", challenge: "A challenge", deposed: "Dethroned", accord: "A bargain", oathbreak: "An oath broken", claim: "A better claim", jilt: "Jilted", inherit: "An inheritance", favourite: "The favourite", squabble: "Family", oath: "An oath", ward: "Hostage", rumour: "A rumour",
 };
 
-function Card({ realm, e, onPick }: { realm: Realm; e: Happening; onPick: (id: Id) => void }) {
+function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e: Happening; onPick: (id: Id) => void }) {
   const line = <p className={s.line}><Prose realm={realm} text={e.text} onPick={onPick} /></p>;
   const [a, b] = e.who;
   const A = a !== undefined ? P(realm, a) : null;
@@ -48,7 +48,7 @@ function Card({ realm, e, onPick }: { realm: Realm; e: Happening; onPick: (id: I
             const c = colourOf(realm, id), side = w?.sides.find((x) => x.claimant === id);
             return (
               <div key={id} className={s.side} style={{ "--c": c.main, "--cd": c.dark, "--i": i, flexGrow: side ? 0.6 + side.start / total : 1 } as CSSProperties}>
-                <Portrait realm={realm} id={id} size={92} expr="angry" crown={realm.monarch === id} />
+                <Portrait realm={realm} id={id} size={92} expr="angry" crown={holder === id} />
                 <h2>{P(realm, id).name}</h2>
                 <div className={s.allies}>{side?.houses.map((h) => <Shield key={h} house={H(realm, h)} size={22} />)}</div>
               </div>
@@ -100,9 +100,9 @@ function Card({ realm, e, onPick }: { realm: Realm; e: Happening; onPick: (id: I
   if (e.type === "wedding" || e.type === "elope") {
     return (
       <article className={cx(s.card, s.wed)} style={{ "--c": col!.main, "--c2": colourOf(realm, b).main } as CSSProperties}>
-        <Portrait realm={realm} id={a} size={84} expr="glad" crown={realm.monarch === a} />
+        <Portrait realm={realm} id={a} size={84} expr="glad" crown={holder === a} />
         <Plait a={col!.main} b={colourOf(realm, b).main} />
-        <Portrait realm={realm} id={b} size={84} expr="glad" crown={realm.monarch === b} />
+        <Portrait realm={realm} id={b} size={84} expr="glad" crown={holder === b} />
         {line}
       </article>
     );
@@ -140,7 +140,7 @@ function Card({ realm, e, onPick }: { realm: Realm; e: Happening; onPick: (id: I
     <article className={cx(s.card, s.scandal, e.secret && s.hushed)} style={tint}>
       <span className={s.how}><Icon name={icon} size={46} /></span>
       <div className={s.body}><h2>{e.title ?? COLD[e.type] ?? A?.name}</h2>{line}</div>
-      <div className={s.cast}>{e.who.slice(0, 3).map((id) => <Portrait key={id} realm={realm} id={id} size={58} crown={realm.monarch === id} />)}</div>
+      <div className={s.cast}>{e.who.slice(0, 3).map((id) => <Portrait key={id} realm={realm} id={id} size={58} crown={holder === id} />)}</div>
     </article>
   );
 }

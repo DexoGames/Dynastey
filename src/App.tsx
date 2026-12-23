@@ -91,7 +91,7 @@ export function App() {
         {picked !== null && picked < r.people.length
           && <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onClose={() => pick(null)} />}
         {picked === null && house !== null && house < r.houses.length && <HouseCard player={player} id={house} onPick={show} onClose={() => pick(null)} />}
-        <Scene beside={picked !== null || house !== null} realm={r} event={player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />
+        <Scene beside={picked !== null || house !== null} realm={r} holder={holder} event={player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />
         {player.done && <Epilogue player={player} onNew={() => fresh()} onPick={() => undefined} />}
       </main>
       <Side player={player} onPick={show} onSee={see} />
