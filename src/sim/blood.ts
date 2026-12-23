@@ -78,7 +78,7 @@ function plan(s: Realm, t: ThreadOf<"pregnancy">, m: Person, f: Person) {
     { v: 0.24 + m.drives.guile * 0.2 + love * 0.25 + (wife ? 0.14 : 0), run: () => { t.way = "silent"; } },
   ];
   const h = home(s, m, f);
-  if (h) ways.push({ v: h.v * 0.62 + shame * 0.55 + m.drives.guile * 0.1, run: () => { t.way = "given"; t.to = h.a.id; } });
+  if (h) ways.push({ v: h.v * 0.75 + shame * 0.7 + m.drives.guile * 0.12, run: () => { t.way = "given"; t.to = h.a.id; } });
   if (!spouseOf(s, m) && m.standing === "free") {
     const busy = (q: Person) => q.standing !== "free" || !!betrothed(s, q.id) || (q.id !== f.id && courting(s, q));
     if (!busy(f) && canMarry(s, m, f)) ways.push({ v: 0.2 + f.honour * 0.35 + warmth(s, f, m) * 0.45 + love * 0.2, run: () => { marry(s, m, f, clamp(0.35 + warmth(s, m, f) * 0.5), [t.cause], say(s, ["{0} marries {1}, rather quickly.", "{0} and {1} marry. The date is moved forward twice."])); } });
@@ -186,6 +186,7 @@ function slight(s: Realm, wife: Person | null, c: Person, m: Person, f: Person, 
 /** Suspicion grows where there is something to see and somebody close enough to see it. */
 export function tickBlood(s: Realm) {
   const about = present(s);
+  farewell(s);
   for (const x of s.secrets) {
     if (!isBlood(x)) continue;
     const c = P(s, x.subject);
@@ -196,8 +197,22 @@ export function tickBlood(s: Realm) {
     for (const q of about) {
       if (x.known.includes(q.id) || ageOf(s, q) < 13) continue;
       const near = q.id === c.father || q.id === c.mother || q.id === real?.id ? 1 : q.id === c.id ? 0.9 : q.id === wife?.id || spouseOf(s, c)?.id === q.id ? 0.7 : siblings(q, c) ? 0.5 : q.drives.guile > 0.55 ? 0.22 : 0;
-      if (near) hunch[q.id] = clamp((hunch[q.id] ?? 0) + near * signs * (0.3 + q.drives.guile) * range(s, 0, 0.026));
+      if (near) hunch[q.id] = clamp((hunch[q.id] ?? 0) + near * signs * (0.3 + q.drives.guile) * range(s, 0, 0.05));
     }
+  }
+}
+
+/** A secret can outlive the person it was about, but grief is hard to explain away. */
+function farewell(s: Realm) {
+  for (const x of s.secrets) {
+    if (!isBlood(x) || P(s, x.subject).died === null) continue;
+    const c = P(s, x.subject), f = x.other !== null ? P(s, x.other) : null, m = P(s, c.trueMother ?? c.mother!);
+    x.open = false;
+    if (c.standing === "away" || ageOf(s, c) < 3) continue;
+    const q = f && alive(f) && x.known.includes(f.id) && f.standing === "free" ? f : alive(m) && m.standing === "free" ? m : null, last = s.log.filter((e) => e.how && e.who[0] === c.id).pop();
+    if (!q || !f || x.told) continue;
+    x.told = true;
+    emit(s, "hint", { who: [q, c, ...(q === m ? [f] : [])], houses: [c.house], causes: [x.event, last?.id], heat: 4.2, secret: true, text: q === f ? say(s, ["{0} weeps for {1} longer than a friend would. {1} was his child.", "{0} pays for {1}'s tomb. He was {his1} father, and never said."]) : say(s, ["{0} buries {1}, and writes to {2}. It was his child too.", "{0} tells {2} at the graveside that {1} was his."]) });
   }
 }
 
@@ -274,7 +289,7 @@ export function bloodlines(s: Realm, add: Add) {
       });
       else if (z.id === f.id) add("whisper", [f, c], 0.45 + f.drives.mercy * 0.2, 4.8, cause, () => {
         learn(x, f.id);
-        const e = emit(s, "whisper", { who: [f, c], houses: [c.house], causes: cause, heat: 4.8, secret: true, text: say(s, ["{0} hears {1} laugh, and knows the laugh. It is his own.", "{0} realises that {1} is his child, and tells nobody."]) });
+        const e = emit(s, "whisper", { who: [f, c], houses: [c.house], causes: cause, heat: 4.8, secret: true, text: say(s, ["{0} hears {1} laugh, and knows the laugh. It is his own.", "{0} realises {1} is his child, and tells nobody."]) });
         if (f.drives.mercy > 0.4) addBond(s, f.id, c.id, "friend", f.drives.mercy * 0.7, e.id);
       });
       else add("whisper", [z, c, f], 0.15 + z.drives.guile * 0.45, 4.4, cause, () => {
@@ -285,7 +300,7 @@ export function bloodlines(s: Realm, add: Add) {
     }
 
     // A real father who cannot say so.
-    if (here(f) && knows(f) && !recent(s, 12 * 7, (e) => e.type === "hint" && e.who[0] === f.id && e.who[1] === c.id)) add("hint", [f, c], 0.1 + f.drives.mercy * 0.4 + warmth(s, f, c) * 0.25 - f.drives.guile * 0.1, 3.2, [x.event], () => {
+    if (here(f) && knows(f) && !recent(s, 12 * 7, (e) => e.type === "hint" && e.who[0] === f.id && e.who[1] === c.id)) add("hint", [f, c], 0.25 + f.drives.mercy * 0.45 + warmth(s, f, c) * 0.25 - f.drives.guile * 0.1, 3.2, [x.event], () => {
       x.clue = clamp((x.clue ?? 0) + 0.22);
       const e = emit(s, "hint", { who: [f, c], houses: [c.house], causes: x.told ? [x.event] : [], heat: 3.2, text: ageOf(s, c) < 14
         ? say(s, ["{0} gives {1} a pony. Nobody can think why.", "{0} never forgets {1}'s birthday. He forgets everyone else's.", "{0} teaches {1} to ride, and will not say why."])
@@ -298,7 +313,7 @@ export function bloodlines(s: Realm, add: Add) {
       emit(s, "whisper", { who: [m, c, f], causes: [x.event], heat: 5, secret: true, text: c.trueMother !== null ? say(s, ["{0} tells {1} the truth: she is {his1} mother, and {2} is {his1} father."]) : say(s, ["{0} tells {1} who {his1} real father is: {2}.", "{0} gives {1} an old letter from {2}, and leaves the room."]) });
     });
     // The child goes to find out.
-    if (here(c) && knows(c) && here(f) && !recent(s, 12 * 60, (e) => e.type === "hint" && e.who[0] === c.id && e.who[1] === f.id)) add("hint", [c, f], 0.2 + c.drives.passion * 0.25 + c.drives.valour * 0.15, 5.2, [x.event], () => {
+    if (here(c) && knows(c) && here(f) && !recent(s, 12 * 60, (e) => e.type === "hint" && e.who[0] === c.id && e.who[1] === f.id)) add("hint", [c, f], 0.35 + c.drives.passion * 0.3 + c.drives.valour * 0.2, 5.2, [x.event], () => {
       const yes = f.drives.mercy * 0.6 + f.honour * 0.4 + warmth(s, f, c) * 0.3 > 0.52;
       learn(x, f.id);
       x.clue = clamp((x.clue ?? 0) + 0.15);

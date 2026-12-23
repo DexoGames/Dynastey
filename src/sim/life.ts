@@ -14,7 +14,7 @@ import type { Id, Person, Realm, ThreadOf } from "./types";
 /** Ageing, illness, conception. The parts of history nobody plots. */
 export function tickLife(s: Realm) {
   const all = living(s);
-  const crowd = clamp(2.1 - present(s).length / 15, 0.1, 1.6);
+  const crowd = clamp(2.1 - present(s).length / 17, 0.1, 1.6);
   const line = lineOfSuccession(s);
   for (const p of all) {
     if (!alive(p)) continue;
@@ -50,7 +50,7 @@ export function tickLife(s: Realm) {
     if (threadsOf(s, "pregnancy").some((t) => t.mother === m.id)) continue;
     const kids = s.people.filter((q) => q.mother === m.id);
     if (kids.length && s.t - kids[kids.length - 1].born < 14) continue;
-    const need = [2.6, 2, 1.05, 0.3][kids.length] ?? 0.05;
+    const need = [3, 2.4, 1.3, 0.4][kids.length] ?? 0.06;
     const royal = u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : Math.max(known.get(u.a) ?? 0, known.get(u.b) ?? 0) > 0.6 ? 1.1 : 0.6;
     const fertile = clamp((45 - age) / 14, 0.15, 1);
     if (chance(s, 0.055 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
@@ -89,7 +89,7 @@ function tickIllness(s: Realm, t: ThreadOf<"illness">) {
     sec.open = false;
     const about = P(s, sec.subject);
     if (sec.kind === "bastard" && about.id !== p.id && sec.other !== null) {
-      const e = emit(s, "confess", { who: [p, about, sec.other], causes: [sec.event, t.cause], heat: 7.5, title: "A deathbed confession", text: "Dying, {0} admits that {1} is {2}'s child." });
+      const e = emit(s, "confess", { who: [p, about, sec.other], causes: [sec.event, t.cause], heat: 7.5, title: "A deathbed confession", text: sec.other === p.id ? "Dying, {0} asks for {1}, and calls {him1} my child." : "Dying, {0} admits that {1} is {2}'s child." });
       unmask(s, sec, e, p);
       kill(s, p, ageOf(s, p) > 58 ? "age" : "illness", { causes: [t.cause, e.id] });
       return;

@@ -87,7 +87,7 @@ export function candidates(s: Realm): Candidate[] {
           addThread(s, { kind: "courtship", target: x.id, suitors: [{ who: y.id, score: 0.12 }], motive: crownish ? "crown" : "love", cause: e.id });
         });
       } else if (need > 0.3 && houses.length < 6) {
-        add("newhouse", [x], 0.55, 3.8, [], () => foreignSuitor(s, x));
+        add("newhouse", [x], 0.38, 3.8, [], () => foreignSuitor(s, x));
       }
     }
     // Feeling is allowed to go wherever it likes.
@@ -125,7 +125,7 @@ export function candidates(s: Realm): Candidate[] {
         t.suitors.push({ who: y.id, score: 0.15 });
         addBond(s, t.suitors[0].who, y.id, "grudge", 0.25, e.id);
       });
-      else if (t.suitors.length === 1 && houses.length < 6) add("newhouse", [x], 0.3, 4, [t.cause], () => foreignSuitor(s, x));
+      else if (t.suitors.length === 1 && houses.length < 5) add("newhouse", [x], 0.25, 4, [t.cause], () => foreignSuitor(s, x));
     }
     if (t.suitors.length > 1) {
       const [a, b] = [...t.suitors].sort((q, r) => r.score - q.score).map((q) => P(s, q.who));
