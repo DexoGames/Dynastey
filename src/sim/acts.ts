@@ -228,7 +228,9 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
     .filter((p): p is Person => !!p && adult(s, p) && p.standing === "free")
     .sort((a, b) => H(s, b.house).power * (0.5 + b.drives.ambition) - H(s, a.house).power * (0.5 + a.drives.ambition))
     .slice(0, 3);
-  if (lords.length > 1) startWar(s, "succession", lords, [cause]);
+  // With no heir, the strongest lord usually gets it. Usually.
+  const [one, two] = lords.map((p) => H(s, p.house).power * (0.5 + p.drives.ambition));
+  if (lords.length > 1 && chance(s, 0.25 + 0.6 * (two / Math.max(1, one)) ** 3)) startWar(s, "succession", lords, [cause]);
   else if (lords.length) crown(s, lords[0], "elected", [cause]);
   else {
     // Nobody at all. The realm sends for a stranger.

@@ -59,7 +59,7 @@ export function step(s: Realm): Happening[] {
   tickCourt(s);
   for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
   // A realm needs people in it, and somebody on the chair.
-  if (s.t % 6 === 0 && (livingHouses(s).length < 3 || present(s).length < 11)) upstart(s);
+  if (s.t % 6 === 0 && (livingHouses(s).length < 3 || present(s).length < 9)) upstart(s);
   if (s.monarch === null && !threadsOf(s, "war").length) {
     const p = living(s).filter((q) => adult(s, q) && q.standing !== "cloister").sort((a, b) => b.drives.ambition - a.drives.ambition)[0];
     if (p) crown(s, p, "elected", []);

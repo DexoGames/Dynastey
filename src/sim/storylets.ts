@@ -416,7 +416,7 @@ export function candidates(s: Realm): Candidate[] {
   // ---- comings and goings -------------------------------------------------
 
   const free = houses.length;
-  if (free < 6) add("newhouse", [], (free < 4 ? 0.9 : 0.16) + (all.length < 16 ? 0.4 : 0), 3.6, [], () => upstart(s));
+  if (free < 5) add("newhouse", [], (free < 4 ? 0.6 : 0.05) + (all.length < 13 ? 0.35 : 0), 3.6, [], () => upstart(s));
   for (const x of adults) {
     if (x === king || rank(x) < 1 || rank(x) > 8 || x.house !== king?.house || ageOf(s, x) > 50 || ageOf(s, x) < 21 || betrothed(s, x.id)) continue;
     if (houses.length < 7) add("cadet", [x], x.drives.ambition * 0.5 + 0.05, 4.6, [], () => cadet(s, x));
