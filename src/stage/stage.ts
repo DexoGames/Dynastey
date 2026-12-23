@@ -68,6 +68,8 @@ export class Stage {
   covered = 0;
   /** Somebody's file is open down the left side. */
   docked = false;
+  /** The record has moved on, but the audience has not caught up yet. */
+  behind = false;
   inset = { top: 130, bottom: 110, left: 30, right: 30 };
   private sprites = new Map<string, HTMLCanvasElement>();
   private raf = 0;
@@ -175,7 +177,8 @@ export class Stage {
     for (const b of L.branches) if (this.nodes.has(b.child) && !this.grown.has(b.child)) this.grown.set(b.child, 0);
     for (const u of L.couples) if (!this.tied.has(u.id)) this.tied.set(u.id, 0);
 
-    this.line = lineOfSuccession(s, s.monarch ?? this.crown.holder, 4);
+    // While news is still arriving, the old order stands.
+    if (!this.behind) this.line = lineOfSuccession(s, s.monarch ?? this.crown.holder, 4);
     // Blood that still runs: every ancestor of somebody living.
     this.fertile = new Set();
     const mark = (id: Id) => {
@@ -880,11 +883,17 @@ export class Stage {
     // Name plate. Grows as the camera pulls back, so it stays legible.
     const fs = clamp(8.2 / this.cam.z, 10.5, 15.5);
     const born = s.startYear + Math.floor(p.born / 12);
-    if (gone) this.tag(c, p.crowned !== null ? called(p) : p.name, 0, r + 12, mix("#cfc7b8", "#3a322d", dark), mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
-    else this.tag(c, called(p), 0, r + 13, king ? GOLD : INK, king ? "#2a1e02" : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
+    if (gone) this.tag(c, called(p), 0, r + 12, mix("#cfc7b8", "#3a322d", dark), mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
+    else this.tag(c, this.title(p), 0, r + 13, king ? GOLD : INK, king ? "#2a1e02" : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
     this.badges(c, p, n, r, gone);
     c.restore();
 
+  }
+
+  /** What to call somebody, going only by what has been announced. */
+  title(p: Person): string {
+    const s = this.realm!, early = p.crowned !== null && p.id === s.monarch && this.crown.holder !== p.id && s.reigns.filter((r) => r.who === p.id).length < 2;
+    return early ? p.name : called(p);
   }
 
   private rays(c: C, r: number) {

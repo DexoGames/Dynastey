@@ -96,6 +96,7 @@ export class Player {
       const fresh = new Set(es.map((e) => e.id));
       for (const t of s.threads) if (fresh.has(t.cause) && t.kind !== "pregnancy") st.hiddenThreads.add(t.id);
       this.queue = es;
+      st.behind = true;
     }
     if (es.length || s.t % 6 === 0) st.sync();
     if (es.length || s.t % 3 === 0) this.changed();
@@ -120,6 +121,7 @@ export class Player {
   /** Everything has been said. Make sure what is drawn is what is true. */
   private settle() {
     const st = this.stage!, s = this.realm;
+    st.behind = false;
     st.unborn.clear();
     st.undead.clear();
     st.hiddenThreads.clear();

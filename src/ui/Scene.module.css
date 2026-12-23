@@ -4,7 +4,7 @@
 .beside { left: 330px; }
 
 /* ---- subtitles ---- */
-.sub { display: flex; align-items: stretch; max-width: 720px; background: var(--ink); color: var(--bone); animation: rise 0.28s cubic-bezier(0.2, 1.5, 0.4, 1) both; box-shadow: 5px 5px 0 rgba(20, 19, 15, 0.28); }
+.sub { display: flex; align-items: stretch; max-width: min(880px, 100%); background: var(--ink); color: var(--bone); animation: rise 0.28s cubic-bezier(0.2, 1.5, 0.4, 1) both; box-shadow: 5px 5px 0 rgba(20, 19, 15, 0.28); }
 .sub p { padding: 9px 16px 10px 13px; font-size: 0.9rem; font-weight: 500; text-wrap: balance; }
 .chip { display: grid; place-items: center; width: 42px; flex-shrink: 0; background: var(--accent); color: #fff; }
 .secret { background: #1d0f18; }
