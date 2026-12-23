@@ -10,7 +10,7 @@ interface Props { player: Player; onPick: (id: Id) => void; onSee: (e: Happening
 
 export function Side({ player, onPick, onSee }: Props) {
   const r = player.realm, st = player.stage;
-  const order: Thread["kind"][] = ["war", "plot", "illness", "prophecy", "courtship", "affair", "regency"];
+  const order: Thread["kind"][] = ["war", "claim", "plot", "illness", "prophecy", "courtship", "affair", "regency", "betrothal"];
   const open = r.threads.filter((t) => order.includes(t.kind) && !st?.hiddenThreads.has(t.id) && !(t.kind === "regency" && P(r, t.regent).standing !== "free")).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.progress - a.progress).slice(0, 5);
   return (
     <aside className={s.side} aria-label="Chronicle">
@@ -26,7 +26,9 @@ function Brewing({ realm, t, onPick }: { realm: Realm; t: Thread; onPick: (id: I
   const face = (id: Id, expr?: "sly" | "love" | "ill" | "angry") => <Portrait realm={realm} id={id} size={34} expr={expr} onPick={onPick} />;
   const pct = `${Math.round(Math.min(1, t.progress) * 100)}%`;
   switch (t.kind) {
-    case "plot": return <li className={s.brew} title={`${P(realm, t.by).name} is plotting against ${P(realm, t.victim).name}`}>{face(t.by, "sly")}{t.allies.map((a) => <span key={a} className={s.ally}>{face(a, "sly")}</span>)}<span className={s.fuse}><i style={{ width: pct }} /><b style={{ left: pct }} /></span>{face(t.victim)}</li>;
+    case "plot": return <li className={s.brew} title={`${P(realm, t.by).name} is plotting against ${P(realm, t.victim).name}`}>{face(t.by, "sly")}{t.allies.map((a) => <span key={a} className={s.ally}>{face(a, "sly")}</span>)}<span className={s.creep}><i style={{ width: pct }} /><b style={{ left: pct }}><Icon name="dagger" size={17} /></b></span>{face(t.victim)}</li>;
+    case "claim": return <li className={s.brew} title={`${P(realm, t.by).name} wants ${P(realm, t.against).name}'s crown`}>{face(t.by, "sly")}<span className={s.climb} style={{ "--c": colourOf(realm, t.by).main } as CSSProperties}><i style={{ width: pct }} />{t.backers.slice(0, 4).map((h) => <Shield key={h} house={H(realm, h)} size={15} />)}</span><Portrait realm={realm} id={t.against} size={34} crown onPick={onPick} /></li>;
+    case "betrothal": return <li className={s.brew} title={`${P(realm, t.a).name} is promised to ${P(realm, t.b).name}`}>{face(t.a)}<span className={s.vow} style={{ "--c": colourOf(realm, t.a).main, "--c2": colourOf(realm, t.b).main } as CSSProperties}><Icon name="ring" size={18} /></span>{face(t.b)}</li>;
     case "courtship": {
       const x = [...t.suitors].sort((a, b) => b.score - a.score);
       return <li className={s.brew} title={`Courting ${P(realm, t.target).name}`}><span className={s.stack}>{x.map((q) => <span key={q.who} className={s.lane}><Portrait realm={realm} id={q.who} size={x.length > 1 ? 26 : 34} expr="love" onPick={onPick} /><span className={s.court} style={{ "--c": colourOf(realm, q.who).main } as CSSProperties}><i style={{ width: `${Math.min(1, q.score) * 100}%` }} /><b style={{ left: `${Math.min(1, q.score) * 100}%` }}><Icon name="heart" size={15} /></b></span></span>)}</span>{face(t.target)}</li>;

@@ -1,9 +1,11 @@
 import type { CSSProperties } from "react";
 import type { Player } from "../player";
 import { DEATH_ICON, EVENT_ICON } from "../stage/icons";
-import { ageOf, called, H, P, spouseOf, traitsOf, yearOf } from "../sim/realm";
+import { ageOf, called, H, headOf, P, spouseOf, traitsOf, yearOf } from "../sim/realm";
+import { biography, madeBy } from "../sim/biography";
+import { manner } from "../sim/nature";
 import type { Happening, Id } from "../sim/types";
-import { colourOf, cx, Icon, Portrait, Prose, Shield } from "./bits";
+import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Dossier.module.css";
 
 /** Everything the audience knows about one person, including what the court does not. */
@@ -11,6 +13,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
   const r = player.realm, p = P(r, id), c = colourOf(r, id), st = player.stage;
   const told = (x: Id) => !st?.unborn.has(x);
   const life = player.told.filter((e) => e.who.includes(id) && e.heat >= 2 && e.type !== "saga").slice(-7).reverse();
+  const story = biography(r, id, player.told, { unborn: st?.unborn, undead: st?.undead, threads: st?.hiddenThreads });
   const ties = r.bonds.filter((b) => b.a === id && b.str > 0.22 && P(r, b.b).died === null && told(b.b)).sort((a, b) => b.str - a.str);
   // Feelings can be mixed. Show only the strongest one for each person.
   const row = (k: "love" | "friend" | "grudge") => ties.filter((t, i) => t.kind === k && ties.findIndex((q) => q.b === t.b) === i).slice(0, 5);
@@ -30,7 +33,12 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
         </div>
         <button className={s.close} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
       </header>
-      {ageOf(r, p) >= 3 && <div className={s.traits}>{traitsOf(p, 4).map((t) => <span key={t.label}>{t.label}</span>)}</div>}
+      {story && <p className={s.story}><Prose realm={r} text={story} onPick={onPick} /></p>}
+      {ageOf(r, p) >= 3 && <div className={s.traits}>{traitsOf(p, 4).map((t) => {
+        const from = madeBy(r, p, t.drive, t.high);
+        const why = from && ("who" in from ? `${from.how === "blood" ? "Inherited from" : "Learned from"} ${P(r, from.who).name}` : "Life did this");
+        return <span key={t.label} title={why ?? undefined}>{t.label}{from && ("who" in from ? <Portrait realm={r} id={from.who} size={20} expr="calm" onPick={onPick} title={false} /> : <Icon name={r.log[from.event].how ? DEATH_ICON[r.log[from.event].how!] : EVENT_ICON[r.log[from.event].type]} size={13} />)}</span>;
+      })}{ageOf(r, p) >= 18 && (p.honour < 0.28 || p.honour > 0.85) && <span className={s.word}>{p.honour < 0.28 ? "Faithless" : "True to their word"}</span>}</div>}
       {(sp || kids.length > 0) && <div className={s.kin}>{sp && <><Portrait realm={r} id={sp.id} size={38} onPick={onPick} /><Icon name="ring" size={18} /></>}{kids.map((k) => <Portrait key={k.id} realm={r} id={k.id} size={30} onPick={onPick} />)}</div>}
       {ties.length > 0 && <div className={s.bonds}>{(["love", "friend", "grudge"] as const).map((k) => row(k).length > 0 && (
         <div key={k} className={cx(s.ties, s[k])}><Icon name={k === "love" ? "heart" : k === "friend" ? "hands" : "dagger"} size={17} /><span className="sr">{k === "love" ? "Loves" : k === "friend" ? "Trusts" : "Hates"}</span>{row(k).map((t) => <Portrait key={t.b} realm={r} id={t.b} size={34} onPick={onPick} />)}</div>
@@ -39,6 +47,27 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
       {imp && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Impostor</span></div>}
       {life.length > 0 && <ol className={s.life}>{life.map((e) => <li key={e.id}><button onClick={() => onSee(e)} aria-label={`Go to ${yearOf(r, e.t)}`}><Icon name={e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]} size={13} />{yearOf(r, e.t)}</button><p><Prose realm={r} text={e.text} onPick={onPick} /></p></li>)}</ol>}
       {!dead && <button className={cx(s.follow, following && s.on)} onClick={onFollow} aria-pressed={following}>{following ? "Following" : "Follow"}</button>}
+    </section>
+  );
+}
+
+/** A family: what they are like, who leads them, and who is left. */
+export function HouseCard({ player, id, onPick, onClose }: { player: Player; id: Id; onPick: (id: Id) => void; onClose: () => void }) {
+  const r = player.realm, st = player.stage, h = H(r, id), head = headOf(r, id), c = houseColour(h);
+  const us = r.people.filter((p) => p.house === id && (p.died === null || st?.undead.has(p.id)) && !st?.unborn.has(p.id)).sort((a, b) => Number(b.id === head?.id) - Number(a.id === head?.id) || a.born - b.born);
+  const seats = r.reigns.filter((x) => H(r, x.house).id === id).length;
+  return (
+    <section className={cx(s.dossier, s.house)} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={h.name}>
+      <header>
+        <Shield house={h} size={62} />
+        <div>
+          <h2>{h.name}</h2>
+          <p className={s.span}>{yearOf(r, h.founded)}{h.fallen !== null && `-${yearOf(r, h.fallen)}`}{seats > 0 && <span className={s.seats}><Icon name="crown" size={15} />{seats}</span>}</p>
+        </div>
+        <button className={s.close} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
+      </header>
+      <div className={s.traits}>{manner(h, 3).map((t) => <span key={t.label}>{t.label}</span>)}</div>
+      {us.length > 0 && <div className={s.kin}>{us.slice(0, 12).map((p) => <Portrait key={p.id} realm={r} id={p.id} size={p.id === head?.id ? 46 : 32} crown={r.monarch === p.id} onPick={onPick} />)}</div>}
     </section>
   );
 }

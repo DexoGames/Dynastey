@@ -8,7 +8,12 @@
 .close { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; color: #fff; }
 .close:hover { background: var(--cd); }
 .traits { display: flex; flex-wrap: wrap; gap: 6px; }
-.traits span { padding: 3px 9px; border: 1.5px solid var(--cl); color: var(--cl); font-size: 0.7rem; font-weight: 700; }
+.story { font-size: 0.8rem; line-height: 1.5; color: var(--bone); text-wrap: pretty; }
+.traits > span { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 9px; border: 1.5px solid var(--cl); color: var(--cl); font-size: 0.7rem; font-weight: 700; }
+.traits > span > button { margin-right: -5px; }
+.traits > .word { border-style: dashed; }
+.house header { align-items: center; }
+.seats { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); }
 .kin { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .kin svg { color: var(--gold); }
 .ties { display: flex; align-items: center; gap: 9px; font-size: 0.74rem; }
@@ -31,5 +36,6 @@
     .dossier header { margin: 0 -12px; padding: 14px 12px 11px; }
     .dossier header > span { zoom: 0.62; margin-top: 18px; }
     .dossier h2 { font-size: 1.1rem; }
-    .traits, .life { display: none; }
+    .life { display: none; }
+    .story { font-size: 0.76rem; line-height: 1.42; }
 }

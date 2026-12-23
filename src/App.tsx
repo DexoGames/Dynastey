@@ -6,7 +6,7 @@ import { H, P } from "./sim/realm";
 import type { Happening, Id } from "./sim/types";
 import { cx } from "./ui/bits";
 import { Booth } from "./ui/Booth";
-import { Dossier } from "./ui/Dossier";
+import { Dossier, HouseCard } from "./ui/Dossier";
 import { Epilogue } from "./ui/Epilogue";
 import { Nav } from "./ui/Nav";
 import { Ribbon } from "./ui/Ribbon";
@@ -20,13 +20,14 @@ export function App() {
   useSyncExternalStore(player.subscribe, player.snapshot);
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Id | null>(null);
+  const [house, setHouse] = useState<Id | null>(null);
   const [free, setFree] = useState(false);
   const [booth, setBooth] = useState(false);
   const [tail, setTail] = useState<Id | null>(null);
   const stage = player.stage;
 
   useEffect(() => {
-    const st = new Stage(canvas.current!, { pick: setPicked, house: () => setPicked(null), free: setFree });
+    const st = new Stage(canvas.current!, { pick: (id) => { setPicked(id); setHouse(null); }, house: (h) => { setHouse(h); setPicked(null); }, free: setFree });
     const fit = () => st.resize(box.current!.clientWidth, box.current!.clientHeight);
     fit();
     const ro = new ResizeObserver(fit);
@@ -39,6 +40,7 @@ export function App() {
 
   const fresh = useCallback((seed = newSeed()) => {
     setPicked(null);
+    setHouse(null);
     setTail(null);
     if (player.stage) player.stage.tail = null;
     history.replaceState(null, "", `#${seed.toString(36)}`);
@@ -46,7 +48,8 @@ export function App() {
   }, []);
   const pick = useCallback((id: Id | null) => {
     setPicked(id);
-    if (player.stage) player.stage.selected = id;
+    setHouse(null);
+    if (player.stage) { player.stage.selected = id; player.stage.house = null; }
   }, []);
   const show = useCallback((id: Id) => { pick(id); player.stage?.gotoMonth(P(player.realm, id).born, id); }, [pick]);
   const see = useCallback((e: Happening) => { const w = e.who.find((id) => player.stage?.layout?.spots.has(id)); player.stage?.gotoMonth(e.t, w); }, []);
@@ -70,7 +73,7 @@ export function App() {
     return () => { removeEventListener("hashchange", onHash); removeEventListener("keydown", onKey); };
   }, [fresh, pick]);
 
-  useEffect(() => { if (stage) stage.docked = picked !== null; }, [stage, picked]);
+  useEffect(() => { if (stage) stage.docked = picked !== null || house !== null; }, [stage, picked, house]);
 
   const r = player.realm, holder = stage?.crown.holder ?? r.monarch;
   const col = holder !== null ? HOUSE_COLOURS[H(r, P(r, holder).house).color] : null;
@@ -87,7 +90,8 @@ export function App() {
         )}
         {picked !== null && picked < r.people.length
           && <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onClose={() => pick(null)} />}
-        <Scene beside={picked !== null} realm={r} event={player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />
+        {picked === null && house !== null && house < r.houses.length && <HouseCard player={player} id={house} onPick={show} onClose={() => pick(null)} />}
+        <Scene beside={picked !== null || house !== null} realm={r} event={player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />
         {player.done && <Epilogue player={player} onNew={() => fresh()} onPick={() => undefined} />}
       </main>
       <Side player={player} onPick={show} onSee={see} />

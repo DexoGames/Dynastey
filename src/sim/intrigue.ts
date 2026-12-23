@@ -249,7 +249,7 @@ function ambush(s: Realm, x: Person, v: Person) {
   const wed = s.log[f.event].type === "wedding";
   s.feast = null;
   const e = emit(s, "ambush", {
-    who: [x, v], houses: [x.house, v.house], causes: [cause, f.event], heat: 9, title: wed ? "A red wedding" : "The doors are locked",
+    who: [x, v], houses: [x.house, v.house], causes: [cause, f.event], heat: 9, title: wed ? "Blood at the wedding" : "The doors are locked",
     text: wed ? say(s, ["{0} waits for the music to stop, then locks the doors on {1}."]) : say(s, ["{0} invited {1} to supper as a guest. Then the doors were locked.", "{0} promised {1} safety, and lied."]),
   });
   const kin = f.guests.map((i) => P(s, i)).filter((q) => alive(q) && q.id !== v.id && q.house === v.house && adult(s, q)).slice(0, 4);

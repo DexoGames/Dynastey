@@ -28,7 +28,7 @@ export function Scene({ realm, event: e, secs, onPick, onSkip, beside }: Props) 
 
 const COLD: Partial<Record<Happening["type"], string>> = {
   murder: "Murder", wrongcup: "The wrong cup", execute: "The block", exposed: "Caught", annul: "Set aside", usurp: "Usurped", foiled: "Foiled",
-  exile: "Banished", jail: "To the tower", escape: "Escaped", betray: "Betrayal", madness: "Madness", warend: "The war is over", death: "Dead", survived: "Missed", confess: "Confession", reveal: "The truth is out", pretender: "A stranger", abdicate: "The crown is put down", disinherit: "Cut off", haunt: "Haunted", blackmail: "A quiet word", duel: "A duel", pardon: "Forgiven", rebel: "Revolt", law: "A new law", lovechild: "Born in secret",
+  exile: "Banished", jail: "To the tower", escape: "Escaped", betray: "Betrayal", madness: "Madness", warend: "The war is over", death: "Dead", survived: "Missed", confess: "Confession", reveal: "The truth is out", pretender: "A stranger", abdicate: "The crown is put down", disinherit: "Cut off", haunt: "Haunted", blackmail: "A quiet word", duel: "A duel", pardon: "Forgiven", rebel: "Revolt", law: "A new law", lovechild: "Born in secret", ambush: "The doors are locked", challenge: "A challenge", deposed: "Dethroned", accord: "A bargain", oathbreak: "An oath broken", claim: "A better claim", jilt: "Jilted", inherit: "An inheritance", favourite: "The favourite", squabble: "Family", oath: "An oath", ward: "Hostage", rumour: "A rumour",
 };
 
 function Card({ realm, e, onPick }: { realm: Realm; e: Happening; onPick: (id: Id) => void }) {
@@ -109,6 +109,14 @@ function Card({ realm, e, onPick }: { realm: Realm; e: Happening; onPick: (id: I
   }
   if (e.type === "prophecy" || e.type === "fulfilled") {
     return <article className={cx(s.card, s.omen, e.type === "fulfilled" && s.gilt)}><h2>{e.title}</h2>{line}</article>;
+  }
+  if (e.type === "unite") {
+    const [x, y] = e.houses.map((h) => H(realm, h)), c = houseColour(x);
+    return (
+      <article className={cx(s.card, s.arms)} style={{ "--c": c.main, "--cd": c.dark } as CSSProperties}>
+        <span className={s.joined}><Shield house={{ ...x, arms: x.arms.slice(0, -1) }} size={58} /><Shield house={y} size={58} /></span><div className={s.body}><h2>{x.name}</h2>{line}</div>
+      </article>
+    );
   }
   if ((e.type === "newhouse" || e.type === "cadet" || e.type === "extinct") && e.houses.length) {
     const h = H(realm, e.houses[0]), c = houseColour(h);
