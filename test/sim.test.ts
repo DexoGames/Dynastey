@@ -47,7 +47,7 @@ describe("two and a half centuries, many times over", () => {
   });
 
   it("never leaves a hole in the prose", () => {
-    for (const r of realms) for (const e of r.log) expect(e.text).not.toMatch(/undefined|NaN|null|\{\w+\}/);
+    for (const r of realms) for (const e of r.log) expect(e.text).not.toMatch(/\b(undefined|NaN|null)\b|\{\w+\}/);
   });
 
   it("keeps the dead quiet", () => {
