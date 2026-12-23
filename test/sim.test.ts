@@ -166,9 +166,9 @@ describe("the land", () => {
         if (schisms(r).length) split++;
         for (const t of schisms(r)) { expect(t.king).not.toBe(r.monarch); expect(t.houses.every((h) => crownOver(r, h) === t)).toBe(true); }
         for (const x of r.regions) if (x.holder !== null) expect(H(r, x.holder).fallen === null || H(r, x.holder).fallen === r.t).toBe(true);
+        for (const p of r.people) if (p.died === null && p.born === r.t) expect(H(r, p.house).fallen).toBe(null);
         if (r.monarch !== null) royal += holdings(r, P(r, r.monarch).house).length / r.regions.length / 3000 / 12;
       }
-      // Every change of hands was told to somebody, or followed a family that joined another.
       expect(r.log.filter((e) => e.land?.length).length).toBeGreaterThan(20);
     }
     expect(split / months).toBeGreaterThan(0.08);
