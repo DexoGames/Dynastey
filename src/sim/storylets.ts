@@ -189,7 +189,7 @@ export function candidates(s: Realm): Candidate[] {
       if (r >= 0 && r < 5 && x.drives.ambition > 0.52) {
         const target = r === 0 ? king : P(s, line[r - 1]);
         if (target && opinion(s, x, target) < 42 && !(isParent(x, target)) && adult(s, target))
-          add("plot", [x, target], cold + x.drives.ambition * 0.35 - 0.12, 5.4, [grudgeOf(x, target)?.cause], () => plot(s, x, target, "throne", [grudgeOf(x, target)?.cause ?? null]));
+          add("plot", [x, target], cold + x.drives.ambition * 0.35 - (target === king && lately("murder", 12 * 25, (e) => P(s, e.who[0]).crowned !== null) ? 0.45 : 0.12), 5.4, [grudgeOf(x, target)?.cause], () => plot(s, x, target, "throne", [grudgeOf(x, target)?.cause ?? null]));
       }
       for (const g of s.bonds) {
         if (g.a !== x.id || g.kind !== "grudge" || g.str < 0.5) continue;
@@ -352,7 +352,7 @@ export function candidates(s: Realm): Candidate[] {
   // ---- ambition with an army ---------------------------------------------
 
   // Armies are expensive. Nobody raises a second one straight away.
-  if (king && !war && !lately("war", 12 * 11, () => true)) {
+  if (king && !war && !lately("war", 12 * 19, () => true)) {
     for (const h of houses) {
       const head = headOf(s, h.id);
       if (!head || head === king || head.standing !== "free" || !adult(s, head) || h.id === king.house) continue;
@@ -371,8 +371,8 @@ export function candidates(s: Realm): Candidate[] {
         startWar(s, "return", [king, x], [e.id, g?.cause ?? null]);
       });
     }
-    const lost = s.people.filter((q) => q.how === "vanished" && q.returned === undefined && s.t - q.died! > 80 && s.t - q.died! < 420 && ageOf(s, { ...q, died: null }) >= 18 && ageOf(s, { ...q, died: null }) < 60);
-    for (const x of lost) add("pretender", [x, king], 0.4, 7.6, [], () => {
+    const lateLost = () => lately("pretender", 12 * 60, () => true) ? [] : s.people.filter((q) => q.how === "vanished" && q.returned === undefined && s.t - q.died! > 80 && s.t - q.died! < 420 && ageOf(s, { ...q, died: null }) >= 18 && ageOf(s, { ...q, died: null }) < 60);
+    for (const x of lateLost()) add("pretender", [x, king], 0.4, 7.6, [], () => {
       const real = chance(s, 0.4);
       const cause = s.log.filter((e) => e.how === "vanished" && e.who[0] === x.id).pop()?.id ?? null;
       x.died = null;

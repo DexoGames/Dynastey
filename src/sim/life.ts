@@ -163,7 +163,7 @@ function tickPlot(s: Realm, t: ThreadOf<"plot">) {
   const v = P(s, t.victim);
   if (by.standing === "cloister" || v.standing === "cloister" || (v.standing === "exile" && t.motive === "throne")) return dropThread(s, t);
   t.progress = clamp(t.progress + t.pace * range(s, 0.4, 1.6));
-  const leak = 0.006 + t.allies.length * 0.009 + v.drives.guile * 0.014 - by.drives.guile * 0.008;
+  const leak = 0.006 + t.allies.length * 0.009 + v.drives.guile * 0.014 - by.drives.guile * 0.008 + (v.id === s.monarch ? 0.012 : 0);
   if (t.progress > 0.2 && chance(s, leak)) {
     dropThread(s, t);
     const snitch = t.allies.length ? P(s, pick(s, t.allies)) : null;
@@ -183,9 +183,9 @@ function tickPlot(s: Realm, t: ThreadOf<"plot">) {
 function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
   const method = by.drives.valour > 0.62 ? pick(s, ["dagger", "fall", "hunt"] as const) : pick(s, METHODS);
   const near = living(s).filter((p) => p.id !== by.id && p.id !== v.id && p.standing === "free" && adult(s, p) && !t.allies.includes(p.id) && (p.house === v.house || spouseOf(s, v)?.id === p.id));
-  const roll = range(s, 0, 1) + by.drives.guile * 0.25 - v.drives.guile * 0.12 + t.allies.length * 0.06;
+  const roll = range(s, 0, 1) + by.drives.guile * 0.25 - v.drives.guile * 0.12 + t.allies.length * 0.06 - (v.id === s.monarch ? 0.2 : 0); // monarchs employ tasters
   const seen = chance(s, 0.24 - by.drives.guile * 0.15);
-  if (method === "poison" && near.length && roll > 0.3 && roll < 0.46) {
+  if (method === "poison" && near.length && roll > 0.22 && roll < 0.46) {
     const w = pick(s, near);
     const e = kill(s, w, "poison", {
       type: "wrongcup", killer: by, secret: true, causes: [t.cause], who: [v], heat: 8,
