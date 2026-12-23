@@ -1,8 +1,8 @@
 import {
-  addBond, addPerson, addThread, adult, ageOf, alive, bond, called, childrenOf, closeKin, dropThread, emit, H, headOf, houseRel, isParent,
-  living, livingHouses, opinion, P, shiftRel, siblings, spouseOf, threadsOf, unionOf, yearOf,
+  addBond, addPerson, addThread, adult, ageOf, alive, bond, childrenOf, closeKin, dropThread, emit, H, headOf, isParent,
+  living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unionOf,
 } from "./realm";
-import { chance, clamp, hash, int, pick, range } from "./rng";
+import { chance, clamp, hash, pick, range } from "./rng";
 import { lineOfSuccession } from "./succession";
 import { startWar, claimantFell } from "./war";
 import type { DeathHow, EventType, Happening, Id, Person, Realm, Secret } from "./types";
@@ -272,7 +272,6 @@ export function canMarry(s: Realm, a: Person, b: Person): boolean {
   return alive(a) && alive(b) && a.id !== b.id && adult(s, a) && adult(s, b) && !unionOf(s, a) && !unionOf(s, b)
     && a.standing === "free" && b.standing === "free" && !related(s, a, b) && !(anchored(s, a) && anchored(s, b));
 }
-import { related } from "./realm";
 
 export function marry(s: Realm, x: Person, y: Person, love: number, causes: (Id | null)[], text?: string, type: EventType = "wedding"): Happening {
   const line = lineOfSuccession(s);
@@ -310,7 +309,6 @@ export function birth(s: Realm, mother: Person, father: Person | null, trueFathe
   const st = stake(s, c.id);
   const secret = c.trueFather !== null && !bastard;
   const word = c.sex === "f" ? "daughter" : "son";
-  const parents = father ?? mother;
   const e = emit(s, bastard ? "lovechild" : "birth", {
     who: [c, mother, ...(father ? [father] : [])], houses: [house], causes: [cause], heat: bastard ? 5 : r === 0 ? 5 : 1.4 + st * 2.5,
     text: bastard
@@ -318,14 +316,12 @@ export function birth(s: Realm, mother: Person, father: Person | null, trueFathe
       : r === 0 ? say(s, [`A ${word}, {0}, is born to {1}. The bells ring because there is an heir.`, `{0} is born, and is next in line before {he0} can hold up {his0} own head.`])
       : say(s, [`{1} has a ${word}, {0}.`, `{0} is born to {1}.`, `A ${word} for {1}: {0}, loud and healthy.`, `{1} names {his1} new ${word} {0}.`]),
   });
-  void parents;
   if (secret) {
-    const sec = addSecret(s, "bastard", c.id, c.trueFather, [mother.id, c.trueFather!], e.id);
+    addSecret(s, "bastard", c.id, c.trueFather, [mother.id, c.trueFather!], e.id);
     emit(s, "lovechild", {
       who: [c, mother, P(s, c.trueFather!)], causes: [e.id, cause], heat: 6, secret: true,
       text: say(s, ["{0} has {2}'s eyes. Only {1} and {2} have noticed.", "{0} is not {1}'s husband's child. {2} counts the months and says nothing."]),
     });
-    void sec;
   }
   return c;
 }
@@ -392,5 +388,3 @@ export function cancelSchemes(s: Realm, p: Person) {
   ));
   for (const t of s.threads) if (t.kind === "courtship") t.suitors = t.suitors.filter((x) => x.who !== p.id);
 }
-
-export { int, yearOf, called, houseRel };

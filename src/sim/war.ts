@@ -159,7 +159,7 @@ export function claimantFell(s: Realm, p: Person, cause: Id) {
     if (kid && kid.drives.ambition + kid.drives.valour > 0.9 && s.monarch !== null) {
       side.claimant = kid.id;
       side.str *= 0.85;
-      emit(s, "betray", { who: [kid, p], houses: [kid.house], causes: [cause], heat: 6, text: "{0} picks up {1}'s banner and carries on the war." });
+      emit(s, "rebel", { who: [kid, p], houses: [kid.house], causes: [cause], heat: 6, text: "{0} picks up {1}'s banner and carries on the war." });
       continue;
     }
     w.sides = w.sides.filter((z) => z !== side);
