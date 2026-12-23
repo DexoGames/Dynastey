@@ -4,6 +4,8 @@ import {
 import { chance, clamp, pick, range } from "./rng";
 import { addSecret, birth, chooseRegent, kill, marry, canMarry, say, sentence, stake } from "./acts";
 import { lineOfSuccession } from "./succession";
+import { tickClaim } from "./claims";
+import { betrothed, tickBetrothal } from "./vows";
 import type { Id, Person, Realm, ThreadOf } from "./types";
 
 const POPULATION = 36;
@@ -26,8 +28,8 @@ export function tickLife(s: Realm) {
         const e = emit(s, "illness", {
           who: [p], heat: 3 + stake(s, p.id, line) * 2,
           text: age > 60
-            ? say(s, ["{0} has begun to forget which century it is.", "{0} has taken to bed. The physicians talk quietly.", "{0} coughs through the whole of a feast."])
-            : say(s, ["{0} has a fever that will not break.", "{0} coughs blood into a very expensive handkerchief.", "{0} collapses at supper."]),
+            ? say(s, ["{0} is old and very ill.", "{0} has taken to bed.", "{0} coughs through a whole feast."])
+            : say(s, ["{0} has a fever that will not break.", "{0} is coughing blood.", "{0} collapses at supper."]),
         });
         addThread(s, { kind: "illness", who: p.id, fatal, pace: range(s, 0.09, 0.26), cause: e.id });
       } else kill(s, p, age > 58 ? "age" : "illness");
@@ -59,7 +61,7 @@ export function tickLife(s: Realm) {
 /** Most marriages are nobody's plot. They keep the bloodlines alive in the background. */
 function settleDown(s: Realm, crowd: number) {
   const line = lineOfSuccession(s).slice(0, 2);
-  const free = living(s).filter((p) => p.standing === "free" && p.union === null && adult(s, p) && ageOf(s, p) < 40 && p.id !== s.monarch && !line.includes(p.id)
+  const free = living(s).filter((p) => p.standing === "free" && p.union === null && adult(s, p) && ageOf(s, p) < 40 && p.id !== s.monarch && !line.includes(p.id) && !betrothed(s, p.id)
     && !s.threads.some((t) => (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "affair" && (t.a === p.id || t.b === p.id))));
   for (const x of free) {
     if (x.union !== null || !chance(s, 0.03 * (0.4 + crowd))) continue;
@@ -95,7 +97,7 @@ function tickIllness(s: Realm, t: ThreadOf<"illness">) {
   dropThread(s, t);
   const p = P(s, t.who);
   if (!t.fatal) {
-    emit(s, "recover", { who: [p], causes: [t.cause], heat: 2.6, text: say(s, ["{0} sits up and asks for soup. Several plans are quietly cancelled.", "{0} recovers. Not everyone manages to look pleased."]) });
+    emit(s, "recover", { who: [p], causes: [t.cause], heat: 2.6, text: say(s, ["{0} recovers, and asks for soup.", "{0} recovers. Not everyone looks pleased."]) });
     return;
   }
   // The dying talk.
@@ -105,13 +107,13 @@ function tickIllness(s: Realm, t: ThreadOf<"illness">) {
     const about = P(s, sec.subject);
     if (sec.kind === "bastard" && about.id !== p.id && sec.other !== null) {
       about.bastard = true;
-      const e = emit(s, "confess", { who: [p, about, sec.other], causes: [sec.event, t.cause], heat: 7.5, title: "A deathbed confession", text: "Dying, {0} admits that {1} is {2}'s child. The priest wishes {he0} had not said it so loudly." });
+      const e = emit(s, "confess", { who: [p, about, sec.other], causes: [sec.event, t.cause], heat: 7.5, title: "A deathbed confession", text: "Dying, {0} admits that {1} is {2}'s child." });
       if (about.id === s.monarch) scandal(s, about, e.id);
       kill(s, p, ageOf(s, p) > 58 ? "age" : "illness", { causes: [t.cause, e.id] });
       return;
     }
     if (sec.kind === "murder" && sec.other !== null) {
-      const e = emit(s, "confess", { who: [p, sec.other], causes: [sec.event, t.cause], heat: 7.5, title: "A deathbed confession", text: "Dying, {0} confesses to the murder of {1}. There is nothing left to do to {him0}." });
+      const e = emit(s, "confess", { who: [p, sec.other], causes: [sec.event, t.cause], heat: 7.5, title: "A deathbed confession", text: "Dying, {0} confesses to killing {1}." });
       kill(s, p, ageOf(s, p) > 58 ? "age" : "illness", { causes: [t.cause, e.id] });
       return;
     }
@@ -140,7 +142,7 @@ function tickCourtship(s: Realm, t: ThreadOf<"courtship">) {
   const rest = t.suitors.filter((q) => q !== best).map((q) => P(s, q.who));
   dropThread(s, t);
   const love = clamp(0.35 + opinion(s, x, w) / 160 + (bond(s, x.id, w.id, "love")?.str ?? 0) * 0.4 + (t.motive === "love" ? 0.2 : -0.05));
-  const e = marry(s, x, w, love, [t.cause], t.motive === "peace" ? "{0} marries {1} so that {h0} and {h1} will stop killing each other." : undefined);
+  const e = marry(s, x, w, love, [t.cause], t.motive === "peace" ? "{0} marries {1}, to make peace between {h0} and {h1}." : undefined);
   for (const r of rest) if (r.drives.temper + r.drives.passion > 0.85) addBond(s, r.id, chance(s, 0.6) ? w.id : x.id, "grudge", range(s, 0.3, 0.6), e.id);
 }
 
@@ -169,7 +171,7 @@ function tickPlot(s: Realm, t: ThreadOf<"plot">) {
     const snitch = t.allies.length ? P(s, pick(s, t.allies)) : null;
     const e = emit(s, "foiled", {
       who: [by, v, ...(snitch ? [snitch] : [])], causes: [t.cause], heat: 6,
-      text: snitch ? "{2} loses {his2} nerve and tells {1} that {0} means to kill {him1}." : say(s, ["{0}'s plot against {1} is found out. It was written down, for some reason.", "A letter goes to the wrong room, and {1} learns that {0} wants {him1} dead."]),
+      text: snitch ? "{2} warns {1} that {0} wants {him1} dead." : say(s, ["{0}'s plot against {1} is found out.", "{1} reads a letter: {0} wants {him1} dead."]),
     });
     addBond(s, v.id, by.id, "grudge", 0.8, e.id);
     if (by.id !== s.monarch) sentence(s, by, e.id, 0.52, `for plotting against ${v.name}`);
@@ -181,6 +183,12 @@ function tickPlot(s: Realm, t: ThreadOf<"plot">) {
 }
 
 function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
+  if (!adult(s, v)) {
+    // Nobody sees it, and nobody asks. That is how a dead child comes back in twenty years.
+    const e = kill(s, v, "vanished", { type: "murder", killer: by, secret: true, causes: [t.cause], text: "{0} is not seen again. Only {1} knows why." });
+    addSecret(s, "murder", by.id, v.id, [by.id, ...t.allies], e.id);
+    return;
+  }
   const method = by.drives.valour > 0.62 ? pick(s, ["dagger", "fall", "hunt"] as const) : pick(s, METHODS);
   const near = living(s).filter((p) => p.id !== by.id && p.id !== v.id && p.standing === "free" && adult(s, p) && !t.allies.includes(p.id) && (p.house === v.house || spouseOf(s, v)?.id === p.id));
   const roll = range(s, 0, 1) + by.drives.guile * 0.25 - v.drives.guile * 0.12 + t.allies.length * 0.06 - (v.id === s.monarch ? 0.2 : 0); // monarchs employ tasters
@@ -189,7 +197,7 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
     const w = pick(s, near);
     const e = kill(s, w, "poison", {
       type: "wrongcup", killer: by, secret: true, causes: [t.cause], who: [v], heat: 8,
-      text: say(s, ["{0} drinks the cup {1} poured for {2}. {1} has to look surprised.", "The poison was for {2}. {0} got to the wine first."]),
+      text: say(s, ["{0} drinks the poison {1} poured for {2}.", "{1} poisons {0} by mistake. It was for {2}."]),
     });
     addSecret(s, "murder", by.id, w.id, [by.id, ...t.allies], e.id);
     return;
@@ -197,10 +205,10 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
   if (roll < 0.36) {
     const e = emit(s, "survived", {
       who: [v, by], causes: [t.cause], heat: 6, secret: !seen,
-      text: method === "poison" ? "{0} is violently ill after supper and lives. {1} is seen comforting {him0}."
-        : method === "dagger" ? "A knife in the dark misses {0} by a hand. {1}'s man is never caught."
-        : method === "fall" ? "A railing gives way under {0}, who lands in a hay cart. {1} walks home."
-        : "An arrow takes {0}'s hat off in the forest. {1} apologises for the archer.",
+      text: method === "poison" ? "{1} poisons {0}, who is violently ill and lives."
+        : method === "dagger" ? "{1} sends a knife for {0}. It misses."
+        : method === "fall" ? "{1} loosens a railing. {0} falls into a hay cart."
+        : "An arrow takes off {0}'s hat. {1} paid the archer.",
     });
     if (method !== "poison") v.scar ||= chance(s, 0.3);
     if (seen) {
@@ -210,10 +218,10 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
     return;
   }
   const TEXT = {
-    poison: ["{1} pours {0} a drink. {0} does not finish it.", "{0} dies after supper. {1} washes the cup personally.", "{0} is given a bad oyster. {1} had asked for it specially.", "{0}'s physician prescribes a tonic. {1} pays the physician."],
-    dagger: ["{0} is found stabbed on the back stairs. {1} leads the prayers.", "{1}'s man finds {0} alone in the chapel.", "{0} is late for dinner. {1} says not to wait."],
-    fall: ["{0} falls from the east tower. {1} was the last to speak to {him0}.", "{1} shows {0} the view from the battlements."],
-    hunt: ["{0} is killed by a stray arrow. {1} chose the archer.", "{1} suggests a hunt. {0} is the only thing shot.", "{0} rides into the trees with {1}. One horse comes back."],
+    poison: ["{1} poisons {0}.", "{0} dies after supper. {1} washes the cup.", "{1} pours {0} a drink. {0} does not finish it."],
+    dagger: ["{1} has {0} stabbed.", "{0} is found stabbed. {1} leads the prayers.", "{0} is late for dinner. {1} says not to wait."],
+    fall: ["{1} pushes {0} from a tower.", "{1} shows {0} the view from the battlements."],
+    hunt: ["{1} has {0} shot on a hunt.", "{0} goes hunting with {1}. One horse comes back."],
   }[method];
   const e = kill(s, v, method, { type: "murder", killer: by, secret: !seen, causes: [t.cause], text: say(s, TEXT) });
   if (seen) {
@@ -227,13 +235,13 @@ function tickRegency(s: Realm, t: ThreadOf<"regency">) {
   const r = P(s, t.regent);
   if (t.progress >= 1) {
     dropThread(s, t);
-    emit(s, "regency", { who: [c, r], causes: [t.cause], heat: 4.5, text: say(s, ["{0} comes of age and takes the keys back from {1}.", "{0} is sixteen and dismisses {1} before breakfast."]) });
+    emit(s, "regency", { who: [c, r], causes: [t.cause], heat: 4.5, text: say(s, ["{0} is sixteen, and rules alone now. {1} steps down.", "{0} comes of age, and dismisses {1}."]) });
     if (r.drives.ambition > 0.6) addBond(s, r.id, c.id, "grudge", 0.35, t.cause);
   } else if (r.standing !== "free" || !alive(r)) {
     const n = chooseRegent(s, c);
     if (n) {
       t.regent = n.id;
-      emit(s, "regency", { who: [n, c], causes: [t.cause], heat: 4, text: say(s, ["{0} takes over as regent for {1}.", "{0} rules for {1} now. The last regent left in a hurry."]) });
+      emit(s, "regency", { who: [n, c], causes: [t.cause], heat: 4, text: say(s, ["{0} is the new regent for {1}."]) });
     } else dropThread(s, t);
   }
 }
@@ -247,5 +255,7 @@ export function tickThreads(s: Realm) {
     else if (t.kind === "affair") tickAffair(s, t);
     else if (t.kind === "plot") tickPlot(s, t);
     else if (t.kind === "regency") tickRegency(s, t);
+    else if (t.kind === "claim") tickClaim(s, t);
+    else if (t.kind === "betrothal") tickBetrothal(s, t);
   }
 }

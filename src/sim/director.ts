@@ -40,7 +40,7 @@ function nextPhase(s: Realm) {
 /** Different causes, same spectacle: they share one appetite. */
 const WARLIKE = new Set(["rebel", "return", "pretender"]);
 /** These are always tempting, so they tire faster. */
-const HABITS = new Set(["plot", "duel", "affair", "whisper", "insult"]);
+const HABITS = new Set(["plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour"]);
 const NOVEL_SPAN = 0.989;
 
 export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {
@@ -66,9 +66,9 @@ function fated(s: Realm, c: Candidate): number {
   let v = 0;
   for (const t of threadsOf(s, "prophecy")) {
     const q = t.test;
-    if (q.kind === "house" && c.who[0]?.house === q.house && ["rebel", "plot", "courtship", "rival", "pretender"].includes(c.type)) v += 0.5;
+    if (q.kind === "house" && c.who[0]?.house === q.house && ["rebel", "plot", "courtship", "rival", "pretender", "claim"].includes(c.type)) v += 0.5;
     if (q.kind === "kin" && c.type === "plot" && c.who[1]?.id === q.who && closeKin(s, c.who[0], c.who[1])) v += 0.6;
-    if (q.kind === "never" && c.who.some((p) => p.id === q.who) && ["plot", "disinherit", "cloister", "law", "duel"].includes(c.type)) v += 0.55;
+    if (q.kind === "never" && c.who.some((p) => p.id === q.who) && ["plot", "disinherit", "cloister", "law", "duel", "rumour", "claim"].includes(c.type)) v += 0.55;
     if (q.kind === "crowns" && c.type === "plot" && c.who[1]?.id === s.monarch) v += 0.6;
     if (q.kind === "outcast" && ["return", "legitimise", "exposed", "escape"].includes(c.type)) v += 0.55;
   }
@@ -86,7 +86,7 @@ export function direct(s: Realm) {
 
   const ideal = want(s);
   const line = lineOfSuccession(s);
-  const all = candidates(s).filter((c) => !war || c.heat < 7);
+  const all = candidates(s).filter((c) => !war || c.heat < 7 || c.type === "ambush");
   if (!all.length) return;
   const ranked = all.map((c) => ({ c, v: score(s, c, ideal, line) })).sort((a, b) => b.v - a.v);
   const top = ranked.slice(0, 8);
@@ -129,7 +129,7 @@ export function tickProphecy(s: Realm, from: number) {
       emit(s, "fulfilled", { causes: [t.cause, hit], who: s.log[hit].who.slice(0, 1), heat: 7, title: "As foretold", text: t.text });
     } else if (broke) {
       s.threads = s.threads.filter((x) => x !== t);
-      emit(s, "unfulfilled", { causes: [t.cause], heat: 2.2, text: "The prophecy did not come true. The seer has moved to another town." });
+      emit(s, "unfulfilled", { causes: [t.cause], heat: 2.2, text: "The prophecy was wrong." });
     }
   }
 }
