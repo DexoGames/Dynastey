@@ -7,7 +7,8 @@
 .booth li { position: relative; display: flex; align-items: center; gap: 9px; padding: 5px 8px; font-size: 0.72rem; color: var(--bone-dim); overflow: hidden; }
 .booth li svg { width: 15px; }
 .booth li span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.booth li b { text-transform: capitalize; }
+.booth li b::first-letter { text-transform: uppercase; }
+.booth li b { display: inline-block; }
 .booth li i { position: absolute; inset: auto auto 0 0; height: 2px; background: #55504a; transition: width 0.4s; }
 .pick { background: var(--bone); color: var(--ink) !important; }
 .booth .pick i { background: var(--gold); height: 4px; }

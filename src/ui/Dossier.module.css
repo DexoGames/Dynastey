@@ -21,7 +21,6 @@
 .life button:first-child { display: flex; align-items: center; gap: 5px; align-self: start; font-size: 0.7rem; font-weight: 700; color: var(--bone-dim); padding-top: 1px; }
 .life button:first-child:hover { color: var(--bone); }
 .life p { font-size: 0.73rem; line-height: 1.42; color: #cfc9bd; }
-.life p button { display: inline !important; font-size: inherit !important; padding: 0 !important; }
 .follow { flex-shrink: 0; padding: 8px; border: 2px solid var(--bone); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
 .follow:hover, .on { background: var(--bone); color: var(--ink); }
 @keyframes up { from { opacity: 0; transform: translateY(40px); } }

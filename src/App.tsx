@@ -4,6 +4,7 @@ import { Stage } from "./stage/stage";
 import { HOUSE_COLOURS } from "./stage/palette";
 import { H, P } from "./sim/realm";
 import type { Happening, Id } from "./sim/types";
+import { cx } from "./ui/bits";
 import { Booth } from "./ui/Booth";
 import { Dossier } from "./ui/Dossier";
 import { Epilogue } from "./ui/Epilogue";
@@ -69,6 +70,8 @@ export function App() {
     return () => { removeEventListener("hashchange", onHash); removeEventListener("keydown", onKey); };
   }, [fresh, pick]);
 
+  useEffect(() => { if (stage) stage.docked = picked !== null; }, [stage, picked]);
+
   const r = player.realm, holder = stage?.crown.holder ?? r.monarch;
   const col = holder !== null ? HOUSE_COLOURS[H(r, P(r, holder).house).color] : null;
   const accent = col ? { "--accent": col.main, "--accent-deep": col.dark, "--accent-light": col.light } as CSSProperties : undefined;
@@ -80,11 +83,11 @@ export function App() {
         <canvas ref={canvas} aria-label={`The family tree of ${r.name}`} />
         {booth && <Booth player={player} />}
         {(free || tail !== null) && (
-          <button className={s.back} onClick={() => follow(null)}>Back to the present</button>
+          <button className={cx(s.back, booth && s.aside)} onClick={() => follow(null)}>Back to the present</button>
         )}
         {picked !== null && picked < r.people.length
-          ? <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onClose={() => pick(null)} />
-          : <Scene realm={r} event={player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />}
+          && <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onClose={() => pick(null)} />}
+        <Scene beside={picked !== null} realm={r} event={player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />
         {player.done && <Epilogue player={player} onNew={() => fresh()} onPick={() => undefined} />}
       </main>
       <Side player={player} onPick={show} onSee={see} />

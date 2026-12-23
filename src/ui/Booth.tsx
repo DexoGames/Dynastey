@@ -5,6 +5,8 @@ import type { EventType } from "../sim/types";
 import { cx, Icon } from "./bits";
 import s from "./Booth.module.css";
 
+const NAMES: Record<string, string> = { newhouse: "New house", cadet: "Split house", rival: "Rival suitor", return: "Exile returns", pretender: "Impostor", exposed: "Exposure", haunt: "Haunting", legitimise: "Make legal" };
+
 /** The control room: what the drama manager wanted, what it was offered, what it chose. */
 export function Booth({ player }: { player: Player }) {
   const r = player.realm, d = r.director, k = d.picks[d.picks.length - 1];
@@ -23,7 +25,7 @@ export function Booth({ player }: { player: Player }) {
         <ol>{k.options.map((o, i) => (
           <li key={i} className={cx(i === k.chosen && s.pick)}>
             <Icon name={EVENT_ICON[o.type as EventType]} size={15} />
-            <span><b>{o.type}</b> {o.who.slice(0, 2).map((w) => P(r, w).name).join(", ")}</span>
+            <span><b>{NAMES[o.type] ?? o.type}</b> {o.who.slice(0, 2).map((w) => P(r, w).name).join(", ")}</span>
             <i style={{ width: `${Math.max(4, (o.score / best) * 100)}%` }} />
           </li>
         ))}</ol>

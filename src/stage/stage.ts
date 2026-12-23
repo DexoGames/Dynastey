@@ -66,6 +66,8 @@ export class Stage {
   month = 0;
   /** How much of the bottom a caption card is covering right now. */
   covered = 0;
+  /** Somebody's file is open down the left side. */
+  docked = false;
   inset = { top: 130, bottom: 110, left: 30, right: 30 };
   private sprites = new Map<string, HTMLCanvasElement>();
   private raf = 0;
@@ -215,7 +217,8 @@ export class Stage {
   }
   play(e: Happening, secs: number) {
     const ids = e.who.filter((id) => this.nodes.has(id) || this.layout?.spots.has(id));
-    this.covered = e.heat >= 6.4 || e.title ? (this.w < 700 ? 40 : 62) : 0;
+    const tall = e.type === "war" ? 190 : e.type === "coronation" || (e.type === "wedding" && e.heat >= 6.4) ? 110 : e.heat >= 6.4 || e.title ? 62 : 0;
+    this.covered = this.w < 700 ? tall * 0.6 : tall;
     perform(this, e, secs);
     if (ids.length) this.attention = { ids: ids.slice(0, 2), until: this.now + secs * 0.9 };
     if (e.heat >= 4.3 && ids.length && secs > 0.55) this.shot = { ids: ids.slice(0, 3), until: this.now + secs + 0.5, z: e.heat > 7 ? 1.4 : 1.12 };
@@ -226,7 +229,7 @@ export class Stage {
   private fit(pts: Pt[], maxZ: number, minZ: number, pad: number) {
     const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad;
     const y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad * 1.15;
-    const i = { ...this.inset, bottom: this.inset.bottom + this.covered }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
+    const i = { ...this.inset, bottom: this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
     const z = clamp(Math.min(vw / (x2 - x1), vh / (y2 - y1)), minZ, maxZ);
     return { x: (x1 + x2) / 2 - (i.left - i.right) / 2 / z, y: (y1 + y2) / 2 - (i.top - i.bottom) / 2 / z, z };
   }

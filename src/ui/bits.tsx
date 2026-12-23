@@ -36,9 +36,11 @@ export function Portrait({ realm, id, size = 40, expr, crown, onPick, title = tr
   const key = [realm.seed, id, e, crown, h.color, Math.floor(age / 4), p.scar, p.standing, p.returned].join();
   const ref = useCanvas(size, size, key, (c) => {
     c.clearRect(0, 0, size, size);
-    if (e === "dead" && expr === undefined) c.filter = "grayscale(85%)";
+    c.save();
     c.scale(size / 100, size / 100);
     drawFace(c, { genes: p.genes, sex: p.sex, age, colour: HOUSE_COLOURS[h.color], pattern: h.pattern, expr: e, dress: crown ? "royal" : p.standing === "cloister" ? "cloister" : "noble", scar: p.scar, seed: id }, true);
+    c.restore();
+    if (e === "dead" && expr === undefined) { c.globalCompositeOperation = "saturation"; c.globalAlpha = 0.88; c.fillStyle = "#808080"; c.fillRect(0, 0, size, size); }
   });
   const body = <><canvas ref={ref} style={{ width: size, height: size }} aria-hidden="true" />{crown && <Crown size={size * 0.62} jewel={HOUSE_COLOURS[h.color].main} />}</>;
   return onPick
@@ -78,7 +80,7 @@ export function Prose({ realm, text, onPick, dark = true }: { realm: Realm; text
         const id = +m[2], c = m[1] === "p" ? colourOf(realm, id) : houseColour(H(realm, id));
         const style: CSSProperties = { color: dark ? mix(c.light, "#ffffff", 0.18) : c.dark };
         return m[1] === "p" && onPick
-          ? <button key={i} className={s.ref} style={style} onClick={(e) => { e.stopPropagation(); onPick(id); }}>{m[3]}</button>
+          ? <span key={i} role="button" tabIndex={0} className={s.ref} style={style} onClick={(e) => { e.stopPropagation(); onPick(id); }} onKeyDown={(e) => { if (e.key === "Enter") onPick(id); }}>{m[3]}</span>
           : <b key={i} className={s.name} style={style}>{m[3]}</b>;
       })}
     </>
