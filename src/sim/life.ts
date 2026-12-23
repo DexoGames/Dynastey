@@ -6,7 +6,7 @@ import { addSecret, birth, chooseRegent, kill, marry, canMarry, say, sentence, s
 import { lineOfSuccession } from "./succession";
 import type { Id, Person, Realm, ThreadOf } from "./types";
 
-const POPULATION = 27;
+const POPULATION = 30;
 
 /** Ageing, illness, conception. The parts of history nobody plots. */
 export function tickLife(s: Realm) {
@@ -49,10 +49,23 @@ export function tickLife(s: Realm) {
     const need = kids.length === 0 ? 1.5 : kids.length === 1 ? 1.1 : kids.length === 2 ? 0.7 : 0.35;
     const royal = u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : 1;
     const fertile = clamp((45 - age) / 14, 0.15, 1);
-    if (chance(s, 0.024 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
+    if (chance(s, 0.042 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
       addThread(s, { kind: "pregnancy", mother: m.id, father: f.id, due: s.t + 8, cause: u.event ?? 0 });
   }
+  settleDown(s, crowd);
   for (const u of s.unions) if (u.end === null && chance(s, 0.02)) u.love = clamp(u.love + range(s, -0.09, 0.08));
+}
+
+/** Most marriages are nobody's plot. They keep the bloodlines alive in the background. */
+function settleDown(s: Realm, crowd: number) {
+  const line = lineOfSuccession(s).slice(0, 2);
+  const free = living(s).filter((p) => p.standing === "free" && p.union === null && adult(s, p) && ageOf(s, p) < 40 && p.id !== s.monarch && !line.includes(p.id)
+    && !s.threads.some((t) => (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "affair" && (t.a === p.id || t.b === p.id))));
+  for (const x of free) {
+    if (x.union !== null || !chance(s, 0.02 * (0.4 + crowd))) continue;
+    const y = free.filter((q) => q.sex !== x.sex && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12 && canMarry(s, x, q)).sort((a, b) => opinion(s, x, b) - opinion(s, x, a))[0];
+    if (y) marry(s, x, y, clamp(0.4 + opinion(s, x, y) / 140 + range(s, -0.2, 0.2)), []);
+  }
 }
 
 function tickPregnancy(s: Realm, t: ThreadOf<"pregnancy">) {
@@ -138,7 +151,7 @@ function tickAffair(s: Realm, t: ThreadOf<"affair">) {
   t.progress = clamp(t.progress + range(s, 0.005, 0.04));
   const m = a.sex === "f" ? a : b;
   const f = m === a ? b : a;
-  if (m.sex === "f" && f.sex === "m" && ageOf(s, m) < 44 && chance(s, 0.011) && !threadsOf(s, "pregnancy").some((x) => x.mother === m.id))
+  if (m.sex === "f" && f.sex === "m" && ageOf(s, m) < 44 && chance(s, 0.02) && !threadsOf(s, "pregnancy").some((x) => x.mother === m.id))
     addThread(s, { kind: "pregnancy", mother: m.id, father: f.id, due: s.t + 8, cause: t.cause });
   if (chance(s, 0.006)) dropThread(s, t); // it cools
 }

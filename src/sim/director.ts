@@ -37,6 +37,8 @@ function nextPhase(s: Realm) {
   else go("calm", 16, 44);
 }
 
+/** Different causes, same spectacle: they share one appetite. */
+const WARLIKE = new Set(["rebel", "return", "pretender"]);
 const NOVEL_SPAN = 0.989;
 
 export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {
@@ -54,7 +56,7 @@ export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSucces
   const stale = d.used[c.type] ?? 0;
   const tired = Math.max(0, ...c.who.map((p) => d.tired[p.id] ?? 0));
   const sagas = c.who.length > 1 && s.sagas.slice(-6).some((g) => g.houses.length > 1 && c.who.every((p) => g.houses.includes(p.house))) ? 0.25 : 0;
-  return c.like + fit * 1.4 + Math.min(1, callback) * 0.9 + cast * 0.4 + stakes * 0.55 + sagas + fated(s, c) - stale * 0.8 - tired * 0.16;
+  return c.like + fit * 1.4 + Math.min(1, callback) * 0.9 + cast * 0.4 + stakes * 0.55 + sagas + fated(s, c) - (stale + (WARLIKE.has(c.type) ? (d.used.war ?? 0) : 0)) * 0.8 - tired * 0.16;
 }
 
 /** A prophecy leans on the scales a little. Not enough to be sure of anything. */
@@ -62,11 +64,11 @@ function fated(s: Realm, c: Candidate): number {
   let v = 0;
   for (const t of threadsOf(s, "prophecy")) {
     const q = t.test;
-    if (q.kind === "house" && c.who[0]?.house === q.house && ["rebel", "plot", "courtship", "rival", "pretender"].includes(c.type)) v += 0.35;
-    if (q.kind === "kin" && c.type === "plot" && c.who[1]?.id === q.who && closeKin(s, c.who[0], c.who[1])) v += 0.45;
-    if (q.kind === "never" && c.who.some((p) => p.id === q.who) && ["plot", "disinherit", "cloister", "law", "duel"].includes(c.type)) v += 0.4;
-    if (q.kind === "crowns" && c.type === "plot" && c.who[1]?.id === s.monarch) v += 0.45;
-    if (q.kind === "outcast" && ["return", "legitimise", "exposed", "escape"].includes(c.type)) v += 0.4;
+    if (q.kind === "house" && c.who[0]?.house === q.house && ["rebel", "plot", "courtship", "rival", "pretender"].includes(c.type)) v += 0.5;
+    if (q.kind === "kin" && c.type === "plot" && c.who[1]?.id === q.who && closeKin(s, c.who[0], c.who[1])) v += 0.6;
+    if (q.kind === "never" && c.who.some((p) => p.id === q.who) && ["plot", "disinherit", "cloister", "law", "duel"].includes(c.type)) v += 0.55;
+    if (q.kind === "crowns" && c.type === "plot" && c.who[1]?.id === s.monarch) v += 0.6;
+    if (q.kind === "outcast" && ["return", "legitimise", "exposed", "escape"].includes(c.type)) v += 0.55;
   }
   return v;
 }

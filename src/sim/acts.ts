@@ -177,7 +177,7 @@ function epithetFor(s: Realm, p: Person, start: number): string {
 function appetite(s: Realm, p: Person, heir: Person, rank: number): number {
   if (!adult(s, p) || p.standing === "cloister" || isParent(p, heir) || spouseOf(s, p)?.id === heir.id) return 0;
   const power = H(s, p.house).power / 100;
-  let v = p.drives.ambition * 0.85 + p.drives.valour * 0.25 + power * 0.5 - 0.95;
+  let v = p.drives.ambition * 0.85 + p.drives.valour * 0.25 + power * 0.5 - 1.12;
   v += rank >= 0 ? 0.3 - rank * 0.05 : -0.12;
   if (ageOf(s, heir) < 16) v += 0.2;
   if (heir.standing === "jail") v += 0.15;
@@ -207,7 +207,7 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
   if (heir) {
     const rivals = living(s)
       .filter((p) => p.id !== heir.id && (line.includes(p.id) || p.standing === "exile" || headOf(s, p.house)?.id === p.id || p.returned !== undefined))
-      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id)) - recentWar * 0.12 }))
+      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id)) - recentWar * 0.2 }))
       .filter((x) => x.v > 0.08 && chance(s, 0.35 + x.v))
       .sort((a, b) => b.v - a.v);
     const bold = rivals.filter((x, i) => rivals.findIndex((y) => y.p.house === x.p.house) === i).slice(0, 2).map((x) => x.p);
@@ -296,7 +296,7 @@ export function marry(s: Realm, x: Person, y: Person, love: number, causes: (Id 
       else t.suitors = t.suitors.filter((q) => q.who !== x.id && q.who !== y.id);
     }
   const e = emit(s, type, {
-    who: [a, b], houses: [a.house, b.house], causes, heat: Math.min(8, 3 + st * 3 + (type === "elope" ? 1.5 : 0)),
+    who: [a, b], houses: [a.house, b.house], causes, heat: Math.min(8, 2.2 + st * 3.6 + (type === "elope" ? 1.5 : 0)),
     text: text ?? (love > 0.6
       ? say(s, ["{0} marries {1}. They appear to mean it.", "{0} and {1} are wed, and dance until the candles give out.", "{0} weds {1} of {h1}. Several people cry, two of them from joy."])
       : say(s, ["{0} marries {1}, and {h0} and {h1} shake hands over their heads.", "{0} and {1} are wed. Both look at the ceiling.", "{0} marries {1} of {h1}. The dowry is handsome."])),
