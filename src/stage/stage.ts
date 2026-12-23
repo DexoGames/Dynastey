@@ -666,10 +666,10 @@ export class Stage {
       const n = this.nodes.get(id);
       if (!n) continue;
       c.strokeStyle = mix("#a79d8a", "#5a4f47", dark);
-      c.lineWidth = 2.4;
+      c.lineWidth = 3;
       c.globalAlpha = n.alpha;
       for (let i = 0; i < Math.min(4, count); i++) {
-        const x = n.x - 24 + i * 9, y = n.y + 56, l = 13 + hash(id, i) * 10;
+        const x = n.x - 24 + i * 9, y = n.y + 46, l = 16 + hash(id, i) * 10;
         c.beginPath();
         c.moveTo(x, y); c.lineTo(x - 2 + hash(i, id) * 4, y + l * 0.6); c.lineTo(x - 5 + hash(i, id, 2) * 10, y + l);
         c.stroke();
@@ -877,7 +877,7 @@ export class Stage {
     // Name plate. Grows as the camera pulls back, so it stays legible.
     const fs = clamp(8.2 / this.cam.z, 10.5, 15.5);
     const born = s.startYear + Math.floor(p.born / 12);
-    if (gone) this.tag(c, p.crowned !== null ? called(p) : p.name, 0, r + 12, mix("#cfc7b8", "#3a322d", dark), mix("#5f594d", "#a59b8c", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
+    if (gone) this.tag(c, p.crowned !== null ? called(p) : p.name, 0, r + 12, mix("#cfc7b8", "#3a322d", dark), mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
     else this.tag(c, called(p), 0, r + 13, king ? GOLD : INK, king ? "#2a1e02" : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
     this.badges(c, p, n, r, gone);
     c.restore();
