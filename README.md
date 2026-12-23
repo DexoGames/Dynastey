@@ -10,6 +10,7 @@ npm run tell -- 21 250 5   # read a realm as text: seed, years, minimum drama
 npm run build
 npx tsx scripts/stats.ts     # how often everything happens
 npx tsx scripts/people.ts    # how different people and houses are
+npx tsx scripts/crowd.ts     # how crowded the tree gets, and what starts wars
 npx tsx scripts/lives.ts 7   # read some life stories
 ```
 
@@ -46,6 +47,7 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 - `claims.ts`: anyone with a better case than the monarch can gather backers and say so. The monarch can back down, bargain or fight.
 - `vows.ts`: oaths, debts, betrothals and hostages, and what breaking them costs.
 - `intrigue.ts`: sibling rivalry, favourites, rumours, kingmakers and peace talks that may not be meant.
+- `relevance.ts`: who the story is about. People who stop mattering are drawn small, then retire to the country with their household. They still age and die there, and are sent for if the crown or their house comes down to them.
 - `biography.ts`: turns a life into a few short sentences, using only what has been shown.
 
 ## Where things are

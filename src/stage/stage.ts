@@ -946,8 +946,8 @@ export class Stage {
 
   /** What to call somebody, going only by what has been announced. */
   title(p: Person): string {
-    const s = this.realm!, early = p.crowned !== null && p.id === s.monarch && this.crown.holder !== p.id && s.reigns.filter((r) => r.who === p.id).length < 2;
-    return early ? p.name : called(p);
+    if (this.crown.holder === p.id) return called({ ...p, former: false });
+    return p.died === null && p.id === this.realm!.monarch ? p.name : called(p);
   }
 
   private rays(c: C, r: number) {
