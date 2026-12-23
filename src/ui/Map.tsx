@@ -45,14 +45,14 @@ export function Map({ player, house, onHouse, big = false, onBig }: { player: Pl
     drawChart(c, r, m, { land: player.land, crowns: player.crowns, holder: player.stage?.crown.mode === "float" ? null : player.stage?.crown.holder ?? null, house, hover, names: big, wash });
     const at = hover ?? o.ping?.at ?? null;
     if (o.ping && r.regions[o.ping.at]) {
-      const k = Math.min(1, (now - o.ping.t) / 260), z = (big ? 46 : 32) * (1.9 - 0.9 * k), [x, y] = m.at[o.ping.at];
+      const k = Math.min(1, (now - o.ping.t) / 260), z = (big ? 46 : w < 220 ? 22 : 32) * (1.9 - 0.9 * k), [x, y] = m.at[o.ping.at];
       if (o.ping.icon) {
         c.save(); c.translate(x, y); c.globalAlpha = k; c.scale(z / 24, z / 24); c.translate(-12, -12);
         const p = new Path2D(ICONS[o.ping.icon[0]]);
         c.lineJoin = "round"; c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke(p); c.fillStyle = o.ping.icon[1]; c.fill(p); c.restore();
       }
     }
-    if (at !== null && !big && r.regions[at]) label(c, r.regions[at].name, m.at[at][0], m.at[at][1] + 25, 10.5, w);
+    if (at !== null && !big && w > 220 && r.regions[at]) label(c, r.regions[at].name, m.at[at][0], m.at[at][1] + 25, 10.5, w);
     cancelAnimationFrame(o.raf);
     if (wash.size || (o.ping && now - o.ping.t < 300)) o.raf = requestAnimationFrame(() => draw.current());
   };

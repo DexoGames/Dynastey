@@ -162,12 +162,12 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
   c.strokeStyle = INK;
   for (const e of coast) c.stroke(e.path);
 
-  const size = Math.max(19, z * 5.6), wearing = new Map<Id, true>([...(o.holder !== null ? [P(s, o.holder).house] : []), ...o.crowns.map((t) => P(s, t.king).house)].map((x) => [x, true]));
+  const size = Math.max(w < 220 ? 14 : 19, z * 5.6), wearing = new Map<Id, true>([...(o.holder !== null ? [P(s, o.holder).house] : []), ...o.crowns.map((t) => P(s, t.king).house)].map((x) => [x, true]));
   for (const id of new Set(o.land)) {
     if (id === null) continue;
     const r = seat(s, o.land, id);
     if (!r) continue;
-    const [x, y] = m.at[r.id];
+    const [x, y0] = m.at[r.id], y = Math.max(y0, wearing.has(id) ? size * 1.15 : size * 0.6);
     c.globalAlpha = o.house !== null && o.house !== id ? 0.4 : 1;
     shield(c, s, id, x, y + (wearing.has(id) ? size * 0.22 : 0), size);
     if (wearing.has(id)) { c.save(); c.translate(x, y - size * 0.34); drawCrown(c, size * 0.92, HOUSE_COLOURS[H(s, id).color].main); c.restore(); }
