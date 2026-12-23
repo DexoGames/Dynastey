@@ -1,0 +1,27 @@
+import type { Player } from "../player";
+import { P, yearOf } from "../sim/realm";
+import type { Id } from "../sim/types";
+import { colourOf, Portrait } from "./bits";
+import s from "./Epilogue.module.css";
+
+/** The curtain: every head that wore it, and the stories nobody planned. */
+export function Epilogue({ player, onNew, onPick }: { player: Player; onNew: () => void; onPick: (id: Id) => void }) {
+  const r = player.realm;
+  const sagas = [...r.sagas].sort((a, b) => b.size + b.events.length * 0.2 - a.size - a.events.length * 0.2 || a.t - b.t);
+  const seen = new Set<string>();
+  const top = sagas.filter((g) => { const k = g.key.split("-")[0]; const n = [...seen].filter((x) => x.startsWith(k)).length; if (n >= 3) return false; seen.add(g.key); return true; }).slice(0, 10);
+  return (
+    <section className={s.end} aria-label="Epilogue">
+      <h2>{r.name}, {r.startYear}-{yearOf(r)}</h2>
+      <ol className={s.heads}>
+        {r.reigns.map((x, i) => (
+          <li key={i}><Portrait realm={r} id={x.who} size={64} crown expr="calm" onPick={onPick} /><b style={{ color: colourOf(r, x.who).light }}>{P(r, x.who).name}</b><span>{x.epithet ?? ""}</span></li>
+        ))}
+      </ol>
+      <ul className={s.sagas}>
+        {top.map((g) => <li key={g.id}><div>{g.who.slice(0, 3).map((id) => <Portrait key={id} realm={r} id={id} size={30} />)}</div><b>{g.title}</b><span>{yearOf(r, g.t)}</span></li>)}
+      </ul>
+      <div className={s.go}><button className={s.main} onClick={onNew}>New realm</button><button onClick={() => player.goOn()}>Keep watching</button></div>
+    </section>
+  );
+}

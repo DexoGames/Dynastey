@@ -1,0 +1,100 @@
+import { memo, useState, type CSSProperties } from "react";
+import type { Player } from "../player";
+import { DEATH_ICON, EVENT_ICON } from "../stage/icons";
+import { H, P, yearOf } from "../sim/realm";
+import type { Happening, Id, Realm, Thread } from "../sim/types";
+import { colourOf, cx, Icon, Portrait, Prose, Shield } from "./bits";
+import s from "./Side.module.css";
+
+interface Props { player: Player; onPick: (id: Id) => void; onSee: (e: Happening) => void }
+
+export function Side({ player, onPick, onSee }: Props) {
+  const r = player.realm, st = player.stage;
+  const order: Thread["kind"][] = ["war", "plot", "illness", "prophecy", "courtship", "affair", "regency"];
+  const open = r.threads.filter((t) => order.includes(t.kind) && !st?.hiddenThreads.has(t.id)).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.progress - a.progress).slice(0, 5);
+  return (
+    <aside className={s.side} aria-label="Chronicle">
+      {open.length > 0 && <ul className={s.open} aria-label="Unfolding">{open.map((t) => <Brewing key={t.id} realm={r} t={t} onPick={onPick} />)}</ul>}
+      <Log realm={r} told={player.told} n={player.told.length} onPick={onPick} onSee={onSee} />
+    </aside>
+  );
+}
+
+/** A plotline in progress: who, how far along, and at whom. */
+function Brewing({ realm, t, onPick }: { realm: Realm; t: Thread; onPick: (id: Id) => void }) {
+  const face = (id: Id, expr?: "sly" | "love" | "ill" | "angry") => <Portrait realm={realm} id={id} size={34} expr={expr} onPick={onPick} />;
+  const pct = `${Math.round(Math.min(1, t.progress) * 100)}%`;
+  switch (t.kind) {
+    case "plot": return <li className={s.brew} title={`${P(realm, t.by).name} is plotting against ${P(realm, t.victim).name}`}>{face(t.by, "sly")}{t.allies.map((a) => <span key={a} className={s.ally}>{face(a, "sly")}</span>)}<span className={s.fuse}><i style={{ width: pct }} /><b style={{ left: pct }} /></span>{face(t.victim)}</li>;
+    case "courtship": {
+      const x = [...t.suitors].sort((a, b) => b.score - a.score);
+      return <li className={s.brew} title={`Courting ${P(realm, t.target).name}`}><span className={s.stack}>{x.map((q) => <span key={q.who} className={s.lane}><Portrait realm={realm} id={q.who} size={x.length > 1 ? 26 : 34} expr="love" onPick={onPick} /><span className={s.court} style={{ "--c": colourOf(realm, q.who).main } as CSSProperties}><i style={{ width: `${Math.min(1, q.score) * 100}%` }} /><b style={{ left: `${Math.min(1, q.score) * 100}%` }}><Icon name="heart" size={15} /></b></span></span>)}</span>{face(t.target)}</li>;
+    }
+    case "affair": return <li className={s.brew} title={`${P(realm, t.a).name} and ${P(realm, t.b).name}, in secret`}>{face(t.a, "love")}<span className={s.secret}><Icon name="mask" size={18} /></span>{face(t.b, "love")}</li>;
+    case "illness": return <li className={s.brew} title={`${P(realm, t.who).name} is ill`}>{face(t.who, "ill")}<span className={s.life}><i style={{ width: `${100 - Math.min(1, t.progress) * 100}%` }} /></span><Icon name="candle" size={20} /></li>;
+    case "regency": return <li className={s.brew} title={`${P(realm, t.regent).name} rules for ${P(realm, t.child).name}`}>{face(t.regent)}<span className={s.grow}><i style={{ width: pct }} /></span>{face(t.child)}</li>;
+    case "war": {
+      const sum = t.sides.reduce((n, x) => n + x.str, 0);
+      return <li className={cx(s.brew, s.war)} title="War">{t.sides.map((x) => <span key={x.claimant} className={s.host} style={{ flexGrow: x.str / sum + 0.25, "--c": colourOf(realm, x.claimant).main } as CSSProperties}>{face(x.claimant, "angry")}<span>{x.houses.filter((h) => h !== P(realm, x.claimant).house).map((h) => <Shield key={h} house={H(realm, h)} size={16} />)}</span></span>)}</li>;
+    }
+    case "prophecy": return <li className={cx(s.brew, s.omen)}><Icon name="eye" size={20} /><p><Prose realm={realm} text={t.text} onPick={onPick} /></p></li>;
+    default: return null;
+  }
+}
+
+const Log = memo(function Log({ realm, told, n, onPick, onSee }: { realm: Realm; told: Happening[]; n: number; onPick: (id: Id) => void; onSee: (e: Happening) => void }) {
+  const [open, setOpen] = useState<Id | null>(null);
+  const list = told.slice(Math.max(0, n - 90)).reverse();
+  let year = -1;
+  return (
+    <ol className={s.log}>
+      {list.map((e) => {
+        const y = yearOf(realm, e.t), head = y !== year;
+        year = y;
+        return (
+          <li key={e.id} className={cx(s.entry, e.heat >= 6.4 && s.big, e.secret && s.hush, e.heat < 2 && s.small)}>
+            {head && <span className={s.year}>{y}</span>}
+            <Entry realm={realm} e={e} onPick={onPick} open={open === e.id} onOpen={() => { setOpen(open === e.id ? null : e.id); onSee(e); }} />
+            {open === e.id && e.causes.length > 0 && <Causes realm={realm} e={e} depth={0} onPick={onPick} onSee={onSee} seen={new Set([e.id])} />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}, (a, b) => a.n === b.n && a.realm === b.realm);
+
+function Entry({ realm, e, onPick, onOpen, open }: { realm: Realm; e: Happening; onPick: (id: Id) => void; onOpen: () => void; open: boolean }) {
+  const c = e.who.length ? colourOf(realm, e.who[0]).main : "#55504a";
+  return (
+    <div className={s.row} style={{ "--c": c } as CSSProperties}>
+      <button className={s.mark} onClick={onOpen} aria-expanded={open} aria-label={e.causes.length ? "Show what led to this" : "Show on the tree"} title={e.causes.length ? "What led to this?" : undefined}>
+        <Icon name={e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]} size={16} />
+        {e.causes.length > 0 && <i>{e.causes.length}</i>}
+      </button>
+      <div>
+        {e.title && <h3>{e.title}</h3>}
+        <p><Prose realm={realm} text={e.text} onPick={onPick} /></p>
+      </div>
+    </div>
+  );
+}
+
+/** Follow the thread back: every event remembers what it grew out of. */
+function Causes({ realm, e, depth, onPick, onSee, seen }: { realm: Realm; e: Happening; depth: number; onPick: (id: Id) => void; onSee: (e: Happening) => void; seen: Set<Id> }) {
+  if (depth > 5) return null;
+  return (
+    <ul className={s.causes}>
+      {e.causes.filter((c) => !seen.has(c)).slice(-3).map((c) => {
+        seen.add(c);
+        const x = realm.log[c];
+        return (
+          <li key={c}>
+            <button className={s.causeYear} onClick={() => onSee(x)}>{yearOf(realm, x.t)}</button>
+            <p><Prose realm={realm} text={x.text} onPick={onPick} /></p>
+            {x.causes.length > 0 && <Causes realm={realm} e={x} depth={depth + 1} onPick={onPick} onSee={onSee} seen={seen} />}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

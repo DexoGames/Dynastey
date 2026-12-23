@@ -1,0 +1,48 @@
+import { useEffect, useRef } from "react";
+import { SPAN, type Player } from "../player";
+import { called, H, P, yearOf } from "../sim/realm";
+import type { Id } from "../sim/types";
+import { HOUSE_COLOURS, CREAM, mix } from "../stage/palette";
+import s from "./Ribbon.module.css";
+
+/** Two and a half centuries on one strip: whose cloth, and how loud it was. */
+export function Ribbon({ player, onGo }: { player: Player; onGo: (t: number, id: Id) => void }) {
+  const r = player.realm, ref = useRef<HTMLCanvasElement>(null);
+  const span = Math.max(SPAN, r.t), shown = player.now?.t ?? r.t;
+  const reigns = r.reigns.filter((x) => x.start < shown || x.start === 0 || player.stage?.crown.holder === x.who);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const d = Math.min(2, devicePixelRatio || 1), w = el.clientWidth, h = el.clientHeight;
+    if (el.width !== Math.round(w * d) || el.height !== Math.round(h * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d); }
+    const c = el.getContext("2d")!;
+    c.setTransform(d, 0, 0, d, 0, 0);
+    c.clearRect(0, 0, w, h);
+    const X = (t: number) => (t / span) * w;
+    c.fillStyle = "rgba(236,230,219,.1)";
+    for (let y = 0; y < span / 12; y += 25) c.fillRect(X(y * 12), h - 6, 1, 6);
+    for (const x of reigns) {
+      const col = HOUSE_COLOURS[H(r, x.house).color], a = x.start, b = Math.min(shown, x.end ?? shown);
+      for (let y = Math.floor(a / 12); y < Math.max(b / 12, a / 12 + 0.4); y++) {
+        const x1 = Math.max(X(a), X(y * 12)), x2 = Math.min(X(Math.max(b, a + 5)), X((y + 1) * 12));
+        const v = r.pulse[y] ?? r.director.tension, top = h - 13 - (v / 10) * (h - 16);
+        c.fillStyle = v > 6 ? mix(col.main, CREAM, 0.22) : col.main;
+        c.fillRect(x1, top, x2 - x1 + 0.6, h - top);
+      }
+      c.fillStyle = "#0d0d0d";
+      c.fillRect(X(a), 0, 2, h);
+    }
+    c.fillStyle = CREAM;
+    c.fillRect(X(shown) - 1, 0, 3, h);
+  });
+  return (
+    <nav className={s.ribbon} aria-label="Reigns">
+      <canvas ref={ref} aria-hidden="true" />
+      {reigns.map((x) => {
+        const a = x.start / span, b = Math.min(shown, x.end ?? shown) / span, p = P(r, x.who);
+        const label = `${called(p)}${x.epithet && x.end !== null && x.end <= shown ? ` ${x.epithet}` : ""}, ${yearOf(r, x.start)}${x.end !== null && x.end <= shown ? `-${yearOf(r, x.end)}` : ""}`;
+        return <button key={x.start + "-" + x.who} style={{ left: `${a * 100}%`, width: `${Math.max(0.5, (b - a) * 100)}%` }} onClick={() => onGo(x.start, x.who)} aria-label={label} data-tip={label}>{(b - a) * 1100 > 58 && <span>{p.name}</span>}</button>;
+      })}
+    </nav>
+  );
+}

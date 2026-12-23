@@ -1,0 +1,95 @@
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { beat, newSeed, Player, seedFromHash, SPEEDS } from "./player";
+import { Stage } from "./stage/stage";
+import { HOUSE_COLOURS } from "./stage/palette";
+import { H, P } from "./sim/realm";
+import type { Happening, Id } from "./sim/types";
+import { Booth } from "./ui/Booth";
+import { Dossier } from "./ui/Dossier";
+import { Epilogue } from "./ui/Epilogue";
+import { Nav } from "./ui/Nav";
+import { Ribbon } from "./ui/Ribbon";
+import { Scene } from "./ui/Scene";
+import { Side } from "./ui/Side";
+import s from "./App.module.css";
+
+const player = new Player(seedFromHash() || newSeed());
+
+export function App() {
+  useSyncExternalStore(player.subscribe, player.snapshot);
+  const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null);
+  const [picked, setPicked] = useState<Id | null>(null);
+  const [free, setFree] = useState(false);
+  const [booth, setBooth] = useState(false);
+  const [tail, setTail] = useState<Id | null>(null);
+  const stage = player.stage;
+
+  useEffect(() => {
+    const st = new Stage(canvas.current!, { pick: setPicked, house: () => setPicked(null), free: setFree });
+    const fit = () => st.resize(box.current!.clientWidth, box.current!.clientHeight);
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(box.current!);
+    player.attach(st);
+    player.start();
+    if (import.meta.env.DEV) Object.assign(window, { player, stage: st });
+    return () => { player.stop(); ro.disconnect(); st.destroy(); };
+  }, []);
+
+  const fresh = useCallback((seed = newSeed()) => {
+    setPicked(null);
+    setTail(null);
+    if (player.stage) player.stage.tail = null;
+    history.replaceState(null, "", `#${seed.toString(36)}`);
+    player.reseed(seed);
+  }, []);
+  const pick = useCallback((id: Id | null) => {
+    setPicked(id);
+    if (player.stage) player.stage.selected = id;
+  }, []);
+  const show = useCallback((id: Id) => { pick(id); player.stage?.gotoMonth(P(player.realm, id).born, id); }, [pick]);
+  const see = useCallback((e: Happening) => { const w = e.who.find((id) => player.stage?.layout?.spots.has(id)); player.stage?.gotoMonth(e.t, w); }, []);
+  const follow = useCallback((id: Id | null) => {
+    setTail(id);
+    if (player.stage) { player.stage.tail = id; player.stage.follow(); }
+  }, []);
+
+  useEffect(() => {
+    if (!location.hash) history.replaceState(null, "", `#${player.realm.seed.toString(36)}`);
+    const onHash = () => { const n = seedFromHash(); if (n && n !== player.realm.seed) fresh(n); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === " " && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); player.toggle(); }
+      else if (e.key >= "1" && e.key <= String(SPEEDS.length)) player.setSpeed(SPEEDS[+e.key - 1]);
+      else if (e.key === "Escape") pick(null);
+      else if (e.key.toLowerCase() === "d") setBooth((b) => !b);
+    };
+    addEventListener("hashchange", onHash);
+    addEventListener("keydown", onKey);
+    return () => { removeEventListener("hashchange", onHash); removeEventListener("keydown", onKey); };
+  }, [fresh, pick]);
+
+  const r = player.realm, holder = stage?.crown.holder ?? r.monarch;
+  const col = holder !== null ? HOUSE_COLOURS[H(r, P(r, holder).house).color] : null;
+  const accent = col ? { "--accent": col.main, "--accent-deep": col.dark, "--accent-light": col.light } as CSSProperties : undefined;
+
+  return (
+    <div className={s.app} style={accent}>
+      <Nav player={player} onNew={() => fresh()} director={booth} onDirector={() => setBooth(!booth)} />
+      <main className={s.stage} ref={box}>
+        <canvas ref={canvas} aria-label={`The family tree of ${r.name}`} />
+        {booth && <Booth player={player} />}
+        {(free || tail !== null) && (
+          <button className={s.back} onClick={() => follow(null)}>Back to the present</button>
+        )}
+        {picked !== null && picked < r.people.length
+          ? <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onClose={() => pick(null)} />
+          : <Scene realm={r} event={player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />}
+        {player.done && <Epilogue player={player} onNew={() => fresh()} onPick={() => undefined} />}
+      </main>
+      <Side player={player} onPick={show} onSee={see} />
+      <Ribbon player={player} onGo={(t, id) => stage?.gotoMonth(t, id)} />
+      <p className="sr" aria-live="polite">{player.now && player.now.heat > 6 ? player.now.text.replace(/\[[ph]\d+\|([^\]]+)\]/g, "$1") : ""}</p>
+    </div>
+  );
+}

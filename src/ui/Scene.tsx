@@ -3,7 +3,7 @@ import { DEATH_ICON, EVENT_ICON, type IconName } from "../stage/icons";
 import { H, P, called, threadsOf, yearOf } from "../sim/realm";
 import type { Happening, Id, Realm } from "../sim/types";
 import { isScene } from "../player";
-import { colourOf, Crown, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
+import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Scene.module.css";
 
 interface Props { realm: Realm; event: Happening | null; secs: number; onPick: (id: Id) => void; onSkip: () => void }
@@ -145,4 +145,3 @@ function Plait({ a, b }: { a: string; b: string }) {
     </svg>
   );
 }
-export { Crown };

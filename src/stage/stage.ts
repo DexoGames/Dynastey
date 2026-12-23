@@ -3,7 +3,7 @@ import { ageOf, alive, called, H, headOf, livingHouses, P, threadsOf } from "../
 import { lineOfSuccession } from "../sim/succession";
 import type { Happening, Id, Person, Realm, Thread } from "../sim/types";
 import { computeLayout, PX_YEAR, yearY, type Branch, type Layout } from "./layout";
-import { backOut, easeInOut, Fx } from "./fx";
+import { easeInOut, Fx } from "./fx";
 import { DEATH_ICON, type IconName } from "./icons";
 import { BLOOD, CREAM, GOLD, GOLD_DARK, HOUSE_COLOURS, INK, LOVE, alpha, mix } from "./palette";
 import { drawCrown, drawEyes, drawFace, type Dress, type Expr, type Face } from "./portrait";
@@ -53,6 +53,8 @@ export class Stage {
   shot: { ids: Id[]; until: number; z: number } | null = null;
   attention: { ids: Id[]; until: number } | null = null;
   selected: Id | null = null;
+  /** Somebody the viewer has asked to keep in shot. */
+  tail: Id | null = null;
   house: Id | null = null;
   hover: Id | null = null;
   mood = { dark: 0, sick: 0, gold: 0 };
@@ -111,6 +113,8 @@ export class Stage {
     this.month = r.t;
     this.selected = this.house = null;
     this.manual = false;
+    this.tail = null;
+    this.on.free(false);
     this.shot = null;
     this.sick = 0;
     this.crown.mode = "on";
@@ -226,6 +230,13 @@ export class Stage {
   overview() {
     const s = this.realm;
     if (!s || !this.layout) return;
+    const mine = this.tail !== null ? this.layout.spots.get(this.tail) : undefined;
+    if (mine) {
+      const near = [mine];
+      for (const [id, p] of this.layout.spots) { const q = P(s, id); if (alive(q) && (q.father === this.tail || q.mother === this.tail) && Math.abs(p.x - mine.x) < 500) near.push(p); }
+      this.camTo = this.fit(near, 1.25, 0.6, 190);
+      return;
+    }
     const pts: Pt[] = [];
     for (const [id, p] of this.layout.spots) if (alive(P(s, id)) || this.undead.has(id)) pts.push(p);
     if (!pts.length) return;
@@ -1123,4 +1134,3 @@ export class Stage {
     }
   }
 }
-export { backOut };
