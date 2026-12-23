@@ -46,7 +46,7 @@ export function sift(s: Realm, from: number) {
       if (a !== b) {
         const run = s.log.filter((x) => x.t > s.t - 12 * 45 && HOSTILE.includes(x.type) && x.who.length > 1 && x.heat > 3.5 &&
           [P(s, x.who[0]).house, P(s, x.who[1]).house].sort().join() === [a, b].sort().join());
-        if (run.length >= 5) {
+        if (run.length >= 7) {
           const [x, y] = [a, b].sort((p, q) => p - q);
           const years = Math.round((s.t - run[0].t) / 12);
           note(s, `feud-${x}-${y}`, `The ${H(s, x).name} and ${H(s, y).name} feud`, [], [x, y], run.map((r) => r.id), run.length,
@@ -60,14 +60,14 @@ export function sift(s: Realm, from: number) {
       const dead = P(s, e.who[0]);
       const k = P(s, killer);
       // Blood for blood: the killer's kin were killed by the one now dead.
-      const old = s.people.find((v) => v.killer === dead.id && v.id !== k.id && (closeKin(s, v, k)));
+      const old = s.people.find((v) => v.killer === dead.id && v.id !== k.id && closeKin(s, v, k) && s.t - v.died! > 24);
       if (old) {
         const first = s.log.find((x) => x.who[0] === old.id && x.t === old.died);
         note(s, `blood-${old.id}-${dead.id}`, "Blood for blood", [k.id, old.id, dead.id], [k.house], [...(first ? [first.id] : []), e.id], 1,
           `{2} killed {1}. ${Math.max(1, Math.round((s.t - old.died!) / 12))} years later, {0} has killed {2}.`);
       }
       if (closeKin(s, k, dead)) note(s, `kin-${k.id}`, "Kinslayer", [k.id, dead.id], [k.house], [e.id], 1, "{0} has killed {1}, {his0} own family. The portraits in the long gallery are turned to the wall.");
-      if (k.kills >= 3) note(s, `kills-${k.id}`, `The many funerals of ${k.name}`, [k.id], [k.house], s.log.filter((x) => x.who[1] === k.id && P(s, x.who[0]).killer === k.id).map((x) => x.id), k.kills, `{0} has now put ${k.kills} people in the ground.`);
+      if (k.kills >= 4) note(s, `kills-${k.id}`, `The many funerals of ${k.name}`, [k.id], [k.house], s.log.filter((x) => x.who[1] === k.id && P(s, x.who[0]).killer === k.id).map((x) => x.id), k.kills, `{0} has now put ${k.kills} people in the ground.`);
     }
 
     if (e.type === "coronation") {
