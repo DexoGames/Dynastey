@@ -1,7 +1,7 @@
 import {
-  addBond, addThread, adult, alive, bond, closeKin, dropThread, emit, H, headOf, houseRel, isParent, living, livingHouses, membersOf, opinion, P, shiftRel, spouseOf, threadsOf,
+  addBond, addThread, adult, alive, bond, closeKin, dropThread, emit, H, headOf, houseRel, isParent, livingHouses, membersOf, opinion, P, shiftRel, spouseOf, threadsOf,
 } from "./realm";
-import { chance, clamp, int, pick, range, rnd } from "./rng";
+import { chance, clamp, int, pick, range } from "./rng";
 import { kill, say, stake } from "./acts";
 import { startWar } from "./war";
 import { cadet } from "./houses";
@@ -395,4 +395,3 @@ export function lands(s: Realm, add: Add) {
     }
   }
 }
-void alive; void living; void rnd;
