@@ -15,10 +15,12 @@ const MONTH = 0.15;
 /** How long a beat deserves, in seconds at normal speed. */
 export function beat(e: Happening): number {
   if (e.type === "war" || e.type === "coronation") return e.heat > 8 ? 4.8 : 3.9;
+  if (royalWedding(e)) return 3.6;
   const h = e.heat;
   return h < 1 ? 1.2 : h < 1.9 ? 0.45 : h < 3 ? 1.5 : h < 4.3 ? 2 : h < 5.6 ? 2.6 : h < 7 ? 3.1 : 3.9;
 }
-export const isScene = (e: Happening) => e.heat >= 6.4 || !!e.title;
+const royalWedding = (e: Happening) => (e.type === "wedding" || e.type === "elope") && e.heat >= 4.9;
+export const isScene = (e: Happening) => e.heat >= 6.4 || !!e.title || royalWedding(e);
 
 export class Player {
   realm: Realm;

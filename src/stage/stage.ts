@@ -220,7 +220,7 @@ export class Stage {
   }
   play(e: Happening, secs: number) {
     const ids = e.who.filter((id) => this.nodes.has(id) || this.layout?.spots.has(id));
-    const tall = e.type === "war" ? 190 : e.type === "coronation" || (e.type === "wedding" && e.heat >= 6.4) ? 110 : e.heat >= 6.4 || e.title ? 62 : 0;
+    const tall = e.type === "war" ? 190 : e.type === "coronation" || ((e.type === "wedding" || e.type === "elope") && e.heat >= 4.9) ? 110 : e.heat >= 6.4 || e.title ? 62 : 0;
     this.covered = this.w < 700 ? tall * 0.6 : tall;
     perform(this, e, secs);
     if (ids.length) this.attention = { ids: ids.slice(0, 2), until: this.now + secs * 0.9 };
@@ -616,7 +616,7 @@ export class Stage {
   private drawBranches(c: C, paper: string, dark: number) {
     const s = this.realm!, L = this.layout!;
     const heirPath = new Set<Id>();
-    const top = s.monarch;
+    const top = this.crown.holder;
     if (top !== null && this.line.length) {
       // The road the crown will take: from monarch down to the heir.
       for (let id: Id | null = this.line[0], i = 0; id !== null && id !== top && i < 6; i++) { heirPath.add(id); const b = L.branches.find((q) => q.child === id); id = b ? (b.from ?? null) : null; const p = id !== null ? P(s, id) : null; if (p && p.id !== top && s.unions.some((u) => (u.a === p.id && u.b === top) || (u.b === p.id && u.a === top))) break; }
@@ -937,7 +937,7 @@ export class Stage {
     const s = this.realm!;
     if (gone) { if (p.how) this.badge(c, DEATH_ICON[p.how], r - 3, r - 6, INK, mix(CREAM, "#8d867a", 0.2), 19); return; }
     const rank = this.line.indexOf(n.id);
-    if (rank >= 0 && rank < 3 && this.crown.mode === "on") {
+    if (rank >= 0 && rank < 3 && this.crown.mode === "on" && this.crown.holder !== n.id) {
       c.save();
       c.translate(-r + 1, -r + 1);
       c.rotate(-0.12);
