@@ -4,7 +4,7 @@ export const ICONS = {
   crown: "M2 19V6l5 5 5-8 5 8 5-5v13zM2 20.5h20V23H2z",
   dagger: "M12 1l2.6 4v9H9.4V5zM5 14h14v2.6H5zM10.4 17h3.2v4.4h-3.2zM9.4 21h5.2v2.4H9.4z",
   goblet: "M4 2h16c0 7-2.6 10.6-6.4 11.4V19H18v3H6v-3h4.4v-5.6C6.600 12.600 4 9 4 2zM6.500 4.500c.2 1.500.5 2.700.9 3.700h9.200c.4-1 .7-2.200.9-3.700z",
-  axe: "M10 2h3.200v2.200C17 1.600 20.500 2 22 4c-.8 3-.8 6 0 9-2.600 1.600-6 1-8.800-1.600V23H10z",
+  axe: "M10.700 1h2.600v3.500C15.500 4 18 2.800 19.500 1c3 4.500 3 10.500 0 15-1.500-1.800-4-3-6.200-3.500V23h-2.600V12.500C8.500 13 6 14.200 4.500 16c-3-4.500-3-10.500 0-15C6 2.800 8.500 4 10.700 4.500z",
   swords: "M2 2l4.500.800L14 11l-3 3L2.800 6.500zM22 2l-4.500.8L4.600 16.400 3 15l-1.500 1.500 2.300 2.300L1.500 21 3 22.500l2.200-2.300 2.300 2.300L9 21l-1.500-1.500L21.200 6.500zM13.600 15.800l3 3L15 20.500 16.500 22l2.300-2.300L21 22l1.500-1.500-2.200-2.200 2.200-2.300L21 14.500 19.400 16l-3-3z",
   skull: "M12 1.500C6.500 1.500 3 5.200 3 10c0 3 1.300 5.200 3.500 6.500V20H9v-2h1.500v2h3v-2H15v2h2.500v-3.500C19.700 15.200 21 13 21 10c0-4.800-3.500-8.500-9-8.500zM8 9a2.300 2.300 0 110 4.600A2.300 2.300 0 018 9zm8 0a2.300 2.300 0 110 4.600A2.300 2.300 0 0116 9zm-4 4.500l1.400 2.700h-2.800zM6.500 21h11v2h-11z",
   candle: "M12 1c2.600 3 3.200 4.300 3.200 5.600A3.200 3.200 0 0112 10a3.200 3.200 0 01-3.200-3.400C8.800 5.300 9.400 4 12 1zM8.500 11h7v8h-7zM5 19.500h14V23H5z",
@@ -46,7 +46,7 @@ import type { DeathHow, EventType } from "../sim/types";
 
 export const DEATH_ICON: Record<DeathHow, IconName> = {
   age: "candle", illness: "candle", plague: "skull", childbirth: "cradle", poison: "goblet", dagger: "dagger", fall: "fall", hunt: "arrow",
-  axe: "axe", battle: "swords", duel: "swords", tourney: "lance", pie: "pie", drown: "wave", vanished: "question", goose: "goose", bath: "bath",
+  axe: "M10.700 1h2.600v3.500C15.500 4 18 2.800 19.500 1c3 4.500 3 10.500 0 15-1.500-1.800-4-3-6.200-3.500V23h-2.600V12.500C8.500 13 6 14.200 4.500 16c-3-4.500-3-10.500 0-15C6 2.800 8.500 4 10.700 4.500z", battle: "swords", duel: "swords", tourney: "lance", pie: "pie", drown: "wave", vanished: "question", goose: "goose", bath: "bath",
 };
 export const EVENT_ICON: Record<EventType, IconName> = {
   founding: "crown", birth: "cradle", lovechild: "cradle", death: "candle", wedding: "ring", courtship: "heart", rival: "heart", duel: "swords",
