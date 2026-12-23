@@ -66,7 +66,7 @@ export function upbringing(s: Realm) {
       for (const k of DRIVES) {
         const strong = Math.abs(p.drives[k] - 0.5) * 2;
         if (strong < 0.2) continue;
-        const moved = fond > -0.05 ? pullTo(c, k, p.drives[k], 0.05 * soft * warmth * strong * (0.6 + fond)) : pullTo(c, k, 1 - p.drives[k], 0.06 * soft * strong * -fond * 2);
+        const moved = fond > -0.05 ? pullTo(c, k, p.drives[k], 0.075 * soft * warmth * strong * (0.6 + fond)) : pullTo(c, k, 1 - p.drives[k], 0.06 * soft * strong * -fond * 2);
         if (Math.abs(moved) > 0.002) learn(c, p.id, k, moved);
       }
       // Harsh hands are remembered.

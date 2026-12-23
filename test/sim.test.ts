@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createRealm, fork, step } from "../src/sim/sim";
-import { ageOf, P } from "../src/sim/realm";
-import { computeLayout } from "../src/stage/layout";
+import { ageOf, DRIVES, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
+import { biography } from "../src/sim/biography";
+import { computeLayout, SPOUSE } from "../src/stage/layout";
 import type { Realm } from "../src/sim/types";
 
 const run = (seed: number, months: number) => { const r = createRealm(seed); while (r.t < months) step(r); return r; };
@@ -50,6 +51,51 @@ describe("two and a half centuries, many times over", () => {
     for (const r of realms) for (const e of r.log) expect(e.text).not.toMatch(/\b(undefined|NaN|null)\b|\{\w+\}/);
   });
 
+  const plain = (x: string) => x.replace(/\[[ph]\d+\|([^\]]+)\]/g, "$1");
+  it("can be read at a glance", () => {
+    for (const r of realms) for (const e of r.log) if (e.type !== "prophecy") expect(plain(e.text).length, plain(e.text)).toBeLessThan(125);
+    const all = realms.flatMap((r) => r.log.map((e) => plain(e.text).length));
+    expect(all.reduce((a, b) => a + b, 0) / all.length).toBeLessThan(55);
+  });
+
+  it("can sum up anybody's life in a few lines", () => {
+    for (const r of realms.slice(0, 8)) for (const p of r.people) {
+      const t = plain(biography(r, p.id, r.log));
+      expect(t).not.toMatch(/undefined|NaN|null|[{}]|\.\./);
+      expect(t.length, t).toBeLessThan(230);
+    }
+  });
+
+  it("never lets a summary mention what has not been shown", () => {
+    const r = realms[3], told = r.log.slice(0, 400);
+    for (const p of r.people.filter((q) => q.born < told[399].t).slice(0, 60)) {
+      const names = [...biography(r, p.id, told, { undead: new Set(r.people.map((q) => q.id)) }).matchAll(/\[p(\d+)\|/g)].map((m) => +m[1]);
+      for (const id of names) if (!r.threads.some((t) => JSON.stringify(t).includes(String(id)))) expect(P(r, id).born).toBeLessThanOrEqual(told[399].t);
+    }
+  });
+
+  it("gives every living house a head of its own", () => {
+    for (const r of realms) for (const h of livingHouses(r)) if (r.people.some((p) => p.died === null && p.house === h.id)) expect(headOf(r, h.id)?.house).toBe(h.id);
+  });
+
+  it("passes temperament down, but not perfectly", () => {
+    const pairs = realms.flatMap((r) => r.people.filter((p) => p.grown && p.mother !== null && p.father !== null).flatMap((p) => DRIVES.map((d) => [(P(r, p.mother!).nature[d] + P(r, p.father!).nature[d]) / 2, p.nature[d]])));
+    const mean = (i: number) => pairs.reduce((a, x) => a + x[i], 0) / pairs.length, [a, b] = [mean(0), mean(1)];
+    let n = 0, p = 0, q = 0;
+    for (const x of pairs) { n += (x[0] - a) * (x[1] - b); p += (x[0] - a) ** 2; q += (x[1] - b) ** 2; }
+    expect(n / Math.sqrt(p * q)).toBeGreaterThan(0.25);
+    expect(n / Math.sqrt(p * q)).toBeLessThan(0.8);
+    expect(realms.some((r) => r.people.some((x) => x.taught.some((t) => Math.abs(t.v) > 0.15)))).toBe(true);
+  });
+
+  it("lets families fight, split and join without being told to", () => {
+    const n = (k: string) => realms.reduce((a, r) => a + r.log.filter((e) => e.type === k).length, 0) / realms.length;
+    for (const k of ["squabble", "claim", "challenge", "cadet", "unite", "betrothal", "ward", "oath", "grown", "changed"]) expect(n(k), k).toBeGreaterThan(1);
+    expect(n("ambush")).toBeLessThan(2.5);
+    expect(realms.some((r) => r.log.some((e) => e.type === "war" && e.who.length > 1 && siblings(P(r, e.who[0]), P(r, e.who[1]))))).toBe(true);
+    for (const r of realms) for (const h of r.houses) if (h.joined !== null) expect(H(r, h.joined).arms.length).toBeGreaterThanOrEqual(0);
+  });
+
   it("keeps the dead quiet", () => {
     for (const r of realms) for (const p of r.people) {
       if (p.died === null) continue;
@@ -66,7 +112,10 @@ describe("the tree", () => {
       while (r.t < 3000) {
         step(r);
         if (r.t % 50) continue;
-        const { spots } = computeLayout(r, sides);
+        const { spots, couples, branches } = computeLayout(r, sides);
+        for (const c of couples) if (c.kids && !c.arch) expect(Math.abs(spots.get(c.a)!.x - spots.get(c.b)!.x)).toBeLessThan(SPOUSE * 1.05);
+        for (const b of branches) if (b.from !== null) expect(isParent(P(r, b.from), P(r, b.child)) && (b.other === null || isParent(P(r, b.other), P(r, b.child)))).toBe(true);
+        for (const u of r.unions) if (u.endHow === "annulled" && spots.has(u.a) && spots.has(u.b) && r.people.some((p) => isParent(P(r, u.a), p) && isParent(P(r, u.b), p))) expect(Math.abs(spots.get(u.a)!.y - spots.get(u.b)!.y)).toBeLessThan(20);
         for (const p of r.people) if (p.died === null) expect(spots.has(p.id)).toBe(true);
         const xs = [...spots.values()];
         for (const s of xs) expect(Number.isFinite(s.x + s.y)).toBe(true);

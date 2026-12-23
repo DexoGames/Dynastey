@@ -129,7 +129,7 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
     now = plot ? `Now plotting to kill ${p$(P(s, plot.victim))}` : claim ? `Now after ${p$(P(s, claim.against))}'s crown` : me.standing === "jail" ? "Now in the tower" : me.standing === "exile" ? "Now in exile" : ill ? "Now very ill"
       : reg ? `Now ruling for ${p$(P(s, reg.child))}` : aff ? `Now in love with ${p$(P(s, aff.a === id ? aff.b : aff.a))}, in secret` : oath ? `Promised to ${p$(P(s, oath.a === id ? oath.b : oath.a))}` : "";
     if (me.standing === "jail") drop(best, "jail"); else if (me.standing === "exile" && now === "Now in exile") drop(best, "exile");
-    if (now.startsWith("Now ruling")) drop(best, "regent");
+    if (reg && now.startsWith("Now ruling")) { const i = best.findIndex((q) => q.key === "regent" && q.text.includes(p$(P(s, reg.child)))); if (i >= 0) best.splice(i, 1); }
   }
   return [from, ...best.map((b) => b.text), dead ? end : now].filter(Boolean).map((x) => `${x}.`).join(" ").replaceAll("{his}", his);
 }
@@ -141,7 +141,7 @@ export function madeBy(s: Realm, p: Person, drive: Drive, high: boolean): { who:
   if (p.turned && p.turned.drive === drive && p.turned.high === high) return { event: p.turned.event, how: "life" };
   const side = (v: number) => (high ? v - 0.5 : 0.5 - v);
   const t = [...p.taught].filter((x) => x.drive === drive && x.v > 0 === high && side(P(s, x.by).drives[drive]) > 0.1).sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0];
-  if (t && Math.abs(t.v) > 0.09) return { who: t.by, how: "taught" };
+  if (t && Math.abs(t.v) > 0.065) return { who: t.by, how: "taught" };
   const b = [p.father, p.mother].filter((q): q is Id => q !== null).sort((x, y) => side(P(s, y).nature[drive]) - side(P(s, x).nature[drive]))[0];
   if (b !== undefined && side(P(s, b).nature[drive]) > 0.17 && side(p.nature[drive]) > 0.12) return { who: b, how: "blood" };
   return null;
