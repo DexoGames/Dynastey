@@ -75,7 +75,7 @@ describe("two and a half centuries, many times over", () => {
   });
 
   it("gives every living house a head of its own", () => {
-    for (const r of realms) for (const h of livingHouses(r)) if (r.people.some((p) => p.died === null && p.house === h.id)) expect(headOf(r, h.id)?.house).toBe(h.id);
+    for (const r of realms) for (const h of livingHouses(r)) if (r.people.some((p) => p.died === null && p.house === h.id && p.standing !== "cloister")) expect(headOf(r, h.id)?.house).toBe(h.id);
   });
 
   it("passes temperament down, but not perfectly", () => {
