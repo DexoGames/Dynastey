@@ -140,7 +140,7 @@ function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e
     <article className={cx(s.card, s.scandal, e.secret && s.hushed)} style={tint}>
       <span className={s.how}><Icon name={icon} size={46} /></span>
       <div className={s.body}><h2>{e.title ?? COLD[e.type] ?? A?.name}</h2>{line}</div>
-      <div className={s.cast}>{e.who.slice(0, 3).map((id) => <Portrait key={id} realm={realm} id={id} size={58} crown={holder === id} />)}</div>
+      <div className={s.cast}>{e.who.slice(0, 3).map((id) => <Portrait key={id} realm={realm} id={id} size={58} crown={holder === id} expr={P(realm, id).died === e.t && !(e.how && id === e.who[0]) ? "fear" : undefined} />)}</div>
     </article>
   );
 }

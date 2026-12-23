@@ -92,8 +92,8 @@ export function passOn(s: Realm, dead: Person, wasHead: boolean, cause: Id) {
   emit(s, "extinct", {
     who: [dead], houses: [h], causes: [cause], heat: years > 60 ? 6.5 : 5, title: `The end of ${h.name}`,
     text: say(s, [
-      `{0} was the last of {h0}. It lasted ${years} years.`,
-      `{h0} ends with {0}, after ${years} years.`,
+      `{0} was the last of {h0}. It lasted ${years} ${years === 1 ? "year" : "years"}.`,
+      `{h0} ends with {0}, after ${years} ${years === 1 ? "year" : "years"}.`,
     ]),
   });
 }

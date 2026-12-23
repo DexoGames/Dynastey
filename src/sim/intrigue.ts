@@ -92,7 +92,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     const mother = P(s, c.mother), hint = s.log.filter((e) => (e.type === "affair" || e.type === "exposed") && e.who.includes(mother.id)).pop()?.id;
     add("rumour", [z.q, c, mother], z.v - 0.26, 5, [hint, g(z.q, c)?.cause], () => {
       c.doubt = clamp(c.doubt + 0.24 + odd * 0.3);
-      const e = emit(s, "rumour", { who: [z.q, c, mother], houses: [c.house], causes: [hint, g(z.q, c)?.cause], heat: 5, text: say(s, odd > 0.3 ? ["{0} points out that {1} looks nothing like {his1} father.", "{0} stands under the old king's portrait and asks where {1} got that nose."] : ["{0} says {1} is another man's child. There is no proof.", "{0} spreads a story about {2} and a musician."]) });
+      const e = emit(s, "rumour", { who: [z.q, c, mother], houses: [c.house], causes: [hint, g(z.q, c)?.cause], heat: 5, text: say(s, odd > 0.3 ? ["{0} points out that {1} looks nothing like {his1} father.", "{0} stands under the old king's portrait and asks where {1} got that nose."] : ["{0} says {1} is another man's child. There is no proof.", "{0} spreads a story about {2} and a musician.", "{0} asks why {1} has nobody's chin.", "Somebody is saying {1} is a bastard. It is {0}."]) });
       addBond(s, c.id, z.q.id, "grudge", 0.5, e.id);
       if (alive(mother)) addBond(s, mother.id, z.q.id, "grudge", 0.5, e.id);
     });

@@ -29,6 +29,23 @@ export interface Candidate {
 
 export type Add = (type: EventType, who: Person[], like: number, heat: number, causes: (Id | undefined | null)[], run: () => void) => void;
 
+/** What a fight is actually about, going by where the grudge came from. */
+function quarrel(s: Realm, cause: Id, a: Person, b: Person): string {
+  const e = s.log[cause], dead = e?.how ? P(s, e.who[0]) : null;
+  if (dead && dead.id !== a.id && dead.id !== b.id) return `over the death of [p${dead.id}|${dead.name}]`;
+  switch (e?.type) {
+    case "insult": return "over an insult";
+    case "squabble": case "favoured": return "over something from childhood";
+    case "exposed": case "affair": case "elope": return "over an affair";
+    case "rumour": case "reveal": return "over what was said";
+    case "jilt": case "betrothal": return "over a broken promise";
+    case "inherit": case "cadet": case "disinherit": return "over an inheritance";
+    case "claim": case "challenge": case "backing": case "coronation": case "deposed": return "over the crown";
+    case "war": case "battle": case "warend": case "betray": return "over the war";
+    default: return "over an old grudge";
+  }
+}
+
 const has = (s: Realm, f: (t: Realm["threads"][number]) => boolean) => s.threads.some(f);
 
 export function candidates(s: Realm): Candidate[] {
@@ -203,7 +220,7 @@ export function candidates(s: Realm): Candidate[] {
         if (!alive(v) || v.standing === "cloister" || v.standing === "exile" || !adult(s, v)) continue;
         add("plot", [x, v], cold * 0.7 + g.str * 0.4 + x.drives.temper * 0.12, 5.6, [g.cause], () => schemeAgainst(s, x, v, "grudge", [g.cause]));
         if (x.drives.valour > 0.5 && v.standing === "free" && v !== king && x !== king)
-          add("duel", [x, v], x.drives.valour * 0.35 + x.drives.temper * 0.35 + g.str * 0.2, 6, [g.cause], () => duel(s, x, v, g.cause, "to settle the matter", null));
+          add("duel", [x, v], x.drives.valour * 0.35 + x.drives.temper * 0.35 + g.str * 0.2, 6, [g.cause], () => duel(s, x, v, g.cause, quarrel(s, g.cause, x, v), null));
       }
     }
   for (const t of threadsOf(s, "plot")) {

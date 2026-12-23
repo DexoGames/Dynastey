@@ -28,7 +28,7 @@ export function tickLife(s: Realm) {
         const e = emit(s, "illness", {
           who: [p], heat: 3 + stake(s, p.id, line) * 2,
           text: age > 60
-            ? say(s, ["{0} is old and very ill.", "{0} has taken to bed.", "{0} coughs through a whole feast."])
+            ? say(s, ["{0} is old and very ill.", "{0} has taken to bed.", "{0} coughs through a whole feast.", "{0} cannot manage the stairs any more.", "{0} is failing."])
             : say(s, ["{0} has a fever that will not break.", "{0} is coughing blood.", "{0} collapses at supper."]),
         });
         addThread(s, { kind: "illness", who: p.id, fatal, pace: range(s, 0.09, 0.26), cause: e.id });

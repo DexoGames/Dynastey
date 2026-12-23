@@ -30,8 +30,8 @@ export function stake(s: Realm, id: Id, line = lineOfSuccession(s)): number {
 }
 
 const DEATHS: Record<DeathHow, string[]> = {
-  age: ["{0} dies of old age.", "{0} dies in bed, against the odds.", "{0} goes to sleep and does not wake.", "{0} dies old, with the family asking about the will."],
-  illness: ["{0} dies of the fever.", "{0} dies of a cough the doctors called nothing.", "The leeches do not save {0}."],
+  age: ["{0} dies of old age.", "{0} dies in bed, against the odds.", "{0} goes to sleep and does not wake.", "{0} dies old, with the family asking about the will.", "{0} dies in {his0} favourite chair.", "Old age gets to {0} before anybody else can.", "{0} is found asleep, and is not asleep."],
+  illness: ["{0} dies of the fever.", "{0} dies of a cough the doctors called nothing.", "The leeches do not save {0}.", "{0} does not get better.", "The doctors argue over {0} until it is too late.", "A cold finishes {0}."],
   plague: ["The plague takes {0}.", "{0} dies of plague.", "{0} nursed the sick, then joined them."],
   childbirth: ["{0} dies in childbirth.", "{0} does not survive the birth."],
   poison: ["{0} is poisoned.", "{0} says the wine tastes of almonds, and dies."],
@@ -305,8 +305,8 @@ export function marry(s: Realm, x: Person, y: Person, love: number, causes: (Id 
   const e = emit(s, type, {
     who: [a, b], houses: [a.house, b.house], causes, heat: Math.min(8, 2.2 + st * 3.6 + (type === "elope" ? 1.5 : 0)),
     text: text ?? (love > 0.6
-      ? say(s, ["{0} marries {1}, for love.", "{0} and {1} marry, and dance all night.", "{0} marries {1} of {h1}. They seem happy."])
-      : say(s, ["{0} marries {1}. {h0} and {h1} shake hands.", "{0} and {1} marry. Both look at the ceiling.", "{0} marries {1} of {h1}. The dowry is large."])),
+      ? say(s, ["{0} marries {1}, for love.", "{0} and {1} marry, and dance all night.", "{0} marries {1} of {h1}. They seem happy.", "{0} and {1} marry in the rain, and do not notice."])
+      : say(s, ["{0} marries {1}. {h0} and {h1} shake hands.", "{0} and {1} marry. Both look at the ceiling.", "{0} marries {1} of {h1}. The dowry is large.", "{0} and {1} marry. They met on Tuesday.", "{0} weds {1}. Both families count the spoons.", "{h0} and {h1} are joined by marriage: {0} and {1}.", "{0} marries {1}, who cries, possibly from joy."])),
   });
   u.event = e.id;
   if (love > 0.55) addBond(s, a.id, b.id, "love", love, e.id), addBond(s, b.id, a.id, "love", love, e.id);
