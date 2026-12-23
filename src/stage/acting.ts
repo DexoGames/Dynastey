@@ -32,7 +32,7 @@ export function perform(st: Stage, e: Happening, secs: number) {
         break;
       }
       const c0 = col(a);
-      fx.burst(A.x, A.y, c0.main, 12, 40, 74);
+      
       fx.emit("star", A.x, A.y, 9, { colours: [c0.light, GOLD, c0.main], speed: 150, life: 1, size: 6 });
       st.emote(a, "glad", 4); st.emote(b, "glad"); if (d !== undefined) st.emote(d, "glad");
       if (e.heat > 4.5 && e.type === "birth") { confetti(A, [GOLD, c0.main, CREAM], 26); fx.ring(A.x, A.y, GOLD, 110); }
@@ -58,13 +58,12 @@ export function perform(st: Stage, e: Happening, secs: number) {
     }
     case "affair":
       st.emote(a, "love", 4); st.emote(b, "love", 4);
-      fx.act(Math.min(2.2, secs + 0.5), (c, k) => { const m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, r = 60 + Math.hypot(A.x - B.x, A.y - B.y) / 2; c.globalAlpha = Math.sin(k * Math.PI) * 0.5; c.fillStyle = "#a81e52"; for (let y = -r; y < r; y += 13) for (let x = -r; x < r; x += 13) { const q = 1 - Math.hypot(x, y) / r; if (q > 0) { c.beginPath(); c.arc(m.x + x + ((y / 13) % 2 ? 6 : 0), m.y + y, q * 6.5, 0, 6.283); c.fill(); } } });
       for (const p of [A, B]) fx.emit("heart", p.x, p.y - 30, 5, { colours: [LOVE], speed: 40, up: 60, life: 1.6, size: 9 });
       break;
     case "exposed": {
       const X = at(b), Y = at(d);
       fx.bump(7); st.emote(a, "angry", 5); st.emote(b, "fear", 5); st.emote(d, "fear", 5);
-      for (const p of [X, Y]) { fx.burst(p.x, p.y, CREAM, 18, 44, 120); fx.burst(p.x, p.y, INK, 18, 50, 100, 0.05); }
+      
       st.flash(b, "#ffffff"); st.flash(d, "#ffffff");
       fx.slam("broken", A.x, A.y - 58, 40, LOVE, () => fx.emit("shard", A.x, A.y - 50, 10, { colours: [LOVE, "#a81e52"], speed: 150, g: 400, life: 0.9, size: 6 }));
       break;
@@ -78,19 +77,14 @@ export function perform(st: Stage, e: Happening, secs: number) {
     }
     case "insult":
       lunge(a, B, 150); speech(A, ["#!*?!", "HA!", "TURNIP!", "PFF."][e.id % 4]); st.emote(a, "glad", 2.4); st.emote(b, "angry", 5);
-      fx.act(1, () => undefined, { hitAt: 0.3, hit: () => { st.kick(b, 0, 0, 9); st.flash(b, "#e0202e", 0.7); fx.emit("smoke", B.x, B.y - 34, 5, { colours: ["#e0202e"], speed: 30, up: 60, life: 0.9, size: 8 }); } });
+      fx.act(1, () => undefined, { hitAt: 0.3, hit: () => { st.kick(b, 0, 0, 4); st.flash(b, "#e0202e", 0.7); fx.emit("smoke", B.x, B.y - 34, 5, { colours: ["#e0202e"], speed: 30, up: 60, life: 0.9, size: 8 }); } });
       break;
     case "friends": case "pact":
       if (e.type === "pact") { st.emote(a, "sly", 4); st.emote(b, "sly", 4); } else { st.emote(a, "glad", 3); st.emote(b, "glad", 3); }
       lunge(a, B, 170); lunge(b, A, 170);
       fx.slam("hands", (A.x + B.x) / 2, (A.y + B.y) / 2, 40, e.type === "pact" ? "#6b6657" : "#4fc98a", () => fx.ring((A.x + B.x) / 2, (A.y + B.y) / 2, e.type === "pact" ? INK : "#4fc98a", 60), { dy: -60, from: 1.6 });
       break;
-    case "plot":
-      st.emote(a, "sly", 6);
-      fx.act(Math.max(1.4, secs), (c, k) => { const q = st.pos(a); c.globalAlpha = Math.sin(Math.min(1, k * 1.4) * Math.PI * 0.5) * (1 - easeIn(k)) * 0.8; const g = c.createRadialGradient(q.x, q.y, 30, q.x, q.y, 120); g.addColorStop(0, INK); g.addColorStop(1, alpha(INK, 0)); c.fillStyle = g; c.fillRect(q.x - 120, q.y - 120, 240, 240); });
-      fx.emit("smoke", A.x, A.y + 20, 12, { colours: [INK, "#3a2f3a"], speed: 50, up: 10, life: 1.8, size: 13, front: false });
-      fx.emit("spark", A.x, A.y + 20, 22, { colours: ["#ffd84a", "#ff7a2a"], speed: 220, g: 240, life: 0.6, size: 4 });
-      break;
+    case "plot": st.emote(a, "sly", 6); st.kick(a, 0, 0, 1.5); break;
     case "foiled":
       fx.bump(4); st.emote(a, "fear", 5); st.emote(b, "angry", 4);
       fx.fly("letter", d !== undefined ? at(d) : A, () => st.pos(b), 0.5, { size: 28, fill: CREAM, arc: 50, hit: () => speech(st.pos(b), "!", BLOOD, CREAM) });
@@ -105,12 +99,12 @@ export function perform(st: Stage, e: Happening, secs: number) {
     }
     case "blackmail":
       st.emote(a, "sly", 4); st.emote(b, "fear", 4);
-      for (let i = 0; i < 9; i++) fx.fly("coin", { x: B.x + (i % 3) * 8 - 8, y: B.y }, () => st.pos(a), 0.6, { size: 18, fill: GOLD, arc: 60 + i * 6, spin: 9, delay: i * 0.07 });
+      for (let i = 0; i < 5; i++) fx.fly("coin", { x: B.x + (i % 3) * 8 - 8, y: B.y }, () => st.pos(a), 0.6, { size: 18, fill: GOLD, arc: 60 + i * 6, spin: 9, delay: i * 0.07 });
       break;
     case "reveal": case "confess": {
       const X = e.type === "reveal" ? B : A;
       fx.bump(8); st.emote(a, e.type === "reveal" ? "angry" : "grief", 4); st.emote(b, "fear", 5);
-      spotlight(st, X, Math.max(1.8, secs)); fx.burst(X.x, X.y, CREAM, 26, 56, 190); fx.burst(X.x, X.y, INK, 26, 60, 170, 0.06);
+      spotlight(st, X, Math.max(1.8, secs)); 
       fx.slam("horn", A.x - 46, A.y - 40, 40, GOLD, () => undefined, { dx: -120, dy: 0, from: 1.5 }); st.kick(e.type === "reveal" ? b : a, 0, 0, 10);
       break;
     }
@@ -145,23 +139,16 @@ export function perform(st: Stage, e: Happening, secs: number) {
     case "war": {
       fx.bump(13);
       if (s.monarch === null || st.crown.mode === "float") st.crown.mode = "float";
-      for (const id of e.who) { const p = at(id); st.emote(id, "angry", 6); st.pop(id, 6); fx.burst(p.x, p.y, col(id).main, 22, 50, 170); fx.ring(p.x, p.y, col(id).main, 150, 0.1, 12); fx.emit("spark", p.x, p.y, 26, { colours: [col(id).light, col(id).main, GOLD], speed: 330, life: 0.9, size: 5 }); }
+      for (const id of e.who) { const p = at(id); st.emote(id, "angry", 6); st.pop(id, 3); fx.ring(p.x, p.y, col(id).main, 110, 0.1, 8); }
       break;
     }
     case "battle": {
-      const w = s.threads.find((t) => t.kind === "war");
       const mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
-      for (const [id, i] of [[a, 0], [b, 1]] as [Id, number][]) {
-        const from = st.pos(id), hs = w?.kind === "war" ? w.sides.find((z) => z.claimant === id)?.houses ?? [] : [];
-        const cs = hs.length ? hs.map((h) => HOUSE_COLOURS[H(s, h).color].main) : [col(id).main];
-        for (let j = 0; j < 12; j++) fx.fly(j % 3 ? "lance" : "flag", { x: from.x + (Math.random() - 0.5) * 60, y: from.y + (Math.random() - 0.5) * 60 }, () => ({ x: mid.x + (Math.random() - 0.5) * 50, y: mid.y + (Math.random() - 0.5) * 50 }), 0.55, { size: 22, fill: cs[j % cs.length], arc: 30 + Math.random() * 90, point: j % 3 > 0, delay: j * 0.035 + i * 0.02 });
-      }
-      fx.act(1, () => undefined, { hitAt: 0.62, hit: () => {
-        fx.bump(12); fx.burst(mid.x, mid.y, GOLD, 20, 10, 130); fx.emit("spark", mid.x, mid.y, 44, { colours: ["#fff3c4", GOLD, "#ff7a2a"], speed: 420, life: 0.8, size: 5 });
-        fx.emit("smoke", mid.x, mid.y, 14, { colours: ["#6b6057", "#3b332d"], speed: 90, life: 1.6, size: 19, front: false });
-        st.kick(b, ...toward(mid, st.pos(b), 520), 8); st.emote(b, "fear", 3); st.emote(a, "glad", 3);
-      } });
-      fx.slam("swords", mid.x, mid.y, 66, CREAM, () => undefined, { delay: 0.5 });
+      lunge(a, B, 260); lunge(b, A, 200);
+      fx.slam("swords", mid.x, mid.y, 66, CREAM, () => {
+        fx.bump(8); fx.emit("spark", mid.x, mid.y, 14, { colours: ["#fff3c4", GOLD], speed: 240, life: 0.6, size: 4 });
+        st.kick(b, ...toward(mid, st.pos(b), 240), 4); st.emote(b, "fear", 3); st.emote(a, "glad", 3);
+      }, { delay: 0.35 });
       break;
     }
     case "betray":
@@ -174,8 +161,8 @@ export function perform(st: Stage, e: Happening, secs: number) {
       st.sendCrown(a, dur, () => {
         const p = st.pos(a);
         fx.bump(11); st.pop(a, -7); st.kick(a, 0, 260); st.mood.gold = 1; st.flash(a, GOLD); st.emote(a, "glad", 4);
-        fx.ring(p.x, p.y, GOLD, 190, 0, 14); fx.ring(p.x, p.y, col(a).main, 130, 0.12, 9); fx.burst(p.x, p.y, GOLD, 24, 54, 170);
-        confetti(p, [GOLD, "#fff3c4", col(a).main, col(a).light], 64);
+        fx.ring(p.x, p.y, GOLD, 130, 0, 9); 
+        confetti(p, [GOLD, "#fff3c4", col(a).main, col(a).light], 40);
         for (const n of st.nodes.values()) if (n.id !== a && n.stone < 0.5) st.kick(n.id, 0, 90 * Math.exp(-Math.hypot(n.x - p.x, n.y - p.y) / 500), 0);
       });
       break;
@@ -209,6 +196,29 @@ export function perform(st: Stage, e: Happening, secs: number) {
       st.emote(a, "angry", 4); st.emote(b, "angry", 4);
       for (let i = 0; i < 3; i++) fx.act(0.3, () => undefined, { delay: 0.15 + i * 0.32, hitAt: 0.4, hit: () => { lunge(a, B, 300); lunge(b, A, 300); fx.bump(5); fx.emit("spark", m.x, m.y, 16, { colours: ["#fff", GOLD], speed: 340, life: 0.45, size: 4 }); } });
       fx.slam("swords", m.x, m.y - 10, 58, "#d9dde2", () => undefined, { hold: 1.1 });
+      break;
+    }
+    case "squabble": lunge(a, B, 130); st.emote(a, "angry", 3); st.emote(b, "angry", 4); speech(A, ["MINE!", "LIAR!", "HA!", "NO!"][e.id % 4]); break;
+    case "favoured": st.emote(a, "glad", 3); st.emote(b, "glad", 4); st.pop(b, 3); if (d !== undefined) st.emote(d, "grief", 5); break;
+    case "claim": st.emote(a, "sly", 5); if (d !== undefined) st.emote(d, "sly", 5); st.pop(a, 2); break;
+    case "backing": case "oath": case "homecoming": st.emote(a, "calm", 3); lunge(a, B, 110); fx.fly("flag", A, () => st.pos(b), 0.7, { size: 24, fill: col(a).main, arc: 46 }); break;
+    case "challenge": st.emote(a, "angry", 6); st.emote(b, "fear", 5); lunge(a, B, 240); fx.ring(A.x, A.y, col(a).main, 110); fx.bump(6); break;
+    case "deposed": st.emote(a, "grief", 6); st.emote(b, "calm", 4); st.crown.mode = "float"; st.kick(a, 0, 150, 3); break;
+    case "accord": st.emote(a, "calm", 4); st.emote(b, "glad", 4); if (d !== undefined) st.emote(d, "angry", 6); fx.slam("scroll", A.x, A.y - 60, 48, CREAM, () => undefined, { hold: 1.4 }); break;
+    case "betrothal": fx.fly("ring", A, () => st.pos(b), 0.8, { size: 22, fill: CREAM, arc: 46 }); break;
+    case "oathbreak": case "slighted": case "default": st.emote(a, e.type === "slighted" ? "angry" : "sly", 5); st.emote(b, "angry", 5); fx.slam("broken", (A.x + B.x) / 2, (A.y + B.y) / 2, 34, "#8d867a", () => undefined); break;
+    case "loan": case "repaid": case "reward": for (let i = 0; i < 5; i++) fx.fly("coin", e.type === "loan" ? B : A, () => st.pos(e.type === "loan" ? a : b), 0.6, { size: 15, fill: GOLD, arc: 50 + i * 6, spin: 6, delay: i * 0.08 }); st.emote(e.type === "loan" ? a : b, "glad", 3); break;
+    case "favourite": st.emote(a, "love", 4); st.emote(b, "glad", 5); st.pop(b, 4); break;
+    case "ward": st.emote(a, "grief", 5); st.emote(b, "calm", 3); st.kick(a, ...toward(A, B, 200), 2); break;
+    case "rumour": st.emote(a, "sly", 5); st.emote(b, "fear", 4); speech(A, "PSST", INK, CREAM); if (d !== undefined) st.emote(d, "angry", 5); break;
+    case "parley": st.emote(a, "calm", 4); st.emote(b, "calm", 4); fx.slam("goblet", (A.x + B.x) / 2, (A.y + B.y) / 2, 36, GOLD, () => undefined); break;
+    case "ambush": st.emote(a, "sly", 7); st.emote(b, "fear", 6); spotlight(st, { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, Math.max(2, secs)); fx.slam("dagger", B.x, B.y - 60, 44, "#d9dde2", () => fx.bump(8), { rot: 3.14 }); break;
+    case "changed": case "grown": { const turned = P(s, a).turned; st.pop(a, 3); if (e.type === "changed" && turned) st.emote(a, turned.drive === "mercy" || turned.drive === "temper" ? (turned.high === (turned.drive === "temper") ? "angry" : "glad") : "calm", 5); if (b !== undefined) st.emote(b, "glad", 3); break; }
+    case "inherit": st.emote(a, "glad", 3); st.pop(a, 3); if (e.who.length > 2) st.emote(b, "angry", 5); fx.slam("shield", A.x, A.y - 60, 40, col(a).main, () => undefined); break;
+    case "unite": {
+      st.emote(a, "glad", 5); if (P(s, b).died === null) st.emote(b, "glad", 5);
+      const hc = HOUSE_COLOURS[H(s, e.houses[1]).color];
+      fx.fly("shield", B, () => st.pos(a), 0.8, { size: 40, fill: hc.main, arc: 70, hit: () => { fx.ring(st.pos(a).x, st.pos(a).y, hc.main, 120); st.pop(a, 5); confetti(st.pos(a), [col(a).main, hc.main, CREAM], 26); } });
       break;
     }
     case "maimed": slash(st, A); st.emote(a, "grief", 3); st.kick(a, 120, -60, 7); fx.splat(A.x + 12, A.y - 6, BLOOD, 17, 1.4); break;
@@ -250,14 +260,14 @@ function death(st: Stage, e: Happening, secs: number) {
   switch (how) {
     case "axe":
       st.emote(a, "fear", 1); if (b !== undefined) st.emote(b, "calm", 3);
-      fx.slam("axe", A.x + 4, A.y + 8, 92, "#d9dde2", () => { fx.bump(15); const n = st.nodes.get(a); if (n) n.split = 1; fx.splat(A.x, A.y + 16, BLOOD, 52, 2.4); fx.emit("drop", A.x, A.y + 14, 18, { colours: [BLOOD, "#7d0e1b"], speed: 280, up: 120, g: 700, life: 1, size: 5 }); }, { rot: 0.5, dy: -230, from: 2.2, hold: 1.2 });
+      fx.slam("axe", A.x + 4, A.y + 8, 92, "#d9dde2", () => { fx.bump(15); fx.splat(A.x, A.y + 16, BLOOD, 52, 2.4); fx.emit("drop", A.x, A.y + 14, 18, { colours: [BLOOD, "#7d0e1b"], speed: 280, up: 120, g: 700, life: 1, size: 5 }); }, { rot: 0.5, dy: -230, from: 2.2, hold: 1.2 });
       break;
     case "dagger": drop("dagger", "#d9dde2", () => { fx.splat(A.x + 6, A.y + 4, BLOOD, 38); fx.emit("drop", A.x, A.y, 10, { colours: [BLOOD], speed: 200, up: 80, g: 600, life: 0.8, size: 4 }); }, { rot: 3.5 }); break;
     case "poison":
       fx.act(1.7, (c, k) => { const q = Math.min(1, k * 2.2); c.globalAlpha = k > 0.8 ? (1 - k) * 5 : 1; fx.icon(c, "goblet", A.x - 46 + q * 8, A.y - 52, 48, GOLD, easeIn(q) * 2.1); if (q >= 0.7) { c.fillStyle = POISON; c.beginPath(); c.moveTo(A.x - 22, A.y - 44); c.lineTo(A.x - 10, A.y - 44); c.lineTo(A.x - 4, A.y + 20); c.lineTo(A.x - 14, A.y + 20); c.fill(); } }, { hitAt: 0.45, hit: () => { st.flash(a, POISON, 1.2); st.emote(a, "ill", 1.6); fx.bump(4); fx.emit("spore", A.x, A.y, 16, { colours: [POISON, "#b9d46a", "#3f5c12"], speed: 90, up: 70, life: 1.7, size: 5 }); } });
       break;
     case "fall": case "vanished": case "bath": case "pie": case "goose": case "hunt": case "drown": case "tourney": {
-      if (how === "fall") { st.kick(a, 60, -420, 14); fx.act(0.9, () => undefined, { hitAt: 0.7, hit: () => { jolt(13); fx.emit("smoke", A.x, A.y + 36, 16, { colours: ["#a79d8a", "#cfc7b8"], speed: 170, life: 0.9, size: 12 }); fx.burst(A.x, A.y + 30, INK, 12, 30, 90); } }); break; }
+      if (how === "fall") { st.kick(a, 60, -420, 14); fx.act(0.9, () => undefined, { hitAt: 0.7, hit: () => { jolt(13); fx.emit("smoke", A.x, A.y + 36, 16, { colours: ["#a79d8a", "#cfc7b8"], speed: 170, life: 0.9, size: 12 }); } }); break; }
       if (how === "vanished") { fx.emit("smoke", A.x, A.y, 24, { colours: ["#b9b2c9", "#7d7596", "#d8d4e4"], speed: 70, up: 16, life: 2.6, size: 18 }); fx.slam("question", A.x, A.y - 6, 50, CREAM, () => undefined, { dy: -40, from: 1.2, hold: 1.4 }); break; }
       if (how === "hunt") { fx.fly("arrow", { x: A.x + 480, y: A.y - 260 }, () => st.pos(a), 0.32, { size: 46, fill: "#c99a5b", arc: 0, point: true, hit: () => { jolt(9); fx.splat(A.x, A.y, BLOOD, 30); } }); break; }
       if (how === "drown") { fx.act(2, (c, k) => { const q = st.pos(a), y = q.y + 40 - easeOut(Math.min(1, k * 1.7)) * 84; c.globalAlpha = k > 0.75 ? (1 - k) * 4 : 0.85; c.save(); c.beginPath(); c.rect(q.x - 48, q.y - 44, 96, 88); c.clip(); c.fillStyle = "#2c6fd1"; c.beginPath(); c.moveTo(q.x - 50, q.y + 60); for (let x = -50; x <= 50; x += 6) c.lineTo(q.x + x, y + Math.sin(x * 0.14 + k * 16) * 5); c.lineTo(q.x + 50, q.y + 60); c.fill(); c.restore(); }); fx.emit("coin", A.x, A.y, 0, { colours: [CREAM] }); break; }
@@ -279,7 +289,7 @@ function slash(st: Stage, p: Pt) {
 function spotlight(st: Stage, p: Pt, secs: number) {
   st.fx.act(secs, (c, k) => {
     const z = st.cam.z, x = (p.x - st.cam.x) * z + st.w / 2, y = (p.y - st.cam.y) * z + st.h / 2, r = 78 * z + 20 + (1 - Math.min(1, k * 5)) * 300;
-    c.globalAlpha = Math.min(1, k * 6) * (k > 0.82 ? (1 - k) / 0.18 : 1) * 0.72;
+    c.globalAlpha = Math.min(1, k * 6) * (k > 0.82 ? (1 - k) / 0.18 : 1) * 0.42;
     c.fillStyle = "#0b0908"; c.beginPath(); c.rect(0, 0, st.w, st.h); c.arc(x, y, r, 0, 6.283, true); c.fill("evenodd");
   }, { screen: true });
 }
@@ -290,13 +300,13 @@ function plagueWind(st: Stage) {
 /** Something overhead opens, and looks. */
 function greatEye(st: Stage, colour: string, secs: number) {
   st.fx.act(secs, (c, k, age) => {
-    const x = st.w / 2, y = st.h * 0.36, w = Math.min(st.w * 0.36, 330), open = Math.min(1, easeOut(Math.min(1, age / 0.5))) * (k > 0.85 ? (1 - k) / 0.15 : 1), h = w * 0.5 * open;
-    c.globalAlpha = 0.9 * Math.min(1, open * 2);
+    const x = st.w / 2, y = st.h * 0.3, w = Math.min(st.w * 0.2, 150), open = Math.min(1, easeOut(Math.min(1, age / 0.5))) * (k > 0.85 ? (1 - k) / 0.15 : 1), h = w * 0.5 * open;
+    c.globalAlpha = 0.75 * Math.min(1, open * 2);
     c.save(); c.translate(x, y); c.rotate(age * 0.1); c.fillStyle = alpha(colour, 0.22);
     for (let i = 0; i < 24; i++) { c.rotate(6.283 / 24); c.beginPath(); c.moveTo(-6, -w * 0.62); c.lineTo(6, -w * 0.62); c.lineTo(0, -w * (i % 2 ? 0.98 : 0.8)); c.fill(); }
     c.restore();
     c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x, y - h * 1.9, x + w, y); c.quadraticCurveTo(x, y + h * 1.9, x - w, y);
-    c.fillStyle = "#fffaf0"; c.fill(); c.lineWidth = 9; c.strokeStyle = INK; c.stroke(); c.save(); c.clip();
+    c.fillStyle = "#fffaf0"; c.fill(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke(); c.save(); c.clip();
     const gx = Math.sin(age * 1.3) * w * 0.2;
     c.fillStyle = colour; c.beginPath(); c.arc(x + gx, y, w * 0.36, 0, 6.283); c.fill(); c.stroke();
     c.strokeStyle = mix(colour, INK, 0.45); c.lineWidth = 3; for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283; c.beginPath(); c.moveTo(x + gx + Math.cos(a) * w * 0.17, y + Math.sin(a) * w * 0.17); c.lineTo(x + gx + Math.cos(a) * w * 0.32, y + Math.sin(a) * w * 0.32); c.stroke(); }

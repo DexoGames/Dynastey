@@ -104,7 +104,7 @@ export function unite(s: Realm, keep: Id, join: Id, heir: Person, other: Person,
   const were = membersOf(s, join);
   const wed = alive(other);
   A.power = clamp(A.power + B.power * 0.65 + 6, 0, 100);
-  A.arms = [...A.arms, B.id].slice(-3);
+  A.arms = [...A.arms, { color: B.color, sigil: B.sigil, pattern: B.pattern }].slice(-2);
   A.name = `${A.base}-${B.base}`;
   for (const k of DRIVES) A.ways[k] = (A.ways[k] * A.power + B.ways[k] * B.power) / Math.max(1, A.power + B.power);
   B.fallen = s.t;
@@ -127,7 +127,7 @@ export function unite(s: Realm, keep: Id, join: Id, heir: Person, other: Person,
 export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person | null = null) {
   const old = x.house;
   const h = addHouse(s, { power: H(s, old).power * (over ? 0.6 : 0.5), parent: old, tongue: H(s, old).tongue });
-  h.head = x.id;
+  h.head = h.founder = x.id;
   // Half what they were raised in, half who they are.
   for (const k of DRIVES) h.ways[k] = (H(s, old).ways[k] + x.drives[k]) / 2;
   x.house = h.id;

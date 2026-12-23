@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, type CSSProperties } from "react";
 import { ICONS, type IconName } from "../stage/icons";
 import { drawFace, drawCrown, type Expr } from "../stage/portrait";
-import { drawField, drawSigil } from "../stage/sigils";
+import { drawArms } from "../stage/heraldry";
 import { CREAM, HOUSE_COLOURS, INK, mix } from "../stage/palette";
 import { ageOf, H, P } from "../sim/realm";
 import type { House, Id, Realm } from "../sim/types";
@@ -54,16 +54,13 @@ export function Crown({ size, jewel }: { size: number; jewel: string }) {
 }
 
 export function Shield({ house, size = 40 }: { house: House; size?: number }) {
-  const col = HOUSE_COLOURS[house.color], h = size * 1.12;
+  const h = size * 1.12;
   const ref = useCanvas(size, h, `${house.id}${house.name}${house.fallen}`, (c) => {
     c.clearRect(0, 0, size, h);
     c.scale(size / 86, size / 86);
     c.translate(43, 46);
-    const main = house.fallen === null ? col.main : mix(col.main, "#6f6a60", 0.75);
     const path = () => { c.beginPath(); c.moveTo(-38, -42); c.lineTo(38, -42); c.lineTo(38, 4); c.lineTo(24, 28); c.lineTo(0, 44); c.lineTo(-24, 28); c.lineTo(-38, 4); c.closePath(); };
-    c.save(); path(); c.clip(); c.fillStyle = main; c.fillRect(-40, -44, 80, 92);
-    c.save(); c.translate(-40, -44); c.scale(0.8, 0.9); drawField(c, house.pattern, mix(main, col.dark, 0.45)); c.restore();
-    c.translate(-31, -38); c.scale(0.62, 0.62); drawSigil(c, house.sigil, CREAM, col.dark); c.restore();
+    c.save(); path(); c.clip(); c.translate(-38, -42); drawArms(c, house, 76, house.arms.length ? 80 : 74, house.fallen === null || house.joined !== null ? 0 : 0.75); c.restore();
     path(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
   });
   return <canvas ref={ref} style={{ width: size, height: h, display: "block" }} aria-hidden="true" />;

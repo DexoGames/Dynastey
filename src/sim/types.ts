@@ -83,6 +83,9 @@ export interface Union {
   event: Id | null;
 }
 
+/** What is painted on the shield. */
+export interface Arms { color: number; sigil: number; pattern: number }
+
 export interface House {
   id: Id;
   name: string;
@@ -103,7 +106,9 @@ export interface House {
   /** What its people are like, on the whole. Drifts with them. */
   ways: Record<Drive, number>;
   /** Houses that have been joined to this one, oldest first. */
-  arms: Id[];
+  arms: Arms[];
+  /** Whoever walked out and started it. */
+  founder: Id | null;
   /** The house this one was joined to, if it did not simply die out. */
   joined: Id | null;
 }

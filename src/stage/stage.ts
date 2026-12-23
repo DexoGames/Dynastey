@@ -2,12 +2,12 @@ import { hash, clamp } from "../sim/rng";
 import { ageOf, alive, called, H, headOf, livingHouses, P, threadsOf } from "../sim/realm";
 import { lineOfSuccession } from "../sim/succession";
 import type { Happening, Id, Person, Realm, Thread } from "../sim/types";
-import { computeLayout, PX_YEAR, yearY, type Branch, type Layout } from "./layout";
+import { computeLayout, knotX, PX_YEAR, yearY, type Branch, type Couple, type Layout } from "./layout";
 import { easeInOut, Fx } from "./fx";
 import { DEATH_ICON, type IconName } from "./icons";
 import { BLOOD, CREAM, GOLD, GOLD_DARK, HOUSE_COLOURS, INK, LOVE, alpha, mix } from "./palette";
 import { drawCrown, drawEyes, drawFace, type Dress, type Expr, type Face } from "./portrait";
-import { drawField, drawSigil } from "./sigils";
+import { drawArms } from "./heraldry";
 import { perform } from "./acting";
 
 type C = CanvasRenderingContext2D;
@@ -19,7 +19,7 @@ export interface Node extends Pt {
   /** 0 alive .. 1 gone to stone */
   stone: number;
   expr: Expr | null; exprFor: number; look: Pt | null; lookFor: number; gx: number; gy: number; blinkAt: number;
-  split: number; bars: number; flash: number; flashColour: string; ghost: number;
+  bars: number; flash: number; flashColour: string; ghost: number;
 }
 interface Crest extends Pt { id: Id; tx: number; ty: number; vx: number; vy: number; scale: number; vs: number; ts: number; crack: number; rot: number; vr: number }
 
@@ -38,6 +38,8 @@ export class Stage {
   crests = new Map<Id, Crest>();
   grown = new Map<Id, number>();
   tied = new Map<Id, number>();
+  /** Marriages that ended with both of them still standing. */
+  frayed = new Map<Id, number>();
   sides = new Map<Id, number>();
   /** Not yet announced, so not yet drawn. */
   unborn = new Set<Id>();
@@ -45,6 +47,7 @@ export class Stage {
   undead = new Set<Id>();
   hiddenThreads = new Set<Id>();
   line: Id[] = [];
+  private pairs = new Map<string, Couple>();
   fertile = new Set<Id>();
   crown = { mode: "on" as "on" | "fly" | "float" | "none", holder: null as Id | null, x: 0, y: 0, rot: 0, from: { x: 0, y: 0 }, k: 0, dur: 1, land: null as null | (() => void) };
   cam = { x: 0, y: 0, z: 0.8 };
@@ -111,7 +114,7 @@ export class Stage {
 
   load(r: Realm) {
     this.realm = r;
-    for (const m of [this.nodes, this.crests, this.grown, this.tied, this.sides, this.sprites, this.power, this.bannerSprites]) m.clear();
+    for (const m of [this.nodes, this.crests, this.grown, this.tied, this.frayed, this.sides, this.sprites, this.power, this.bannerSprites]) m.clear();
     this.unborn.clear();
     this.undead.clear();
     this.hiddenThreads.clear();
@@ -158,7 +161,7 @@ export class Stage {
         o = {
           id, x: from ? from.x : p.x, y: from ? from.y + 30 : p.y, vx: 0, vy: 0, tx: p.x, ty: p.y, scale: 0, vs: 0, ts: 1, rot: 0, vr: 0, alpha: 1, ta: 1,
           stone: person.died !== null && !this.undead.has(id) ? 1 : 0, expr: null, exprFor: 0, look: null, lookFor: 0, gx: 0, gy: 0, blinkAt: 1 + Math.random() * 4,
-          split: 0, bars: 0, flash: 0, flashColour: CREAM, ghost: 0,
+          bars: 0, flash: 0, flashColour: CREAM, ghost: 0,
         };
         this.nodes.set(id, o);
       }
@@ -171,11 +174,12 @@ export class Stage {
       if (this.house0Hidden(id)) continue;
       const o = this.crests.get(id);
       if (o) { o.tx = p.x; o.ty = p.y; o.ts = 1; }
-      else this.crests.set(id, { id, x: p.x, y: p.y, tx: p.x, ty: p.y, vx: 0, vy: 0, scale: 0, vs: 0, ts: 1, crack: H(s, id).fallen !== null ? 1 : 0, rot: 0, vr: 0 });
+      else this.crests.set(id, { id, x: p.x, y: p.y, tx: p.x, ty: p.y, vx: 0, vy: 0, scale: 0, vs: 0, ts: 1, crack: H(s, id).fallen !== null && H(s, id).joined === null ? 1 : 0, rot: 0, vr: 0 });
     }
     for (const o of this.crests.values()) if (!L.crests.has(o.id)) o.ts = 0;
+    this.pairs = new Map(L.couples.map((q) => [q.a < q.b ? `${q.a}-${q.b}` : `${q.b}-${q.a}`, q]));
     for (const b of L.branches) if (this.nodes.has(b.child) && !this.grown.has(b.child)) this.grown.set(b.child, 0);
-    for (const u of L.couples) if (!this.tied.has(u.id)) this.tied.set(u.id, 0);
+    for (const { u } of L.couples) if (!this.tied.has(u.id)) { this.tied.set(u.id, 0); this.frayed.set(u.id, u.endHow === "annulled" ? 1 : 0); }
 
     // While news is still arriving, the old order stands.
     if (!this.behind) this.line = lineOfSuccession(s, s.monarch ?? this.crown.holder, 4);
@@ -368,7 +372,7 @@ export class Stage {
     to("dark", war && !this.hiddenThreads.has(war.id) ? 0.93 : this.crown.mode === "float" ? 0.5 : 0, 1.6);
     to("sick", this.sick > 0 ? 1 : 0, 1.4);
     to("gold", 0, 1.2);
-    if (this.mood.dark > 0.7 && Math.random() < dt * 14 && !this.fx.calm) {
+    if (this.mood.dark > 0.7 && Math.random() < dt * 4 && !this.fx.calm) {
       const p = this.toWorld(Math.random() * this.w, this.h + 10);
       this.fx.emit("spark", p.x, p.y, 1, { colours: ["#ff8a3a", "#ffc83a", "#ff5a36"], angle: -Math.PI / 2, cone: 0.7, speed: 160 / this.cam.z, drag: 0.15, life: 3.4, size: 3 / this.cam.z, front: false });
     }
@@ -402,7 +406,6 @@ export class Stage {
       n.stone += ((gone ? 1 : 0) - n.stone) * (1 - Math.exp(-dt * 2.2));
       n.bars += ((p.standing === "jail" && !gone ? 1 : 0) - n.bars) * (1 - Math.exp(-dt * 7));
       n.flash = Math.max(0, n.flash - dt * 2.4);
-      if (n.split > 0) n.split = Math.max(0, n.split - dt * 0.42);
       if (n.ghost > 0) n.ghost = Math.max(0, n.ghost - dt * 0.3);
       if (n.exprFor > 0 && (n.exprFor -= dt) <= 0) n.expr = null;
       // Eyes: at the scandal if there is one, then at whoever is on their mind.
@@ -421,12 +424,13 @@ export class Stage {
       o.scale = Math.max(0, o.scale + o.vs * dt);
       o.vr += (-o.rot * 90 - o.vr * 7) * dt;
       o.rot += o.vr * dt;
-      const fallen = H(s, o.id).fallen !== null && !s.people.some((p) => p.house === o.id && this.undead.has(p.id));
+      const fallen = H(s, o.id).fallen !== null && H(s, o.id).joined === null && !s.people.some((p) => p.house === o.id && this.undead.has(p.id));
       o.crack += ((fallen ? 1 : 0) - o.crack) * (1 - Math.exp(-dt * 2));
       if (o.ts === 0 && o.scale < 0.02) this.crests.delete(o.id);
     }
     for (const [k2, v] of this.grown) if (v < 1) this.grown.set(k2, Math.min(1, v + dt * 0.95));
     for (const [k2, v] of this.tied) if (v < 1) this.tied.set(k2, Math.min(1, v + dt * 0.7));
+    if (!this.behind) for (const { u } of this.layout!.couples) if (u.endHow === "annulled") { const v = this.frayed.get(u.id) ?? 0; if (v < 1) this.frayed.set(u.id, Math.min(1, v + dt * 1.6)); }
     for (const h of livingHouses(s)) { const v = this.power.get(h.id) ?? 0; this.power.set(h.id, v + (h.power - v) * (1 - Math.exp(-dt * 2))); }
     this.moveCrown(dt);
     this.fx.step(dt);
@@ -435,6 +439,7 @@ export class Stage {
   private onMind(id: Id): Pt | null {
     for (const t of this.realm!.threads) {
       if (t.kind === "plot" && t.by === id) return this.nodes.get(t.victim) ?? null;
+      if (t.kind === "claim" && t.by === id) return this.nodes.get(t.against) ?? null;
       if (t.kind === "affair" && (t.a === id || t.b === id)) return this.nodes.get(t.a === id ? t.b : t.a) ?? null;
       if (t.kind === "courtship") {
         if (t.suitors.some((q) => q.who === id)) return this.nodes.get(t.target) ?? null;
@@ -518,7 +523,7 @@ export class Stage {
     const v = this.view(90);
     for (const n of order) if (n.x > v.x1 && n.x < v.x2 && n.y > v.y1 && n.y < v.y2) this.drawNode(c, n, dark);
     this.drawTies(c);
-    this.drawThreadsAbove(c);
+    this.drawThreadsAbove(c, dark);
     this.fx.drawActs(c, false);
     this.drawCrownNow(c);
     this.fx.drawBits(c, true);
@@ -571,34 +576,50 @@ export class Stage {
     }
   }
 
-  /** Points along a branch, from the parent's side to the child's head. */
+  /** A point on the cord between two partners. It goes over the heads of anyone sitting between them. */
+  private cord(cp: Couple, t: number): Pt | null {
+    const a = this.nodes.get(cp.a), b = this.nodes.get(cp.b);
+    if (!a || !b) return null;
+    const dir = Math.sign(b.x - a.x) || 1, inset = cp.arch ? 12 : 30, x1 = a.x + dir * inset, x2 = b.x - dir * inset;
+    return { x: x1 + (x2 - x1) * t, y: a.y + (b.y - a.y) * t - (cp.arch ? 34 + Math.sin(Math.PI * t) ** 0.5 * 30 : 0) };
+  }
+  /** The knot a couple's children hang from. */
+  private knot(cp: Couple): Pt | null {
+    const a = this.nodes.get(cp.a), b = this.nodes.get(cp.b), m = this.nodes.get(cp.hub);
+    if (!a || !b) return null;
+    const x = knotX(a.x, b.x, m ? m.x : a.x), p = this.cord(cp, 0)!, q = this.cord(cp, 1)!;
+    return { x, y: this.cord(cp, clamp((x - p.x) / (q.x - p.x || 1)))!.y };
+  }
+
+  /** Points along a branch, from the parents' knot, along the rail they share, down to the child. */
   private path(b: Branch): Pt[] | null {
-    const s = this.realm!;
     const n = this.nodes.get(b.child);
     if (!n) return null;
-    let from: Pt | undefined;
-    if (b.crest !== null) { const o = this.crests.get(b.crest); from = o && { x: o.x, y: o.y + 34 }; }
-    else if (b.union !== null) {
-      const u = s.unions[b.union], p = this.nodes.get(u.a), q = this.nodes.get(u.b);
-      if (p && q) from = { x: p.x + Math.sign(q.x - p.x) * 49, y: (p.y + q.y) / 2 + 4 };
+    let from: Pt | null = null, base = 0;
+    if (b.crest !== null) { const o = this.crests.get(b.crest); if (o) { from = { x: o.x, y: o.y + 34 }; base = o.y; } }
+    else if (b.from !== null) {
+      const p = this.nodes.get(b.from);
+      const cp = b.other !== null ? this.pairs.get(b.from < b.other ? `${b.from}-${b.other}` : `${b.other}-${b.from}`) : undefined;
+      if (p) { from = (cp && this.knot(cp)) ?? { x: p.x, y: p.y + 40 }; base = p.y; }
     }
-    if (!from && b.from !== null) { const p = this.nodes.get(b.from); from = p && { x: p.x, y: p.y + 40 }; }
     if (!from) return null;
-    const end = { x: n.x, y: n.y - 30 };
-    const dy = end.y - from.y;
-    const sway = this.fx.calm ? 0 : Math.sin(this.now * 0.7 + b.child * 1.7) * 3.2;
-    const reach = Math.max(46, Math.abs(dy) * 0.55);
-    const a1 = { x: from.x + sway * 0.4, y: from.y + reach }, a2 = { x: end.x + sway, y: end.y - reach };
+    const end = { x: n.x, y: n.y - 32 }, rail = Math.min(base + b.rail, end.y - 4);
     const pts: Pt[] = [];
-    const N = b.far ? 26 : 16;
-    for (let i = 0; i <= N; i++) {
-      const t = i / N, m = 1 - t;
-      pts.push({
-        x: m * m * m * from.x + 3 * m * m * t * a1.x + 3 * m * t * t * a2.x + t * t * t * end.x,
-        y: m * m * m * from.y + 3 * m * m * t * a1.y + 3 * m * t * t * a2.y + t * t * t * end.y,
-      });
+    if (b.far) {
+      const reach = Math.max(46, Math.abs(end.y - rail) * 0.55), a1 = { x: from.x, y: rail + reach }, a2 = { x: end.x, y: end.y - reach };
+      pts.push(from);
+      for (let i = 0; i <= 26; i++) { const t = i / 26, m = 1 - t; pts.push({ x: m * m * m * from.x + 3 * m * m * t * a1.x + 3 * m * t * t * a2.x + t * t * t * end.x, y: m * m * m * rail + 3 * m * m * t * a1.y + 3 * m * t * t * a2.y + t * t * t * end.y }); }
+      return pts;
     }
-    return pts;
+    const dx = end.x - from.x, r = Math.min(20, Math.abs(dx) / 2, Math.max(2, end.y - rail)), sg = Math.sign(dx);
+    const bend = (p0: Pt, p1: Pt, p2: Pt) => { for (let i = 1; i <= 5; i++) { const t = i / 5, m = 1 - t; pts.push({ x: m * m * p0.x + 2 * m * t * p1.x + t * t * p2.x, y: m * m * p0.y + 2 * m * t * p1.y + t * t * p2.y }); } };
+    const go = (p: Pt) => { const o = pts[pts.length - 1], k = Math.max(1, Math.ceil(Math.hypot(p.x - o.x, p.y - o.y) / 22)); for (let i = 1; i <= k; i++) pts.push({ x: o.x + ((p.x - o.x) * i) / k, y: o.y + ((p.y - o.y) * i) / k }); };
+    pts.push(from);
+    go({ x: from.x, y: rail - r });
+    if (r > 1) { bend({ x: from.x, y: rail - r }, { x: from.x, y: rail }, { x: from.x + sg * r, y: rail }); go({ x: end.x - sg * r, y: rail }); bend({ x: end.x - sg * r, y: rail }, { x: end.x, y: rail }, { x: end.x, y: rail + r }); }
+    go(end);
+    // Drawn by hand, not by ruler. The wobble depends only on place, so shared rails stay shared.
+    return pts.map((p, i) => (i === 0 || i === pts.length - 1 ? p : { x: p.x + Math.sin(p.y * 0.06) * 1.3, y: p.y + Math.sin(p.x * 0.035) * 1.5 }));
   }
   private trace(c: C, pts: Pt[], k = 1) {
     const last = (pts.length - 1) * clamp(k);
@@ -621,6 +642,8 @@ export class Stage {
       // The road the crown will take: from monarch down to the heir.
       for (let id: Id | null = this.line[0], i = 0; id !== null && id !== top && i < 6; i++) { heirPath.add(id); const b = L.branches.find((q) => q.child === id); id = b ? (b.from ?? null) : null; const p = id !== null ? P(s, id) : null; if (p && p.id !== top && s.unions.some((u) => (u.a === p.id && u.b === top) || (u.b === p.id && u.a === top))) break; }
     }
+    // Point at somebody, and their own parents and children stand out.
+    const eye = this.hover ?? this.selected;
     const drawn: { b: Branch; pts: Pt[]; col: string; w: number; k: number; a: number }[] = [];
     for (const b of L.branches) {
       const pts = this.path(b);
@@ -629,16 +652,19 @@ export class Stage {
       const live = this.fertile.has(b.child);
       const hc = HOUSE_COLOURS[H(s, p.house).color];
       const focus = this.house === null || p.house === this.house;
+      const mine = eye !== null && (b.child === eye || b.from === eye || b.other === eye);
       const col = mix(hc.main, mix("#b3aa98", "#4b423c", dark), live ? 0 : 0.8);
-      drawn.push({ b, pts, col, w: b.far ? 2.6 : live ? 5.5 : 3.2, k: this.grown.get(b.child) ?? 0, a: n.alpha * (b.far ? 0.62 : 1) * (focus ? 1 : 0.22) });
+      drawn.push({ b, pts, col, w: b.far ? (mine ? 3.4 : 2) : live ? 5 : 3, k: this.grown.get(b.child) ?? 0, a: n.alpha * (b.far ? (mine ? 1 : 0.34) : eye !== null && !mine ? 0.42 : 1) * (focus ? 1 : 0.22) });
     }
+    // Whoever still carries the name goes on top, so the stem is the family's colour.
+    drawn.sort((p, q) => (p.b.far ? 0 : 1) - (q.b.far ? 0 : 1) || p.a - q.a || p.w - q.w);
     c.lineCap = "round";
     c.lineJoin = "round";
     for (const d of drawn) if (d.k > 0) {
       c.globalAlpha = d.a;
       if (d.b.far) c.setLineDash([]);
       this.trace(c, d.pts, d.k);
-      c.lineWidth = d.w + 4.5;
+      c.lineWidth = d.w + (d.b.far ? 3 : 4);
       c.strokeStyle = d.b.far ? paper : mix(INK, "#000000", dark);
       c.stroke();
     }
@@ -664,6 +690,8 @@ export class Stage {
           c.stroke();
         }
       }
+      const own = H(s, p.house);
+      if (own.founder === p.id && !d.b.far && d.k >= 1 && this.crown.holder !== p.id) this.pin(c, own.id, d.pts[d.pts.length - 1].x, d.pts[d.pts.length - 1].y - 17);
       if (d.k < 1) { const q = this.along(d.pts, d.k); c.fillStyle = CREAM; c.beginPath(); c.arc(q.x, q.y, 5, 0, 6.283); c.fill(); }
     }
     c.globalAlpha = 1;
@@ -684,29 +712,46 @@ export class Stage {
     c.globalAlpha = 1;
   }
 
-  /** Marriage is a cord plaited from both houses. How tight depends on them. */
+  /** A small shield on the branch: a new house starts here. */
+  private pin(c: C, id: Id, x: number, y: number) {
+    const h = H(this.realm!, id);
+    c.save(); c.translate(x, y); c.scale(0.36, 0.36);
+    c.beginPath(); c.moveTo(-38, -42); c.lineTo(38, -42); c.lineTo(38, 4); c.lineTo(24, 28); c.lineTo(0, 44); c.lineTo(-24, 28); c.lineTo(-38, 4); c.closePath();
+    c.lineWidth = 14; c.strokeStyle = INK; c.stroke();
+    c.save(); c.clip(); c.translate(-38, -42); drawArms(c, h, 76, 86); c.restore();
+    c.restore();
+  }
+
+  /** Marriage is a cord plaited from both houses. A broken one hangs loose, but the children still hold on. */
   private drawCouples(c: C, dark: number) {
     const s = this.realm!;
-    for (const u of this.layout!.couples) {
-      const a = this.nodes.get(u.a), b = this.nodes.get(u.b);
+    for (const cp of this.layout!.couples) {
+      const { u } = cp, a = this.nodes.get(cp.a), b = this.nodes.get(cp.b);
       if (!a || !b || a.scale <= 0.05 || b.scale <= 0.05) continue;
-      const k = this.tied.get(u.id) ?? 1;
-      const dir = Math.sign(b.x - a.x) || 1, x1 = a.x + dir * 30, x2 = b.x - dir * 30, len = x2 - x1;
-      const over = u.end !== null && !this.undead.has(u.a) && !this.undead.has(u.b);
-      const cols = [a, b].map((n) => mix(HOUSE_COLOURS[H(s, P(s, n.id).house).color].main, mix("#a79d8a", "#5a4f47", dark), over ? 0.75 : 0));
-      const amp = 4.5 + (1 - u.love) * 7, turns = Math.max(1, Math.round((Math.abs(len) / 38) * (0.7 + u.love)));
+      const k = this.tied.get(u.id) ?? 1, cut = this.frayed.get(u.id) ?? 0, knot = this.knot(cp);
+      const p = this.cord(cp, 0)!, q = this.cord(cp, 1)!, len = Math.abs(q.x - p.x);
+      const over = u.end !== null && (cut > 0 || (u.endHow === "death" && !this.undead.has(u.a) && !this.undead.has(u.b)));
+      const cols = [a, b].map((n) => mix(HOUSE_COLOURS[H(s, P(s, n.id).house).color].main, mix("#a79d8a", "#5a4f47", dark), over ? 0.7 : 0));
+      const amp = 4 + (1 - u.love) * 4, turns = Math.max(1, Math.round((len / 38) * (0.7 + u.love)));
+      // The knot belongs to the children. The tear is always on the far side of it.
+      const at = knot ? clamp((knot.x - p.x) / (q.x - p.x || 1)) : 0.5, tear = at < 0.6 ? at + (1 - at) * 0.5 : at * 0.5, gap = cut * Math.min(0.2, 13 / Math.max(1, len));
       c.globalAlpha = Math.min(a.alpha, b.alpha) * (this.house === null ? 1 : 0.4);
-      for (const w of [0, 1]) for (let half = 0; half < turns; half++) {
-        for (const strand of (half % 2 ? [0, 1] : [1, 0])) {
-          c.beginPath();
-          for (let i = 0; i <= 6; i++) {
-            const t = ((half + i / 6) / turns) * k;
-            c.lineTo(x1 + len * t, a.y + (b.y - a.y) * t + Math.sin(((half + i / 6)) * Math.PI) * amp * (strand ? 1 : -1) * (half % 2 ? -1 : 1));
-          }
-          c.lineWidth = w ? 4.4 : 7.6;
-          c.strokeStyle = w ? cols[strand] : INK;
-          c.stroke();
+      const N = Math.max(12, turns * 6);
+      for (const w of [0, 1]) for (const strand of [0, 1]) for (const [from, to] of cut > 0 ? [[0, tear - gap], [tear + gap, 1]] : [[0, 1]]) {
+        c.beginPath();
+        for (let i = 0; i <= N; i++) {
+          const t = i / N;
+          if (t < from || t > to || t > k) continue;
+          const o = this.cord(cp, t)!, loose = cut > 0 ? Math.max(0, 1 - Math.abs(t - tear) / 0.2) * cut : 0;
+          c.lineTo(o.x, o.y + Math.sin(t * turns * Math.PI) * amp * (strand ? 1 : -1) + loose * (strand ? 9 : 3));
         }
+        c.lineWidth = (w ? 3.6 : 6.8) - (over ? 1 : 0);
+        c.strokeStyle = w ? cols[strand] : INK;
+        c.stroke();
+      }
+      if (cp.kids && knot && k > 0.6) {
+        c.fillStyle = INK; c.beginPath(); c.arc(knot.x, knot.y, 6.5, 0, 6.283); c.fill();
+        c.fillStyle = over ? mix(CREAM, "#8d867a", 0.4) : CREAM; c.beginPath(); c.arc(knot.x, knot.y, 3.4, 0, 6.283); c.fill();
       }
       c.globalAlpha = 1;
     }
@@ -721,20 +766,17 @@ export class Stage {
 
   private drawCrest(c: C, o: Crest, dark: number) {
     if (o.scale <= 0.01) return;
-    const s = this.realm!, h = H(s, o.id), col = HOUSE_COLOURS[h.color];
+    const s = this.realm!, h = H(s, o.id);
     c.save();
     c.globalAlpha = (this.house === null || this.house === o.id ? 1 : 0.35) * this.clear(o, 60);
     c.translate(o.x, o.y);
     c.rotate(o.rot);
     c.scale(o.scale * 0.84, o.scale * 0.84);
-    const main = mix(col.main, "#8d867a", o.crack * 0.85), dk = mix(col.dark, "#5c574e", o.crack * 0.85);
     const shield = (dx: number, dy: number) => { c.beginPath(); c.moveTo(-38 + dx, -42 + dy); c.lineTo(38 + dx, -42 + dy); c.lineTo(38 + dx, 4 + dy); c.lineTo(24 + dx, 28 + dy); c.lineTo(dx, 44 + dy); c.lineTo(-24 + dx, 28 + dy); c.lineTo(-38 + dx, 4 + dy); c.closePath(); };
     shield(5, 5); c.fillStyle = dark > 0.5 ? "#000" : INK; c.fill();
     c.save();
     shield(0, 0); c.clip();
-    c.fillStyle = main; c.fillRect(-40, -44, 80, 90);
-    c.save(); c.translate(-40, -44); c.scale(0.8, 0.9); drawField(c, h.pattern, mix(main, dk, 0.45)); c.restore();
-    c.translate(-31, -38); c.scale(0.62, 0.62); drawSigil(c, h.sigil, CREAM, dk);
+    c.translate(-38, -42); drawArms(c, h, 76, h.arms.length ? 80 : 74, o.crack * 0.85);
     c.restore();
     shield(0, 0); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
     if (o.crack > 0.1) {
@@ -815,6 +857,7 @@ export class Stage {
     if (p.standing === "jail") return "grief";
     for (const t of s.threads) {
       if (t.kind === "illness" && t.who === p.id) return "ill";
+      if (t.kind === "claim" && (t.by === p.id || t.maker === p.id) && !this.hiddenThreads.has(t.id)) return "sly";
       if (t.kind === "plot" && (t.by === p.id || t.allies.includes(p.id)) && !this.hiddenThreads.has(t.id)) return "sly";
       if (t.kind === "affair" && (t.a === p.id || t.b === p.id)) return "love";
       if (t.kind === "courtship" && t.suitors.some((q) => q.who === p.id)) return "love";
@@ -831,7 +874,7 @@ export class Stage {
     const s = this.realm!, p = P(s, n.id);
     const king = this.crown.holder === n.id && this.crown.mode !== "float";
     const gone = n.stone > 0.5;
-    const f = this.faceOf(p, gone && n.split === 0 ? "dead" : n.expr ?? this.mind(p));
+    const f = this.faceOf(p, gone ? "dead" : n.expr ?? this.mind(p));
     const img = this.sprite(f, n.id);
     const size = king ? 80 : FACE;
     const bob = this.fx.calm || gone ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3;
@@ -848,8 +891,7 @@ export class Stage {
     // Hard offset shadow: gold for the crown, ink for the rest.
     c.fillStyle = king ? GOLD : p.id === this.selected ? CREAM : dark > 0.5 ? "#000000" : INK;
     c.fillRect(-r + 5, -r + 5, size, size);
-    if (n.split > 0) this.drawSplit(c, img, f, n, r, size);
-    else {
+    {
       c.save();
       if (n.stone < 0.97) {
         c.save();
@@ -899,33 +941,13 @@ export class Stage {
   private rays(c: C, r: number) {
     c.save();
     c.rotate(this.now * 0.12);
-    c.globalAlpha *= 0.26;
+    c.globalAlpha *= 0.15;
     c.fillStyle = GOLD;
     for (let i = 0; i < 12; i++) {
       c.rotate(6.283 / 12);
       c.beginPath(); c.moveTo(-5, -r * 0.6); c.lineTo(5, -r * 0.6); c.lineTo(i % 2 ? 11 : 15, -r - (i % 2 ? 22 : 36)); c.lineTo(i % 2 ? -11 : -15, -r - (i % 2 ? 22 : 36)); c.fill();
     }
     c.restore();
-  }
-
-  private drawSplit(c: C, img: HTMLCanvasElement, f: Face, n: Node, r: number, size: number) {
-    const k = clamp((1 - n.split) * 2.6), e = k * k;
-    for (const top of [false, true]) {
-      c.save();
-      if (top) { c.translate(e * 46, e * 34); c.rotate(e * 0.85); }
-      c.beginPath();
-      if (top) { c.moveTo(-r - 3, -r - 3); c.lineTo(r + 3, -r - 3); c.lineTo(r + 3, r * 0.3); c.lineTo(-r - 3, r * 0.62); }
-      else { c.moveTo(-r - 3, r * 0.62); c.lineTo(r + 3, r * 0.3); c.lineTo(r + 3, r + 3); c.lineTo(-r - 3, r + 3); }
-      c.closePath();
-      c.clip();
-      c.globalAlpha *= top ? 1 - clamp((k - 0.8) * 5) * 0.4 : 1;
-      c.drawImage(img, -r, -r, size, size);
-      c.save(); c.translate(-r, -r); c.scale(size / 100, size / 100); drawEyes(c, { ...f, expr: "fear" }, 0, -0.6, 0); c.restore();
-      c.lineWidth = 3; c.strokeStyle = INK; c.strokeRect(-r, -r, size, size);
-      c.restore();
-    }
-    c.lineWidth = 5; c.strokeStyle = BLOOD;
-    c.beginPath(); c.moveTo(-r, r * 0.62); c.lineTo(r, r * 0.3); c.stroke();
   }
 
   private badge(c: C, icon: IconName, x: number, y: number, bg: string, fg: string, size = 22) {
@@ -950,6 +972,7 @@ export class Stage {
     let y = r - 6;
     const put = (i: IconName, bg: string, fg: string) => { this.badge(c, i, r - 2, y, bg, fg); y -= 26; };
     if (p.standing === "exile") put("boat", CREAM, INK);
+    if (p.ward !== null) put("tower", HOUSE_COLOURS[H(s, p.ward).color].main, CREAM);
     if (p.returned !== undefined) put("question", LOVE, INK);
     for (const t of s.threads) {
       if (t.kind === "pregnancy" && t.mother === n.id) { c.save(); c.translate(0, Math.sin(this.now * 5) * 1.6); put("cradle", CREAM, INK); c.restore(); }
@@ -979,12 +1002,11 @@ export class Stage {
     const m = { x: (a.x + b.x) / 2 + (dy / d) * lift, y: (a.y + b.y) / 2 - (dx / d) * lift };
     return Array.from({ length: n + 1 }, (_, i) => { const t = i / n, k = 1 - t; return { x: k * k * a.x + 2 * k * t * m.x + t * t * b.x, y: k * k * a.y + 2 * k * t * m.y + t * t * b.y }; });
   }
-  fuse(t: Extract<Thread, { kind: "plot" }>): Pt[] | null {
+  private reach(t: Extract<Thread, { kind: "plot" }>): Pt[] | null {
     const a = this.nodes.get(t.by), b = this.nodes.get(t.victim);
     if (!a || !b) return null;
     const d = Math.hypot(b.x - a.x, b.y - a.y);
-    const pts = this.arc({ x: a.x, y: a.y + 20 }, { x: b.x + (a.x > b.x ? 44 : -44), y: b.y + 12 }, (hash(t.id) > 0.5 ? 1 : -1) * Math.min(110, 34 + d * 0.16), 34);
-    return pts.map((p, i) => ({ x: p.x + Math.sin(i * 0.9 + t.id) * 5, y: p.y + Math.cos(i * 0.8 + t.id) * 5 }));
+    return this.arc({ x: a.x, y: a.y + 14 }, { x: b.x + (a.x > b.x ? 40 : -40), y: b.y + 10 }, (hash(t.id) > 0.5 ? 1 : -1) * Math.min(90, 30 + d * 0.14), 30);
   }
 
   private drawUndercurrents(c: C, dark: number) {
@@ -1019,6 +1041,21 @@ export class Stage {
           this.trace(c, pts, q.score); c.lineWidth = 9; c.strokeStyle = INK; c.stroke();
           this.trace(c, pts, q.score); c.lineWidth = 5; c.strokeStyle = col.main; c.stroke();
         });
+      } else if (t.kind === "betrothal") {
+        const a = this.nodes.get(t.a), b = this.nodes.get(t.b);
+        if (!a || !b) continue;
+        const pts = this.arc(a, b, 38), m = this.along(pts, 0.5);
+        c.lineWidth = 3; c.setLineDash([7, 13]);
+        for (const [n, off] of [[a, 0], [b, 10]] as [Node, number][]) { c.lineDashOffset = off; c.strokeStyle = alpha(HOUSE_COLOURS[H(s, P(s, n.id).house).color].main, 0.8); this.trace(c, pts); c.stroke(); }
+        c.setLineDash([]); this.fx.icon(c, "ring", m.x, m.y, 17, CREAM);
+      } else if (t.kind === "claim") {
+        // Whoever has promised to help.
+        const a = this.nodes.get(t.by);
+        if (a) for (const h of t.backers) {
+          const q = headOf(s, h), b = q && q.id !== t.by ? this.nodes.get(q.id) : undefined;
+          if (!b) continue;
+          c.setLineDash([3, 8]); c.lineWidth = 3; c.strokeStyle = alpha(HOUSE_COLOURS[H(s, h).color].main, 0.75); this.trace(c, this.arc(b, a, 34)); c.stroke(); c.setLineDash([]);
+        }
       } else if (t.kind === "regency") {
         const a = this.nodes.get(t.regent), b = this.nodes.get(t.child);
         if (!a || !b || P(s, t.regent).standing !== "free") continue;
@@ -1030,7 +1067,7 @@ export class Stage {
           for (const h of side.houses) {
             const head = headOf(s, h), a = head && this.nodes.get(head.id);
             if (!a || a.id === b.id) continue;
-            c.setLineDash([16, 12]); c.lineDashOffset = -this.now * 46; c.lineWidth = 6; c.strokeStyle = HOUSE_COLOURS[H(s, h).color].main; this.trace(c, this.arc(a, b, 30)); c.stroke(); c.setLineDash([]);
+            c.setLineDash([14, 12]); c.lineDashOffset = -this.now * 26; c.lineWidth = 4.5; c.strokeStyle = HOUSE_COLOURS[H(s, h).color].main; this.trace(c, this.arc(a, b, 30)); c.stroke(); c.setLineDash([]);
           }
         });
       }
@@ -1038,8 +1075,8 @@ export class Stage {
     c.lineDashOffset = 0;
   }
 
-  /** Fuses and tokens ride above the portraits: they are the thing to worry about. */
-  private drawThreadsAbove(c: C) {
+  /** Knives and tokens ride above the portraits: they are the thing to worry about. */
+  private drawThreadsAbove(c: C, dark: number) {
     const s = this.realm!;
     for (const t of s.threads) {
       if (this.hiddenThreads.has(t.id)) continue;
@@ -1053,34 +1090,32 @@ export class Stage {
           this.fx.icon(c, q.score > 0.8 ? "ring" : "heart", p.x, p.y, 23 * beat, q.score > 0.8 ? GOLD : LOVE);
         });
       }
+      if (t.kind === "claim") {
+        // An empty crown over the claimant, filling as their chances do.
+        const a = this.nodes.get(t.by);
+        if (!a || a.scale < 0.4) continue;
+        const z = 34, y = a.y - 37;
+        for (const full of [false, true]) {
+          c.save();
+          c.translate(a.x, y);
+          if (full) { c.beginPath(); c.rect(-z, -z * clamp(t.progress) * 0.9 + 3, z * 2, z * 2); c.clip(); }
+          c.globalAlpha = a.alpha * (full ? 1 : 0.3);
+          drawCrown(c, z, HOUSE_COLOURS[H(s, P(s, t.by).house).color].main);
+          c.restore();
+        }
+        continue;
+      }
       if (t.kind !== "plot") continue;
-      const pts = this.fuse(t);
+      const pts = this.reach(t);
       if (!pts) continue;
-      const k = clamp(t.progress);
+      // A knife, on its way.
+      const k = clamp(t.progress), ink = mix(INK, CREAM, dark * 0.85);
       c.lineCap = "round";
-      this.trace(c, pts, 1); c.lineWidth = 7; c.strokeStyle = INK; c.stroke();
-      c.lineWidth = 3.6; c.strokeStyle = "#d8b98a"; c.stroke();
-      c.setLineDash([3, 6]); c.lineWidth = 3.6; c.strokeStyle = "#8a6238"; c.stroke(); c.setLineDash([]);
-      this.trace(c, pts, k); c.lineWidth = 7.4; c.strokeStyle = "#3b332d"; c.stroke(); c.lineWidth = 3; c.strokeStyle = "#6e6259"; c.stroke();
-      const e = pts[pts.length - 1];
-      this.bomb(c, e.x, e.y, k);
-      const q = this.along(pts, k);
-      const f = 1 + Math.random() * 0.5;
-      c.save(); c.translate(q.x, q.y); c.rotate(this.now * 7);
-      for (const [r, col] of [[13, "#ff7a2a"], [8, "#ffd84a"], [3.5, "#fffbe6"]] as [number, string][]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 12; i++) { const z = (i % 2 ? 0.42 : 1) * r * f; c.lineTo(Math.cos((i / 12) * 6.283) * z, Math.sin((i / 12) * 6.283) * z); } c.fill(); }
-      c.restore();
-      if (Math.random() < 0.5) this.fx.emit("spark", q.x, q.y, 1, { colours: ["#ffd84a", "#ff7a2a"], speed: 120, g: 160, life: 0.5, size: 3 });
+      c.setLineDash([2, 8]); this.trace(c, pts, 1); c.lineWidth = 2.5; c.strokeStyle = alpha(ink, 0.45); c.stroke(); c.setLineDash([]);
+      this.trace(c, pts, k); c.lineWidth = 3; c.strokeStyle = mix(ink, BLOOD, k); c.stroke();
+      const q = this.along(pts, k), o = this.along(pts, Math.min(1, k + 0.04)), p0 = this.along(pts, Math.max(0, k - 0.04));
+      this.fx.icon(c, "dagger", q.x, q.y, 21, "#d9dde2", Math.atan2(o.y - p0.y, o.x - p0.x) + Math.PI / 2);
     }
-  }
-  private bomb(c: C, x: number, y: number, k: number) {
-    const j = k > 0.75 ? (Math.random() - 0.5) * (k - 0.7) * 9 : 0;
-    c.save(); c.translate(x + j, y + 10 + j);
-    c.fillStyle = INK; c.beginPath(); c.arc(0, 0, 13, 0, 6.283); c.fill();
-    c.fillStyle = "#3a3742"; c.beginPath(); c.arc(-1, -1, 9.500, 0, 6.283); c.fill();
-    c.fillStyle = "#8d8a99"; c.fillRect(-7, -6, 5, 3.500);
-    c.fillStyle = INK; c.fillRect(-4.500, -16, 9, 6);
-    c.lineWidth = 2; c.strokeStyle = alpha(CREAM, 0.85); c.beginPath(); c.arc(0, 0, 14, 0, 6.283); c.stroke();
-    c.restore();
   }
 
   /** Loves and grudges of whoever is selected or under the cursor. */
@@ -1113,11 +1148,6 @@ export class Stage {
     const col = cr.holder !== null ? HOUSE_COLOURS[H(s, P(s, cr.holder).house).color].main : BLOOD;
     c.save();
     c.translate(cr.x, cr.y);
-    if (cr.mode === "float") {
-      c.save(); c.rotate(this.now * 0.3); c.fillStyle = alpha(GOLD, 0.2);
-      for (let i = 0; i < 10; i++) { c.rotate(0.6283); c.beginPath(); c.moveTo(-3, 0); c.lineTo(3, 0); c.lineTo(17, -92); c.lineTo(-17, -92); c.fill(); }
-      c.restore();
-    }
     c.rotate(cr.rot);
     const z = cr.mode === "on" ? 46 * Math.min(1.3, n!.scale) : 64;
     drawCrown(c, z, col);
@@ -1149,13 +1179,12 @@ export class Stage {
     const hung = this.banners();
     this.hang = { x: hung.length ? hung[hung.length - 1].x + hung[0].w + 14 : 0, y: Math.max(0, ...hung.map((b) => b.len)) + 14 };
     for (const b of hung) {
-      const col = HOUSE_COLOURS[b.h.color], key = `${b.h.id}`;
+      const col = HOUSE_COLOURS[b.h.color], key = `${b.h.id}|${b.h.name}`;
       let sp = this.bannerSprites.get(key);
       if (!sp) {
         sp = document.createElement("canvas"); sp.width = 120; sp.height = 300;
         const g = sp.getContext("2d")!;
-        g.fillStyle = col.main; g.fillRect(0, 0, 120, 300);
-        g.save(); g.scale(1.2, 1.2); drawField(g, b.h.pattern, mix(col.main, col.dark, 0.5), 100, 250); g.restore();
+        drawArms(g, { ...b.h, sigil: b.h.sigil }, 120, 300);
         g.fillStyle = CREAM; g.fillRect(8, 0, 4, 300); g.fillRect(108, 0, 4, 300);
         this.bannerSprites.set(key, sp);
       }
@@ -1174,7 +1203,6 @@ export class Stage {
       for (let y = 0; y < len; y += 3) c.drawImage(sp, 0, (y / len) * 300, 120, (3 / len) * 300 + 1, x + wave(y) - 1, y, w + 2, 3.6);
       // Folds of light.
       for (let y = 0; y < len; y += 3) { const l = Math.cos(y * 0.055 - this.now * 2.3 + b.h.id) * (y / len); c.fillStyle = l > 0 ? `rgba(255,255,255,${l * 0.12})` : `rgba(0,0,0,${-l * 0.16})`; c.fillRect(x - 6, y, w + 12, 3.2); }
-      const z = w * 0.78; c.save(); c.translate(x + (w - z) / 2 + wave(len * 0.45), len * 0.46 - z / 2 + 2); c.scale(z / 100, z / 100); drawSigil(c, b.h.sigil, CREAM, col.dark); c.restore();
       c.restore();
       outline(0, 0); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
       c.fillStyle = INK; c.fillRect(x - 6, 0, w + 12, 6);
