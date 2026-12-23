@@ -191,7 +191,7 @@ export function tickLand(s: Realm) {
     if (r.holder === null) to = 0.5 + r.wild * 0.4;
     else {
       const head = headOf(s, r.holder), n = holdings(s, r.holder).length, seat = seatOf(s, r.holder), royal = head?.id === s.monarch;
-      to = r.wild * 0.5 + Math.max(0, n - (royal ? 5 : 4)) * 0.075 + (seat ? Math.max(0, hops(s, seat, r) - 1) * 0.06 : 0)
+      to = r.wild * 0.5 + Math.max(0, n - (royal ? 5 : 4)) * 0.09 + (seat ? Math.max(0, hops(s, seat, r) - 1) * 0.06 : 0)
         + (r.heart !== null && r.heart !== r.holder ? 0.2 * clamp(1 - (s.t - r.since) / 500) : 0)
         + (head ? (0.5 - head.drives.mercy) * 0.3 + (0.5 - head.drives.charm) * 0.12 + (adult(s, head) ? 0 : 0.12) : 0.2) + (war ? 0.05 : 0) - (r.id === s.capital ? 0.15 : 0);
       // Three generations of the same family, and nobody remembers another.
@@ -262,8 +262,8 @@ export function lands(s: Realm, add: Add) {
     const [{ l, v }, two] = bids;
     add("seize", [l, ...(two ? [two.l] : [])], v, 4, [], () => {
       const e = emit(s, "seize", { who: two && two.v > 0.35 ? [l, two.l] : [l], houses: [l.house], heat: 4, text: two && two.v > 0.35
-        ? say(s, [`Nobody rules ${r$(r)}. {0} gets there a day before {1}.`, `{0} moves into ${r$(r)}. {1} had already ordered the curtains.`])
-        : say(s, [`Nobody rules ${r$(r)}, so {0} does.`, `{0} rides into ${r$(r)}. Nobody is there to say no.`, `{h0} takes over ${r$(r)}. It was empty, or empty enough.`]) });
+        ? say(s, [`Nobody rules ${r$(r)}. {0} gets there a day before {1}.`, `{0} moves into ${r$(r)}. {1} had already ordered the curtains.`, `{0} and {1} race for ${r$(r)}. {0} has better horses.`, `${r$(r)} is empty. {0} takes it, and {1} takes it badly.`])
+        : say(s, [`Nobody rules ${r$(r)}, so {0} does.`, `{0} rides into ${r$(r)}. Nobody is there to say no.`, `{0} sends a cousin to ${r$(r)} with a flag and a lot of confidence.`, `${r$(r)} has no lord. {0} offers to be it, with soldiers.`, `{h0} takes over ${r$(r)}. It was empty, or empty enough.`]) });
       take(s, r, l.house, e);
       if (two && two.v > 0.35) { addBond(s, two.l.id, l.id, "grudge", 0.4, e.id); shiftRel(s, l.house, two.l.house, -0.25); }
     });
@@ -280,7 +280,7 @@ export function lands(s: Realm, add: Add) {
       if (!b || s.t - r.since < 24 || spouseOf(s, a)?.id === b.id || isParent(a, b) || isParent(b, a)) continue;
       const cross = crownOver(s, r.holder) !== ca;
       const v = a.drives.ambition * 0.4 + a.drives.valour * 0.15 + (bond(s, a.id, b.id, "grudge")?.str ?? 0) * 0.3 - houseRel(s, a.house, b.house) * 0.25 - opinion(s, a, b) / 400 + (H(s, a.house).power - H(s, b.house).power) / 150
-        + (r.heart === a.house ? 0.28 : 0) + r.unrest * 0.22 + (adult(s, b) ? 0 : 0.14) - Math.max(0, mine.length - 3) * 0.06 - (cross ? -0.12 : rule * 0.4) - (sworn(s, a.id, b.id) ? 0.3 : 0) - a.drives.mercy * 0.12 - (a === king ? 0.12 : 0) + 0.04;
+        + (r.heart === a.house ? 0.28 : 0) + r.unrest * 0.22 + (adult(s, b) ? 0 : 0.14) - Math.max(0, mine.length - 3) * 0.06 - (cross ? -0.12 : rule * 0.4) - (sworn(s, a.id, b.id) ? 0.3 : 0) - a.drives.mercy * 0.12 - (a === king ? 0.24 : 0) + 0.04;
       if (!best || v > best.v) best = { b, r, v };
     }
     if (!best) continue;
@@ -289,8 +289,8 @@ export function lands(s: Realm, add: Add) {
       const won = wins(s, a, b);
       const e = emit(s, "raid", { who: [a, b], houses: [a.house, b.house], causes: [cause], heat: 5, text: won
         ? r.heart === a.house ? say(s, [`{0} takes ${r$(r)} back from {1}.`, `${r$(r)} was {h0} land once. {0} rides in and says it is again.`])
-          : say(s, [`{0} rides into ${r$(r)}, and stays. It was {1}'s.`, `{0} moves the border stones. ${r$(r)} is {h0} land now.`, `{h0} takes ${r$(r)} from {h1} in a wet afternoon.`])
-        : say(s, [`{0} marches on ${r$(r)}. {1} marches {him0} back.`, `{1} holds ${r$(r)} against {0}, just.`, `{0} attacks ${r$(r)}, and loses the baggage.`]) });
+          : say(s, [`{0} rides into ${r$(r)}, and stays. It was {1}'s.`, `{0} moves the border stones. ${r$(r)} is {h0} land now.`, `{h0} takes ${r$(r)} from {h1} in a wet afternoon.`, `{0} finds an old map that says ${r$(r)} is {his0}. {1} has no army and no map.`, `{0}'s men come to ${r$(r)} for a wedding, and do not leave.`])
+        : say(s, [`{0} marches on ${r$(r)}. {1} marches {him0} back.`, `{1} holds ${r$(r)} against {0}, just.`, `{0} attacks ${r$(r)}, and loses the baggage.`, `${r$(r)} shuts its gates on {0}. {1} sends biscuits.`]) });
       addBond(s, b.id, a.id, "grudge", won ? 0.5 : 0.3, e.id);
       shiftRel(s, a.house, b.house, -0.35);
       const [w, l] = won ? [a, b] : [b, a];
@@ -300,7 +300,7 @@ export function lands(s: Realm, add: Add) {
       if (chance(s, 0.1) && able(s, l) && l !== king) kill(s, l, "battle", { killer: w, causes: [e.id], text: `{1} kills {0} at ${r$(r)}.` });
       if (a === king || b === king || crownOver(s, a.house) || crownOver(s, r.holder!) || H(s, b.house).fallen !== null) return;
       // The law, if anybody is strong enough to be it.
-      if (chance(s, rule * 0.85 - 0.18 + (opinion(s, king, b) - opinion(s, king, a)) / 260)) {
+      if (chance(s, rule * 0.85 - 0.06 + (opinion(s, king, b) - opinion(s, king, a)) / 260)) {
         const x = emit(s, "decree", { who: [king, a, b], houses: [b.house], causes: [e.id], heat: 4, text: say(s, [`{0} makes {1} give ${r$(r)} back.`, `{0} sends {1} home from ${r$(r)} with a fine.`]) });
         take(s, r, b.house, x);
         addBond(s, a.id, king.id, "grudge", 0.4, x.id);
@@ -330,7 +330,7 @@ export function lands(s: Realm, add: Add) {
       addBond(s, lord.id, old.id, "grudge", 0.45, e.id);
       shiftRel(s, h, old.house, -0.25);
     } else {
-      const e = mark(emit(s, "revolt", { who: [lord], houses: [h], heat: 5, text: say(s, [`${r$(r)} throws out {0}'s men. Nobody rules it now.`, `{0} loses ${r$(r)} to a mob, a priest and a very angry goose.`]) }));
+      const e = mark(emit(s, "revolt", { who: [lord], houses: [h], heat: 5, text: say(s, [`${r$(r)} throws out {0}'s men. Nobody rules it now.`, `{0} loses ${r$(r)} to a mob, a priest and a very angry goose.`, `${r$(r)} burns {0}'s tax office, and then the tax man's hat.`, `${r$(r)} stops answering {0}'s letters. The messengers stop coming back.`, `{h0} is driven out of ${r$(r)}. The keys go down a well.`]) }));
       take(s, r, null, e);
       // Somebody was at the front of the crowd.
       if (houses.length < 9 && chance(s, 0.55)) upstart(s, false, r, e.id);
@@ -348,7 +348,7 @@ export function lands(s: Realm, add: Add) {
       });
       const pet = lords.filter((l) => l.house !== king.house && !crownOver(s, l.house) && holdings(s, l.house).length < 3).sort((a, b) => opinion(s, king, b) - holdings(s, b.house).length * 20 - opinion(s, king, a) + holdings(s, a.house).length * 20)[0];
       if (pet) add("grant", [king, pet], 0.12 + opinion(s, king, pet) / 160 + king.drives.guile * 0.15 + (holdings(s, pet.house).length ? 0 : 0.25), 3.6, [], () => {
-        const e = emit(s, "grant", { who: [king, pet], houses: [pet.house], heat: 3.6, text: say(s, [`{0} gives ${r$(r)} to {1}, who had been hinting.`, `{1} is made lord of ${r$(r)}. {0} expects this to be remembered.`]) });
+        const e = emit(s, "grant", { who: [king, pet], houses: [pet.house], heat: 3.6, text: say(s, [`{0} gives ${r$(r)} to {1}, who had been hinting.`, `{1} is made lord of ${r$(r)}. {0} expects this to be remembered.`, `{0} pays {1} for years of loyalty with ${r$(r)}.`]) });
         take(s, r, pet.house, e);
         addBond(s, pet.id, king.id, "friend", 0.35, e.id);
         shiftRel(s, pet.house, king.house, 0.2);
@@ -361,10 +361,10 @@ export function lands(s: Realm, add: Add) {
   if (!war && rivals.length < 2) for (const l of lords) {
     if (l === king || l.house === king.house || crownOver(s, l.house) || since(s, 12 * 12, (e) => (e.type === "secede" || e.type === "kneel") && e.who.includes(l.id))) continue;
     const seat = seatOf(s, l.house), mine = holdings(s, l.house), word = sworn(s, l.id, king.id), g = bond(s, l.id, king.id, "grudge");
-    if (!seat || mine.length < 2 || closeKin(s, l, king) && isParent(king, l)) continue;
-    const v = l.drives.ambition * 0.55 + l.drives.valour * 0.18 + (g?.str ?? 0) * 0.25 - opinion(s, l, king) / 280 + (H(s, l.house).power - H(s, king.house).power) / 110 + hops(s, seat, cap) * 0.05 + stake(s, l.id) * 0.15 - rule * 0.45 - (word ? l.honour * 0.35 : 0) - 0.12;
+    if (!seat || mine.length < 2 || membersOf(s, l.house).length < 2 || closeKin(s, l, king) && isParent(king, l)) continue;
+    const v = l.drives.ambition * 0.55 + l.drives.valour * 0.18 + (g?.str ?? 0) * 0.25 - opinion(s, l, king) / 280 + (H(s, l.house).power - H(s, king.house).power) / 110 + hops(s, seat, cap) * 0.05 + stake(s, l.id) * 0.15 - rule * 0.45 - (word ? l.honour * 0.35 : 0) - 0.16;
     add("secede", [l, king], v, 8, [g?.cause], () => {
-      const e = emit(s, "secede", { who: [l, king], houses: [l.house], causes: [g?.cause], heat: 8.2, title: rivals.length ? "Three crowns" : "Two crowns", text: say(s, [`{0} is crowned in ${r$(seat)}, and will not kneel to {1}.`, `{0} orders a crown in ${r$(seat)}. {1} already has one.`]) });
+      const e = emit(s, "secede", { who: [l, king], houses: [l.house], causes: [g?.cause], heat: 8.2, title: rivals.length ? "Three crowns" : "Two crowns", text: say(s, [`{0} is crowned in ${r$(seat)}, and will not kneel to {1}.`, `{0} orders a crown in ${r$(seat)}. {1} already has one.`, `{0} stops sending taxes to {1}, and starts signing as monarch in ${r$(seat)}.`]) });
       const lean = lords.filter((q) => q !== l && q !== king && q.house !== king.house && !crownOver(s, q.house) && opinion(s, q, l) + houseRel(s, q.house, l.house) * 40 + (holdings(s, q.house).some((r) => borders(s, r, l.house)) ? 14 : -12) - opinion(s, q, king) - (sworn(s, q.id, king.id) ? q.honour * 60 : 0) - rule * 30 > 0).slice(0, 2);
       raiseCrown(s, l, lean.map((q) => q.house), e);
       addBond(s, king.id, l.id, "grudge", 0.7, e.id);

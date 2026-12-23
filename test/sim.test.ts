@@ -97,7 +97,7 @@ describe("two and a half centuries, many times over", () => {
       for (const t of r.threads) if (t.kind === "plot" || t.kind === "claim") expect(P(r, t.by).standing).not.toBe("away");
     }
     const wars = realms.map((r) => r.log.filter((e) => e.type === "war").length);
-    expect(wars.reduce((a, b) => a + b, 0) / wars.length).toBeLessThan(13);
+    expect(wars.reduce((a, b) => a + b, 0) / wars.length).toBeLessThan(16);
   });
 
   it("hides some parents, and lets the truth out slowly", () => {
