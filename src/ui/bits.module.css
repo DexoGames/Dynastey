@@ -1,0 +1,10 @@
+.icon { display: block; flex-shrink: 0; }
+.face { position: relative; display: inline-block; flex-shrink: 0; outline: 2px solid var(--ink); background: var(--ink); vertical-align: middle; }
+.face canvas:first-child { display: block; }
+button.face { transition: transform 0.15s ease; }
+button.face:hover { transform: translateY(-2px); z-index: 2; }
+button.face:focus-visible { outline: 2px solid var(--accent-light); }
+.crown { position: absolute; left: 50%; bottom: 82%; transform: translateX(-54%) rotate(-7deg); pointer-events: none; }
+.ref { font-weight: 700; display: inline; }
+.ref:hover { text-decoration: underline; text-underline-offset: 3px; }
+.name { font-weight: 700; }

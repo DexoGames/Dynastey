@@ -1,0 +1,55 @@
+:root {
+    /* The chrome wears the colours of whoever is on the throne. App sets these
+       three; everything else here is the shared dexo.games palette. */
+    --accent: #e8b923;
+    --accent-deep: #a87a10;
+    --accent-light: #ffe08a;
+
+    --gold: #e8b923;
+    --gold-ink: #2a1e02;
+    --blood: #c4182b;
+    --love: #ff5c8a;
+
+    --black: #0d0d0d;
+    --black-soft: #171717;
+    --black-soft-2: #222120;
+    --cream: #ece6db;
+    --cream-soft: #e2dccf;
+    --ink: #14130f;
+    --ink-dim: #6b6657;
+    --bone: #ece6db;
+    --bone-dim: #9b9588;
+    --line-on-black: rgba(236, 230, 219, 0.12);
+
+    --font-display: "Archivo Black", "Arial Black", system-ui, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, "Courier New", monospace;
+
+    --nav-h: 56px;
+    --ribbon-h: 62px;
+    --side-w: 348px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+    font-family: var(--font-mono);
+    background: var(--black);
+    color: var(--bone);
+    line-height: 1.5;
+    overflow: hidden;
+    overscroll-behavior: none;
+    -webkit-font-smoothing: antialiased;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
+::selection { background: var(--accent); color: var(--cream); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@font-face { font-family: "Archivo Black"; src: url("/fonts/archivo-black-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
