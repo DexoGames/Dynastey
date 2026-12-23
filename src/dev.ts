@@ -6,7 +6,7 @@ export function devtools(player: Player) {
   const p = player as unknown as { queue: Happening[]; tell(e: Happening): void; settle(): void; advance(): void; changed(): void; realm: Player["realm"]; speed: number; told: Happening[] };
   const rest = () => { const st = player.stage! as unknown as { fx: { clear(): void }; update(dt: number): void }; st.fx.clear(); for (let i = 0; i < 200; i++) st.update(0.05); };
   const drain = () => { while (p.queue.length) p.tell(p.queue.shift()!); p.settle(); };
-  const ff = (t: number) => { while (p.realm.t < t) { drain(); p.advance(); } rest(); p.changed(); return [p.realm.t, p.told.length]; };
+  const ff = (t: number) => { while (p.realm.t < t && !player.done) { drain(); p.advance(); } rest(); p.changed(); return [p.realm.t, p.told.length]; };
   const until = (f: (e: Happening) => boolean, limit = 2990) => {
     for (;;) {
       while (p.queue.length) {
@@ -17,7 +17,7 @@ export function devtools(player: Player) {
         if (hit) return `${e.t} ${e.type}: ${e.text}`;
       }
       p.settle();
-      if (p.realm.t > limit) return "none";
+      if (p.realm.t > limit || player.done) return "none";
       p.advance();
     }
   };

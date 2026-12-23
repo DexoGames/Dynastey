@@ -15,7 +15,8 @@ export function Side({ player, onPick, onSee }: Props) {
   return (
     <aside className={s.side} aria-label="Chronicle">
       {open.length > 0 && <ul className={s.open} aria-label="Unfolding">{open.map((t) => <Brewing key={t.id} realm={r} t={t} onPick={onPick} />)}</ul>}
-      <Log realm={r} told={player.told} n={player.told.length} onPick={onPick} onSee={onSee} />
+      {/* What is on screen as a caption joins the record once it has been said. */}
+      <Log realm={r} told={player.told} n={player.told.length - (player.now ? 1 : 0)} onPick={onPick} onSee={onSee} />
     </aside>
   );
 }

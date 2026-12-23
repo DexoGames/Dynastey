@@ -8,8 +8,15 @@ import s from "./Epilogue.module.css";
 export function Epilogue({ player, onNew, onPick }: { player: Player; onNew: () => void; onPick: (id: Id) => void }) {
   const r = player.realm;
   const sagas = [...r.sagas].sort((a, b) => b.size + b.events.length * 0.2 - a.size - a.events.length * 0.2 || a.t - b.t);
-  const seen = new Set<string>();
-  const top = sagas.filter((g) => { const k = g.key.split("-")[0]; const n = [...seen].filter((x) => x.startsWith(k)).length; if (n >= 3) return false; seen.add(g.key); return true; }).slice(0, 10);
+  // The biggest stories, but no more than two of a kind and never the same title twice.
+  const kinds = new Map<string, number>(), titles = new Set<string>();
+  const top = sagas.filter((g) => {
+    const k = g.key.split("-")[0], n = kinds.get(k) ?? 0;
+    if (n >= 2 || titles.has(g.title)) return false;
+    kinds.set(k, n + 1);
+    titles.add(g.title);
+    return true;
+  }).slice(0, 8);
   return (
     <section className={s.end} aria-label="Epilogue">
       <h2>{r.name}, {r.startYear}-{yearOf(r)}</h2>
