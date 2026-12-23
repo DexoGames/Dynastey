@@ -1120,18 +1120,22 @@ export class Stage {
     if (id === null) return;
     const a = this.nodes.get(id);
     if (!a) return;
+    // One line each, for the few people they mind about most.
+    const most = new Map<Id, { kind: "love" | "grudge" | "friend"; str: number }>();
     for (const b of s.bonds) {
       if ((b.a !== id && b.b !== id) || b.str < 0.25) continue;
-      const o = this.nodes.get(b.a === id ? b.b : b.a);
-      if (!o) continue;
-      const out = b.a === id, pts = this.arc(out ? a : o, out ? o : a, b.kind === "grudge" ? 34 : -34, 18);
-      const col = b.kind === "grudge" ? "#e0202e" : b.kind === "love" ? LOVE : "#2f9e6a";
-      const shape = b.kind === "grudge" ? pts.map((p, i) => (i % 2 && i < 18 ? { x: p.x + 5, y: p.y - 6 } : p)) : pts;
-      c.lineJoin = "miter";
-      this.trace(c, shape); c.lineWidth = 6 + b.str * 2; c.strokeStyle = INK; c.stroke();
-      this.trace(c, shape); c.lineWidth = 2 + b.str * 2.5; c.strokeStyle = col; c.stroke();
-      const e = this.along(pts, 0.72);
-      this.fx.icon(c, b.kind === "grudge" ? "dagger" : b.kind === "love" ? "heart" : "hands", e.x, e.y, 18, col);
+      const q = b.a === id ? b.b : b.a, was = most.get(q);
+      if (P(s, q).died === null && this.nodes.has(q) && (!was || was.str < b.str)) most.set(q, b);
+    }
+    for (const [q, b] of [...most].sort((x, y) => y[1].str - x[1].str).slice(0, 5)) {
+      const o = this.nodes.get(q)!, all = this.arc(a, o, b.kind === "grudge" ? 26 : -26, 40);
+      // Stop short of both faces.
+      const pts = all.filter((p) => Math.max(Math.abs(p.x - a.x), Math.abs(p.y - a.y)) > 46 && Math.max(Math.abs(p.x - o.x), Math.abs(p.y - o.y)) > 50);
+      if (pts.length < 2) continue;
+      const col = b.kind === "grudge" ? "#d3323d" : b.kind === "love" ? LOVE : "#2f9e6a";
+      this.trace(c, pts); c.lineWidth = 1.6 + b.str * 1.6; c.strokeStyle = alpha(col, 0.85); c.stroke();
+      const e = pts[pts.length - 1];
+      this.fx.icon(c, b.kind === "grudge" ? "dagger" : b.kind === "love" ? "heart" : "hands", e.x, e.y, 17, col);
     }
   }
 

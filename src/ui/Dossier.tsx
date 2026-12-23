@@ -29,7 +29,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
         <div>
           <h2>{st ? st.title(p) : called(p)}</h2>
           {p.epithet && <em>{p.epithet}</em>}
-          <p className={s.span}><Shield house={H(r, p.house)} size={20} /><b>{H(r, p.house).name}</b>{dead ? `${yearOf(r, p.born)}-${yearOf(r, p.died!)}` : Math.floor(ageOf(r, p))}{dead && p.how && <Icon name={DEATH_ICON[p.how]} size={15} />}</p>
+          <p className={s.span}><span>{dead ? `${yearOf(r, p.born)}-${yearOf(r, p.died!)}` : Math.floor(ageOf(r, p))}</span>{dead && p.how && <Icon name={DEATH_ICON[p.how]} size={15} />}<Shield house={H(r, p.house)} size={20} /><b>{H(r, p.house).name}</b></p>
         </div>
         <button className={s.close} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
       </header>
