@@ -10,7 +10,7 @@
 .sagas div { display: flex; gap: 4px; }
 .sagas b { flex: 1; }
 .sagas span { color: var(--bone-dim); font-size: 0.74rem; }
-.go { position: sticky; bottom: 0; display: flex; justify-content: center; gap: 12px; width: 100%; padding: 14px 0 20px; background: linear-gradient(transparent, var(--black) 14px); }
+.go { position: sticky; bottom: 0; display: flex; justify-content: center; gap: 12px; width: calc(100% + 48px); padding: 26px 0 20px; background: linear-gradient(transparent, var(--black) 24px); }
 .go button { padding: 12px 22px; border: 2px solid var(--bone); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
 .go .main { background: var(--accent); border-color: var(--accent); color: #fff; }
 .go button:hover { background: var(--bone); border-color: var(--bone); color: var(--ink); }
