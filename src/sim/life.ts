@@ -1,10 +1,10 @@
 import {
-  addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, living, opinion, P, spouseOf, threadsOf,
+  addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, living, opinion, P, related, spouseOf, threadsOf,
 } from "./realm";
 import { chance, clamp, pick, range } from "./rng";
 import { expect, stray, tickBlood, tickPregnancy, unmask } from "./blood";
 import { addSecret, chooseRegent, kill, marry, canMarry, say, sentence, stake } from "./acts";
-import { importance, present } from "./relevance";
+import { importance, present, summon } from "./relevance";
 import { lineOfSuccession } from "./succession";
 import { tickClaim } from "./claims";
 import { betrothed, tickBetrothal } from "./vows";
@@ -50,10 +50,10 @@ export function tickLife(s: Realm) {
     if (threadsOf(s, "pregnancy").some((t) => t.mother === m.id)) continue;
     const kids = s.people.filter((q) => q.mother === m.id);
     if (kids.length && s.t - kids[kids.length - 1].born < 14) continue;
-    const need = [3, 2.4, 1.3, 0.4][kids.length] ?? 0.06;
+    const need = [3, 2.2, 1.1, 0.3][kids.length] ?? 0.05;
     const royal = u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : Math.max(known.get(u.a) ?? 0, known.get(u.b) ?? 0) > 0.6 ? 1.1 : 0.6;
     const fertile = clamp((45 - age) / 14, 0.15, 1);
-    if (chance(s, 0.11 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
+    if (chance(s, 0.075 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
       expect(s, m, f, u.event ?? -1);
   }
   stray(s);
@@ -68,9 +68,11 @@ function settleDown(s: Realm, crowd: number) {
   const free = living(s).filter((p) => p.standing === "free" && p.union === null && adult(s, p) && ageOf(s, p) < 40 && p.id !== s.monarch && !line.includes(p.id) && !betrothed(s, p.id)
     && !s.threads.some((t) => (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "affair" && (t.a === p.id || t.b === p.id))));
   for (const x of free) {
-    if (x.union !== null || !chance(s, 0.06 * (0.4 + crowd))) continue;
+    if (x.union !== null || !chance(s, 0.09 * (0.4 + crowd))) continue;
     const y = free.filter((q) => q.sex !== x.sex && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12 && canMarry(s, x, q)).sort((a, b) => opinion(s, x, b) - opinion(s, x, a))[0];
-    if (y) marry(s, x, y, clamp(0.4 + opinion(s, x, y) / 140 + range(s, -0.2, 0.2)), []);
+    // Nobody suitable at court? Somebody's family in the country usually has an idea.
+    const z = y ?? (chance(s, 0.3) ? summon(s, (q) => q.sex !== x.sex && q.union === null && !related(s, q.id, x.id) && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12) : null);
+    if (z && canMarry(s, x, z)) marry(s, x, z, clamp(0.4 + opinion(s, x, z) / 140 + range(s, -0.2, 0.2)), []);
   }
 }
 
