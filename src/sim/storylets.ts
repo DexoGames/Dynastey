@@ -86,7 +86,7 @@ export function candidates(s: Realm): Candidate[] {
           });
           addThread(s, { kind: "courtship", target: x.id, suitors: [{ who: y.id, score: 0.12 }], motive: crownish ? "crown" : "love", cause: e.id });
         });
-      } else if (need > 0.3 && houses.length < 6) {
+      } else if (need > 0.3 && houses.length < 5) {
         add("newhouse", [x], 0.38, 3.8, [], () => foreignSuitor(s, x));
       }
     }
@@ -125,7 +125,7 @@ export function candidates(s: Realm): Candidate[] {
         t.suitors.push({ who: y.id, score: 0.15 });
         addBond(s, t.suitors[0].who, y.id, "grudge", 0.25, e.id);
       });
-      else if (t.suitors.length === 1 && houses.length < 5) add("newhouse", [x], 0.25, 4, [t.cause], () => foreignSuitor(s, x));
+      else if (t.suitors.length === 1 && houses.length < 4) add("newhouse", [x], 0.25, 4, [t.cause], () => foreignSuitor(s, x));
     }
     if (t.suitors.length > 1) {
       const [a, b] = [...t.suitors].sort((q, r) => r.score - q.score).map((q) => P(s, q.who));
@@ -420,7 +420,7 @@ export function candidates(s: Realm): Candidate[] {
   // ---- comings and goings -------------------------------------------------
 
   const free = houses.length;
-  if (free < 5) add("newhouse", [], (free < 4 ? 0.45 : 0) + (all.length < 13 ? 0.35 : 0), 3.6, [], () => upstart(s));
+  if (free < 5) add("newhouse", [], (free < 4 ? 0.4 : 0) + (all.length < 11 ? 0.3 : 0), 3.6, [], () => upstart(s));
   for (const x of adults) {
     if (x === king || rank(x) < 1 || rank(x) > 8 || x.house !== king?.house || ageOf(s, x) > 50 || ageOf(s, x) < 21 || betrothed(s, x.id)) continue;
     if (houses.length < 7) add("cadet", [x], x.drives.ambition * 0.5 + 0.05, 4.6, [], () => cadet(s, x));

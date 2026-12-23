@@ -40,7 +40,7 @@ export function stray(s: Realm) {
   for (const w of free) {
     if (w.sex !== "f" || ageOf(s, w) > 42 || threadsOf(s, "pregnancy").some((t) => t.mother === w.id)) continue;
     const u = unionOf(s, w), cold = u ? 1 - u.love : 0.6;
-    if (!chance(s, 0.0075 * cold * (0.25 + w.drives.passion) * (1.25 - w.drives.faith))) continue;
+    if (!chance(s, 0.0088 * cold * (0.25 + w.drives.passion) * (1.25 - w.drives.faith))) continue;
     const m = free.filter((q) => q.sex === "m" && q.id !== spouseOf(s, w)?.id && ageOf(s, q) < 62 && !related(s, q.id, w.id) && warmth(s, w, q) > 0 && warmth(s, q, w) > 0)
       .map((q) => ({ q, v: warmth(s, w, q) + warmth(s, q, w) * 0.5 + q.drives.passion * 0.6 + q.drives.charm * 0.4 - q.drives.faith * 0.4 + range(s, 0, 0.5) })).sort((a, b) => b.v - a.v)[0];
     if (!m || m.v < 0.55 || childrenOf(s, w.id).some((c) => s.t - c.born < 14)) continue;
@@ -63,7 +63,7 @@ function home(s: Realm, m: Person, f: Person): { a: Person; b: Person; v: number
     if (young || kids.length > 3) continue;
     // Kindness, friendship, or simply needing an heir and not having one.
     const want = kids.length ? 0 : 0.3 + Math.max(stake(s, a.id, line), stake(s, b.id, line)) * 0.35 + (ageOf(s, w) > 33 ? 0.12 : 0);
-    const v = want + (a.drives.mercy + b.drives.mercy) * 0.16 + Math.max(warmth(s, a, m), warmth(s, b, m), warmth(s, a, f)) * 0.35 + (a.standing === "away" ? 0.14 : 0) + range(s, 0, 0.12);
+    const v = 0.08 + want + (a.drives.mercy + b.drives.mercy) * 0.16 + Math.max(warmth(s, a, m), warmth(s, b, m), warmth(s, a, f)) * 0.35 + (a.standing === "away" ? 0.14 : 0) + range(s, 0, 0.12);
     if (!best || v > best.v) best = { a, b, v };
   }
   return best;
@@ -197,7 +197,7 @@ export function tickBlood(s: Realm) {
     for (const q of about) {
       if (x.known.includes(q.id) || ageOf(s, q) < 13) continue;
       const near = q.id === c.father || q.id === c.mother || q.id === real?.id ? 1 : q.id === c.id ? 0.9 : q.id === wife?.id || spouseOf(s, c)?.id === q.id ? 0.7 : siblings(q, c) ? 0.5 : q.drives.guile > 0.55 ? 0.22 : 0;
-      if (near) hunch[q.id] = clamp((hunch[q.id] ?? 0) + near * signs * (0.3 + q.drives.guile) * range(s, 0, 0.05));
+      if (near) hunch[q.id] = clamp((hunch[q.id] ?? 0) + near * signs * (0.3 + q.drives.guile) * range(s, 0, 0.075));
     }
   }
 }
@@ -292,7 +292,7 @@ export function bloodlines(s: Realm, add: Add) {
         const e = emit(s, "whisper", { who: [f, c], houses: [c.house], causes: cause, heat: 4.8, secret: true, text: say(s, ["{0} hears {1} laugh, and knows the laugh. It is his own.", "{0} realises {1} is his child, and tells nobody."]) });
         if (f.drives.mercy > 0.4) addBond(s, f.id, c.id, "friend", f.drives.mercy * 0.7, e.id);
       });
-      else add("whisper", [z, c, f], 0.15 + z.drives.guile * 0.45, 4.4, cause, () => {
+      else add("whisper", [z, c, f], 0.3 + z.drives.guile * 0.4, 4.4, cause, () => {
         learn(x, z.id);
         const e = emit(s, "whisper", { who: [z, c, f], causes: cause, heat: 4.4, secret: true, text: say(s, ["{0} works out that {1} is {2}'s child.", "A nurse tells {0} who {1}'s real father is.", "{0} sees {1} and {2} side by side, and starts to smile."]) });
         if (z.id === spouseOf(s, f)?.id) slight(s, z, c, m, f, e.id);
@@ -308,7 +308,7 @@ export function bloodlines(s: Realm, add: Add) {
       addBond(s, c.id, f.id, "friend", 0.3, e.id);
     });
     // A mother who wants to.
-    if (here(m) && ageOf(s, c) > 14 && !knows(c)) add("whisper", [m, c, f], 0.08 + m.honour * 0.2 + m.drives.mercy * 0.2 + (dad && alive(dad) ? 0 : 0.16) - m.drives.guile * 0.12, 5, [x.event], () => {
+    if (here(m) && ageOf(s, c) > 14 && !knows(c)) add("whisper", [m, c, f], 0.2 + m.honour * 0.2 + m.drives.mercy * 0.2 + (dad && alive(dad) ? 0 : 0.16) - m.drives.guile * 0.12, 5, [x.event], () => {
       learn(x, c.id);
       emit(s, "whisper", { who: [m, c, f], causes: [x.event], heat: 5, secret: true, text: c.trueMother !== null ? say(s, ["{0} tells {1} the truth: she is {his1} mother, and {2} is {his1} father."]) : say(s, ["{0} tells {1} who {his1} real father is: {2}.", "{0} gives {1} an old letter from {2}, and leaves the room."]) });
     });
@@ -324,7 +324,7 @@ export function bloodlines(s: Realm, add: Add) {
     // The father claims his own, usually once he needs somebody to leave it all to.
     if (here(f) && knows(f) && c.id !== s.monarch) {
       const heirs = childrenOf(s, f.id).filter((q) => alive(q) && !q.bastard && q.house === f.house).length;
-      add("owned", [f, c], (heirs ? 0 : 0.3) + f.drives.mercy * 0.2 + f.honour * 0.15 + warmth(s, f, c) * 0.25 - (spouseOf(s, f) ? 0.14 : 0) - (dad && alive(dad) ? 0.12 : 0) + (f.id === s.monarch ? 0.06 : 0) - 0.08, 6.2, [x.event], () => {
+      add("owned", [f, c], (heirs ? 0 : 0.3) + f.drives.mercy * 0.2 + f.honour * 0.15 + warmth(s, f, c) * 0.25 - (spouseOf(s, f) ? 0.14 : 0) - (dad && alive(dad) ? 0.12 : 0) + (f.id === s.monarch ? 0.06 : 0) + 0.04, 6.2, [x.event], () => {
         const e = emit(s, "owned", { who: [f, c], houses: [f.house, c.house], causes: [x.event], heat: 6.2, text: say(s, ["{0} stands up at supper and says that {1} is his child.", "{0} gives {1} his own ring, in front of everyone who matters. {1} is his child."]) });
         unmask(s, x, e, f);
         if (!e.was) return;
@@ -334,7 +334,7 @@ export function bloodlines(s: Realm, add: Add) {
       });
     }
     // The man who raised them has had enough.
-    if (here(dad) && knows(dad) && c.id !== s.monarch) add("reveal", [dad, c, f], 0.1 + dad.drives.temper * 0.35 - dad.drives.mercy * 0.25 - warmth(s, dad, c) * 0.4 + (alive(m) ? 0 : 0.08), 7, [x.event], () => {
+    if (here(dad) && knows(dad) && c.id !== s.monarch) add("reveal", [dad, c, f], 0.2 + dad.drives.temper * 0.4 - dad.drives.mercy * 0.25 - warmth(s, dad, c) * 0.4 + (alive(m) ? 0 : 0.08), 7, [x.event], () => {
       const e = emit(s, "reveal", { who: [dad, c, f], houses: [dad.house], causes: [x.event, bond(s, dad.id, c.id, "grudge")?.cause], heat: 7, title: "A question of blood", text: say(s, ["{0} says it at last, in front of everyone: {1} is {2}'s child.", "{0} strikes {1}'s name from the family book, and writes in {2}'s."]) });
       unmask(s, x, e, dad);
       addBond(s, c.id, dad.id, "grudge", 0.5, e.id);
