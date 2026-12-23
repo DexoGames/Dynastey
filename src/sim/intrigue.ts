@@ -131,9 +131,9 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     if (u.end !== null || s.t - u.start < 8) continue;
     const a = P(s, u.a), b = P(s, u.b);
     if (a.house === b.house || a.standing !== "free" || b.standing !== "free" || !leadsOrWill(s, a) || !leadsOrWill(s, b)) continue;
-    const child = childrenOf(s, a.id).find((c) => alive(c) && isParent(b, c) && !c.bastard);
+    const child = childrenOf(s, a.id).find((c) => alive(c) && isParent(b, c) && !c.bastard && ageOf(s, c) > 3);
     const A = H(s, a.house), B = H(s, b.house);
-    if (!child || A.power < 14 || B.power < 14) continue;
+    if (!child || A.power < 24 || B.power < 24 || s.t - Math.max(A.founded, B.founded) < 12 * 14) continue;
     const keepsA = king?.house !== B.id && (king?.house === A.id || child.house === A.id || A.power >= B.power);
     add("unite", [a, b, child], 0.42 + u.love * 0.2 + (a.drives.ambition + b.drives.ambition) * 0.14 + houseRel(s, A.id, B.id) * 0.12, 7.2, [u.event], () =>
       keepsA ? unite(s, A.id, B.id, a, b, [u.event], child) : unite(s, B.id, A.id, b, a, [u.event], child));
@@ -141,7 +141,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
 
   // ---- claims ----------------------------------------------------------------------
 
-  if (king && !war && !threadsOf(s, "claim").length && !since("challenge", 12 * 7)) {
+  if (king && !war && !threadsOf(s, "claim").length && !since("challenge", 12 * 9)) {
     const list = claimants(s, king, line);
     const boy = ageOf(s, king) < 16;
     for (const { p, c } of list) {

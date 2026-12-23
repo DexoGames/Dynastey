@@ -30,11 +30,11 @@ export function born(s: Realm, a: Person, b: Person): Drives {
   for (const k of DRIVES) {
     const from = chance(s, 0.5) ? a : b;
     // What is inherited is what the parent was born with, not what life made of them.
-    d[k] = clamp(from.nature[k] * 0.62 + (0.5 + (rnd(s) + rnd(s) - 1) * 0.5) * 0.38);
+    d[k] = clamp(0.5 + (from.nature[k] - 0.5) * 0.74 + (rnd(s) + rnd(s) - 1) * 0.17);
   }
-  if (chance(s, 0.62)) jolt(s, d, pick(s, DRIVES), range(s, 0.15, 0.34) * (chance(s, 0.5) ? 1 : -1));
+  for (let i = 0; i < (chance(s, 0.45) ? 2 : 1); i++) jolt(s, d, pick(s, DRIVES), range(s, 0.18, 0.4) * (chance(s, 0.5) ? 1 : -1));
   // Now and then somebody arrives who is like nobody at all.
-  if (chance(s, 0.13)) for (const k of [pick(s, DRIVES), pick(s, DRIVES)]) d[k] = d[k] > 0.5 ? range(s, 0.04, 0.16) : range(s, 0.84, 0.96);
+  if (chance(s, 0.2)) for (const k of [pick(s, DRIVES), pick(s, DRIVES)]) d[k] = d[k] > 0.5 ? range(s, 0.04, 0.16) : range(s, 0.84, 0.96);
   return d;
 }
 
@@ -66,21 +66,23 @@ export function upbringing(s: Realm) {
       for (const k of DRIVES) {
         const strong = Math.abs(p.drives[k] - 0.5) * 2;
         if (strong < 0.2) continue;
-        const moved = fond > -0.05 ? pullTo(c, k, p.drives[k], 0.085 * soft * warmth * strong * (0.6 + fond)) : pullTo(c, k, 1 - p.drives[k], 0.07 * soft * strong * -fond * 2);
+        const moved = fond > -0.05 ? pullTo(c, k, p.drives[k], 0.05 * soft * warmth * strong * (0.6 + fond)) : pullTo(c, k, 1 - p.drives[k], 0.06 * soft * strong * -fond * 2);
         if (Math.abs(moved) > 0.002) learn(c, p.id, k, moved);
       }
       // Harsh hands are remembered.
       if (p.drives.mercy < 0.25 && p.drives.temper > 0.6 && chance(s, 0.14)) addBond(s, c.id, p.id, "grudge", 0.22, s.log.length - 1);
     }
     const ways = H(s, away ? c.ward! : c.house).ways;
-    for (const k of DRIVES) pullTo(c, k, ways[k], 0.028 * soft * Math.abs(ways[k] - 0.5) * 2);
+    for (const k of DRIVES) pullTo(c, k, ways[k], 0.02 * soft * Math.abs(ways[k] - 0.5) * 2);
   }
+  // Time wears the marks down. People drift back towards who they always were.
+  if (s.t % 12 === 6) for (const p of living(s)) if (p.grown) for (const k of DRIVES) p.drives[k] += (p.nature[k] - p.drives[k]) * 0.018;
   if (s.t % 12 === 0) for (const h of livingHouses(s)) {
     const head = headOf(s, h.id), us = living(s).filter((p) => p.house === h.id && adult(s, p));
     if (!us.length) continue;
     for (const k of DRIVES) {
       const mean = us.reduce((n, p) => n + p.drives[k], 0) / us.length, lead = head ? head.drives[k] : mean;
-      h.ways[k] = clamp(h.ways[k] + ((mean + lead) / 2 - h.ways[k]) * 0.022);
+      h.ways[k] = clamp(h.ways[k] + (0.5 + ((mean + lead) / 2 - 0.5) * 1.5 - h.ways[k]) * 0.025);
     }
   }
 }
@@ -100,6 +102,7 @@ const MARKS: Partial<Record<EventType, Mark[]>> = {
   jail: [{ temper: 0.08, mercy: -0.07, vigour: -0.08 }], exile: [{ valour: 0.07, ambition: 0.08, mercy: -0.05 }], pardon: [{ mercy: 0.03 }, { mercy: 0.08 }],
   maimed: [{ valour: -0.08, charm: -0.05, temper: 0.06 }], duel: [{ valour: 0.04 }, { valour: 0.03 }], battle: [{ valour: 0.03, mercy: -0.02 }, { valour: -0.02, temper: 0.03 }],
   warend: [{ ambition: 0.05, mercy: -0.03 }, { ambition: -0.1, faith: 0.08 }], disinherit: [{}, { temper: 0.1, ambition: 0.07 }], deposed: [{ faith: 0.1, ambition: -0.06 }, { ambition: 0.05 }],
+  birth: [{}, { mercy: 0.04, temper: -0.05, ambition: 0.02 }, { mercy: 0.03, temper: -0.03, valour: -0.02 }], wedding: [{ temper: -0.03 }, { temper: -0.03 }],
   recover: [{ faith: 0.12, mercy: 0.08 }], haunt: [{ faith: 0.08, vigour: -0.05 }], confess: [{ faith: 0.1, mercy: 0.06 }], betray: [{ guile: 0.05 }, { mercy: -0.06, guile: 0.05 }],
   oathbreak: [{ guile: 0.05 }, { guile: 0.06, mercy: -0.04 }], favoured: [{}, { ambition: 0.03 }, { ambition: 0.05, temper: 0.04 }], friends: [{ mercy: 0.04 }, { mercy: 0.04 }], tourney: [{ valour: 0.04, charm: 0.04 }, { valour: -0.03 }],
   reveal: [{}, { temper: 0.06, charm: -0.05 }], usurp: [{ guile: 0.05, mercy: -0.06 }, { temper: 0.08, ambition: 0.08 }], abdicate: [{ temper: -0.15, ambition: -0.1 }],
@@ -119,7 +122,7 @@ export function feel(s: Realm, e: Happening) {
     const fond = opinion(s, q, dead) / 100;
     if (fond < 0.12) continue;
     const by = dead.killer !== undefined, v = fond * (ageOf(s, q) < 18 ? 0.26 : 0.17) * (by ? 1.3 : 0.7);
-    scar(s, q, by && q.drives.temper > 0.45 ? { temper: v, mercy: -v, ambition: v * 0.4 } : q.drives.faith > 0.5 ? { faith: v, passion: -v * 0.4 } : q.drives.valour < 0.45 ? { valour: -v * 0.7, guile: v * 0.8 } : { passion: -v * 0.8, temper: v * 0.4 }, e.id);
+    scar(s, q, by && q.drives.temper > 0.45 ? { temper: v * 0.8, mercy: -v * 0.7, ambition: v * 0.4 } : q.drives.faith > 0.5 ? { faith: v, passion: -v * 0.4 } : q.drives.valour < 0.45 ? { valour: -v * 0.7, guile: v * 0.8 } : { passion: -v * 0.8, temper: v * 0.4 }, e.id);
   }
 }
 
