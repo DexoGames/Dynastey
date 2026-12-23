@@ -8,7 +8,7 @@ import type { Stage } from "./stage/stage";
  * millisecond; the player holds the results back and reveals them one beat at a
  * time, so nobody sees a crown move before they have seen the last head fall.
  */
-export const SPEEDS = [1, 2, 4] as const;
+export const SPEEDS = [1, 3, 8] as const;
 export const SPAN = 250 * 12;
 const MONTH = 0.15;
 
@@ -74,7 +74,7 @@ export class Player {
     if (this.left > 0) {
       this.left -= dt * this.speed;
       if (this.left > 0) return;
-      if (!this.queue.length && this.now) { this.now = null; this.settle(); this.changed(); }
+      if (!this.queue.length && this.now) { this.now = null; this.stage.covered = 0; this.settle(); this.changed(); }
     }
     if (this.queue.length) { this.tell(this.queue.shift()!); return; }
     this.month += dt * this.speed;

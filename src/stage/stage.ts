@@ -64,6 +64,8 @@ export class Stage {
   clock = 0;
   /** Smoothly advancing month, so the present glides rather than ticks. */
   month = 0;
+  /** How much of the bottom a caption card is covering right now. */
+  covered = 0;
   inset = { top: 130, bottom: 110, left: 30, right: 30 };
   private sprites = new Map<string, HTMLCanvasElement>();
   private raf = 0;
@@ -123,8 +125,8 @@ export class Stage {
     this.overview();
     Object.assign(this.cam, this.camTo);
     // Curtain up: each generation arrives a beat after the last.
-    [...this.nodes.values()].sort((a, b) => a.ty - b.ty).forEach((n, i) => { n.scale = -0.4 - i * 0.16; });
-    for (const k of this.grown.keys()) this.grown.set(k, -0.4 - Math.max(0, -(this.nodes.get(k)?.scale ?? 0)) * 0.8);
+    [...this.nodes.values()].sort((a, b) => a.ty - b.ty).forEach((n, i) => { n.scale = -0.2 - i * 0.09; });
+    for (const k of this.grown.keys()) this.grown.set(k, -0.2 - Math.max(0, -(this.nodes.get(k)?.scale ?? 0)) * 0.8);
   }
 
   // ---- keeping up with the realm -------------------------------------------
@@ -213,6 +215,7 @@ export class Stage {
   }
   play(e: Happening, secs: number) {
     const ids = e.who.filter((id) => this.nodes.has(id) || this.layout?.spots.has(id));
+    this.covered = e.heat >= 6.4 || e.title ? (this.w < 700 ? 40 : 62) : 0;
     perform(this, e, secs);
     if (ids.length) this.attention = { ids: ids.slice(0, 2), until: this.now + secs * 0.9 };
     if (e.heat >= 4.3 && ids.length && secs > 0.55) this.shot = { ids: ids.slice(0, 3), until: this.now + secs + 0.5, z: e.heat > 7 ? 1.4 : 1.12 };
@@ -223,7 +226,7 @@ export class Stage {
   private fit(pts: Pt[], maxZ: number, minZ: number, pad: number) {
     const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad;
     const y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad * 1.15;
-    const i = this.inset, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
+    const i = { ...this.inset, bottom: this.inset.bottom + this.covered }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
     const z = clamp(Math.min(vw / (x2 - x1), vh / (y2 - y1)), minZ, maxZ);
     return { x: (x1 + x2) / 2 - (i.left - i.right) / 2 / z, y: (y1 + y2) / 2 - (i.top - i.bottom) / 2 / z, z };
   }
@@ -703,11 +706,18 @@ export class Stage {
     }
   }
 
+  /** Anything sliding up behind the hanging banners fades, so the two never read as one. */
+  private hang = { x: 0, y: 0 };
+  private clear(p: Pt, r: number) {
+    const x = (p.x - r - this.cam.x) * this.cam.z + this.w / 2, y = (p.y - r - this.cam.y) * this.cam.z + this.h / 2;
+    return x > this.hang.x ? 1 : clamp((y - this.hang.y + 50) / 60, 0.1, 1);
+  }
+
   private drawCrest(c: C, o: Crest, dark: number) {
     if (o.scale <= 0.01) return;
     const s = this.realm!, h = H(s, o.id), col = HOUSE_COLOURS[h.color];
     c.save();
-    c.globalAlpha = this.house === null || this.house === o.id ? 1 : 0.35;
+    c.globalAlpha = (this.house === null || this.house === o.id ? 1 : 0.35) * this.clear(o, 60);
     c.translate(o.x, o.y);
     c.rotate(o.rot);
     c.scale(o.scale * 0.84, o.scale * 0.84);
@@ -769,6 +779,31 @@ export class Stage {
     return v;
   }
 
+  /** The same portrait, carved: grey is baked in once, because live canvas filters are slow and Safari has none. */
+  private carved(f: Face, id: Id): HTMLCanvasElement {
+    const key = `${id}|stone|${Math.floor(f.age)}|${f.colour.main}`;
+    let v = this.sprites.get(key);
+    if (v) { this.sprites.delete(key); this.sprites.set(key, v); return v; }
+    const src = this.sprite({ ...f, expr: "dead" }, id);
+    v = document.createElement("canvas");
+    v.width = v.height = src.width;
+    const c = v.getContext("2d")!;
+    c.drawImage(src, 0, 0);
+    c.save();
+    c.scale(src.width / 100, src.width / 100);
+    drawEyes(c, { ...f, expr: "dead" }, 0, 0, 1);
+    c.restore();
+    c.globalCompositeOperation = "saturation";
+    c.globalAlpha = 0.93;
+    c.fillStyle = "#808080";
+    c.fillRect(0, 0, v.width, v.height);
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 0.14;
+    c.fillRect(0, 0, v.width, v.height);
+    this.sprites.set(key, v);
+    return v;
+  }
+
   private mind(p: Person): Expr {
     const s = this.realm!;
     if (p.standing === "jail") return "grief";
@@ -796,7 +831,7 @@ export class Stage {
     const bob = this.fx.calm || gone ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3;
     c.save();
     const focus = this.house === null || p.house === this.house;
-    c.globalAlpha = n.alpha * (focus ? 1 : 0.25) * (1 - n.stone * 0.22);
+    c.globalAlpha = n.alpha * (focus ? 1 : 0.25) * (1 - n.stone * 0.22) * this.clear(n, 40);
     c.translate(n.x, n.y + bob);
     c.rotate(n.rot);
     const sc = n.scale * (1 - n.stone * 0.14) * (this.hover === n.id || this.selected === n.id ? 1.07 : 1);
@@ -810,14 +845,16 @@ export class Stage {
     if (n.split > 0) this.drawSplit(c, img, f, n, r, size);
     else {
       c.save();
-      if (n.stone > 0.05) c.filter = `grayscale(${Math.round(n.stone * 92)}%) contrast(${100 - Math.round(n.stone * 12)}%)`;
-      c.drawImage(img, -r, -r, size, size);
-      c.filter = "none";
-      c.beginPath(); c.rect(-r, -r, size, size); c.clip();
-      c.translate(-r, -r);
-      c.scale(size / 100, size / 100);
-      const b = n.blinkAt < 0 ? 1 : 0;
-      drawEyes(c, f, n.gx, n.gy, b);
+      if (n.stone < 0.97) {
+        c.save();
+        c.drawImage(img, -r, -r, size, size);
+        c.beginPath(); c.rect(-r, -r, size, size); c.clip();
+        c.translate(-r, -r);
+        c.scale(size / 100, size / 100);
+        drawEyes(c, f, n.gx, n.gy, n.blinkAt < 0 ? 1 : 0);
+        c.restore();
+      }
+      if (n.stone > 0.03) { c.globalAlpha *= clamp(n.stone * 1.03); c.drawImage(this.carved(f, n.id), -r, -r, size, size); }
       c.restore();
     }
     if (n.bars > 0.02) {
@@ -845,7 +882,6 @@ export class Stage {
     this.badges(c, p, n, r, gone);
     c.restore();
 
-    if (n.ghost > 0) { c.save(); c.globalAlpha = Math.sin(Math.min(1, n.ghost) * Math.PI) * 0.55; c.translate(n.x, n.y); c.restore(); }
   }
 
   private rays(c: C, r: number) {
@@ -1098,7 +1134,9 @@ export class Stage {
   /** How long a banner hangs is how strong the house is. */
   private drawBanners(c: C, s: Realm, dark: number) {
     void s;
-    for (const b of this.banners()) {
+    const hung = this.banners();
+    this.hang = { x: hung.length ? hung[hung.length - 1].x + hung[0].w + 14 : 0, y: Math.max(0, ...hung.map((b) => b.len)) + 14 };
+    for (const b of hung) {
       const col = HOUSE_COLOURS[b.h.color], key = `${b.h.id}`;
       let sp = this.bannerSprites.get(key);
       if (!sp) {
