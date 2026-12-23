@@ -1,0 +1,168 @@
+import {
+  addBond, addThread, adult, ageOf, alive, dropThread, emit, H, headOf, houseRel, living, livingHouses, opinion, P, shiftRel, threadsOf,
+} from "./realm";
+import { chance, clamp, int, pick, range } from "./rng";
+import { placeName } from "./names";
+import { apply, crown, kill, say, type Fate } from "./acts";
+import type { Id, Person, Realm, ThreadOf, WarReason, WarSide } from "./types";
+
+type War = ThreadOf<"war">;
+
+/** Every house picks a side according to who its head can stand. */
+export function startWar(s: Realm, reason: WarReason, claimants: Person[], causes: (Id | null)[]): War {
+  const sides: WarSide[] = claimants.map((c) => ({ claimant: c.id, houses: [], str: 0, start: 0 }));
+  for (const h of livingHouses(s)) {
+    const own = claimants.findIndex((c) => c.house === h.id);
+    const head = headOf(s, h.id);
+    let best = own;
+    if (own >= 0 && claimants.filter((c) => c.house === h.id).length > 1) best = 0;
+    if (own < 0) {
+      if (!head) continue;
+      const likes = claimants.map((c) => opinion(s, head, c) + houseRel(s, h.id, c.house) * 40 + range(s, -15, 15));
+      best = likes.indexOf(Math.max(...likes));
+      if (likes[best] < -12 && head.drives.valour < 0.6) continue; // sits it out
+    }
+    sides[best].houses.push(h.id);
+  }
+  sides.forEach((x, i) => {
+    const c = claimants[i];
+    x.str = x.start = 22 + x.houses.reduce((n, h) => n + H(s, h).power * (h === c.house ? 0.9 : 0.55), 0) + c.drives.valour * 14 + c.drives.charm * 8 + (i === 0 ? 8 : 0) - (adult(s, c) ? 0 : 6);
+  });
+  const names = claimants.map((_, i) => `{${i}}`);
+  const list = names.length > 2 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names.join(" and ");
+  const e = emit(s, "war", {
+    who: claimants, houses: claimants.map((c) => c.house), causes, heat: 9,
+    title: reason === "succession" ? (claimants.length > 2 ? "Three claims, one crown" : "Two claims, one crown") : "The realm is at war",
+    text: reason === "succession"
+      ? say(s, [`${list} all want the crown. It only fits one head.`.replace(" all ", names.length > 2 ? " all " : " both "), `The throne is empty, and ${list} have each sat down on it.`])
+      : reason === "rebellion" ? "{1} raises an army against {0}."
+      : reason === "return" ? "{1} lands with hired swords to take the crown from {0}."
+      : "{1} marches on {0} under a dead name.",
+  });
+  s.director.phase = "peak";
+  s.director.until = s.t + 30;
+  s.director.used.war = (s.director.used.war ?? 0) + 1.6;
+  return addThread(s, { kind: "war", name: "", reason, sides, next: s.t + int(s, 2, 4), rounds: 0, cause: e.id }) as War;
+}
+
+export function tickWar(s: Realm, w: War) {
+  if (s.t < w.next) return;
+  w.next = s.t + int(s, 3, 6);
+  w.rounds++;
+  const sorted = [...w.sides].sort((a, b) => b.str - a.str);
+  // With three claimants the weakest two do not always do the sensible thing.
+  const [x, y] = sorted.length > 2 && chance(s, 0.4) ? [sorted[1], sorted[2]] : [sorted[0], sorted[1]];
+
+  if (chance(s, 0.2)) {
+    for (const from of w.sides) for (const h of from.houses) {
+      if (h === P(s, from.claimant).house) continue;
+      const head = headOf(s, h);
+      const to = w.sides.find((z) => z !== from);
+      if (!head || !to) continue;
+      const lead = P(s, to.claimant);
+      if (opinion(s, head, lead) + head.drives.guile * 40 + (to.str > from.str ? 15 : -10) > opinion(s, head, P(s, from.claimant)) + 25) {
+        from.houses = from.houses.filter((q) => q !== h);
+        to.houses.push(h);
+        const d = H(s, h).power * 0.5;
+        from.str = Math.max(4, from.str - d);
+        to.str += d;
+        const e = emit(s, "betray", { who: [head, P(s, from.claimant), lead], houses: [h], causes: [w.cause], heat: 6.5, text: say(s, ["{0} changes sides on the eve of battle, taking {h0} from {1} to {2}.", "{h0} was with {1} at breakfast. By supper {0} is dining with {2}."]) });
+        addBond(s, from.claimant, head.id, "grudge", 0.7, e.id);
+        shiftRel(s, h, P(s, from.claimant).house, -0.4);
+        return;
+      }
+    }
+  }
+
+  const A = P(s, x.claimant);
+  const B = P(s, y.claimant);
+  const xWins = chance(s, x.str ** 1.3 / (x.str ** 1.3 + y.str ** 1.3));
+  const [win, lose, W, L] = xWins ? [x, y, A, B] : [y, x, B, A];
+  const loss = range(s, 0.22, 0.5);
+  lose.str *= 1 - loss;
+  win.str *= 1 - loss * 0.3;
+  const place = placeName(s);
+  const e = emit(s, "battle", {
+    who: [W, L], houses: [W.house, L.house], causes: [w.cause], heat: 6.5, title: `The Battle of ${place}`,
+    text: say(s, [
+      `At ${place}, {0}'s army breaks {1}'s.`, `{0} wins at ${place}. The river ran the wrong colour for a week.`,
+      `Fog at ${place}. {0} attacks through it, and {1} loses half {his1} men.`, `{1} holds the hill at ${place} until noon. {0} takes it by dusk.`,
+    ]),
+  });
+  s.director.until = s.t + 14;
+  const fighters = (side: WarSide) =>
+    living(s).filter((p) => p.standing === "free" && ageOf(s, p) >= 18 && ageOf(s, p) < 65 && side.houses.includes(p.house) && (p.drives.valour > 0.45 || p.id === side.claimant));
+  const atRisk = [...fighters(lose), ...fighters(lose), ...fighters(win)];
+  if (atRisk.length && chance(s, 0.5)) {
+    const v = pick(s, atRisk);
+    const by = pick(s, [...fighters(lose.houses.includes(v.house) ? win : lose), lose.houses.includes(v.house) ? W : L]);
+    if (by && by.id !== v.id) {
+      if (chance(s, 0.62)) kill(s, v, "battle", { killer: by, causes: [e.id], text: say(s, [`{1} kills {0} at ${place}.`, `{0} falls at ${place}, with {1} standing over {him0}.`]) });
+      else {
+        v.scar = true;
+        emit(s, "maimed", { who: [v, by], causes: [e.id], heat: 3.2, text: `{0} comes home from ${place} with a scar and {1}'s name to go with it.` });
+        addBond(s, v.id, by.id, "grudge", 0.4, e.id);
+      }
+    }
+  }
+  if (!s.threads.includes(w)) return;
+  const strong = Math.max(...w.sides.map((z) => z.str));
+  for (const z of [...w.sides]) if (z.str < strong * 0.3 && w.sides.length > 1) fallOut(s, w, z, e.id);
+  if (s.threads.includes(w) && w.rounds > 7) fallOut(s, w, [...w.sides].sort((a, b) => a.str - b.str)[0], e.id);
+}
+
+/** A side collapses. If only one is left, that is the answer. */
+function fallOut(s: Realm, w: War, side: WarSide, cause: Id) {
+  w.sides = w.sides.filter((z) => z !== side);
+  const loser = P(s, side.claimant);
+  if (w.sides.length > 1) {
+    w.sides[0].str += side.str * 0.4;
+    emit(s, "warend", { who: [loser], causes: [cause], heat: 5, text: "{0} is out of the fight, though not out of grievances." });
+    return;
+  }
+  settle(s, w, w.sides[0], [side, ...[]], cause);
+}
+
+function settle(s: Realm, w: War, won: WarSide, lost: WarSide[], cause: Id) {
+  dropThread(s, w);
+  const W = P(s, won.claimant);
+  const years = Math.max(1, Math.round((s.t - w.start) / 12));
+  const e = emit(s, "warend", {
+    who: [W, ...lost.map((l) => l.claimant)], houses: [W.house], causes: [w.cause, cause], heat: 7.5,
+    text: say(s, [`The war is over after ${years} ${years === 1 ? "year" : "years"}. {0} has won it.`, `{0} has won. Of the ${years} ${years === 1 ? "year" : "years"} it took, nobody wishes to speak.`]),
+  });
+  for (const h of won.houses) H(s, h).power = clamp(H(s, h).power + 8, 0, 100);
+  for (const l of lost) for (const h of l.houses) {
+    H(s, h).power = clamp(H(s, h).power - 16, 6, 100);
+    shiftRel(s, h, W.house, -0.25);
+  }
+  if (s.monarch !== W.id) crown(s, W, "war", [e.id]);
+  for (const l of lost) {
+    const L = P(s, l.claimant);
+    if (!alive(L) || L.id === s.monarch) continue;
+    const m = W.drives.mercy - W.drives.temper * 0.4 + opinion(s, W, L) / 160 + range(s, -0.2, 0.2);
+    const fate: Fate = !adult(s, L) ? "exile" : m < 0.12 ? "execute" : m < 0.3 ? "jail" : m < 0.5 ? "exile" : m < 0.62 ? "cloister" : "pardon";
+    apply(s, W, L, fate, e.id, fate === "pardon" ? "" : "for losing");
+  }
+  s.director.phase = "fallout";
+  s.director.phaseStart = s.t;
+  s.director.until = s.t + int(s, 14, 30);
+}
+
+/** Called on every death: a cause can outlive its claimant only if somebody inherits it. */
+export function claimantFell(s: Realm, p: Person, cause: Id) {
+  for (const w of threadsOf(s, "war")) {
+    const side = w.sides.find((z) => z.claimant === p.id);
+    if (!side) continue;
+    const kid = s.people.filter((q) => (q.father === p.id || q.mother === p.id) && alive(q) && adult(s, q) && q.standing === "free" && !w.sides.some((z) => z.claimant === q.id))
+      .sort((a, b) => a.born - b.born)[0];
+    if (kid && kid.drives.ambition + kid.drives.valour > 0.9 && s.monarch !== null) {
+      side.claimant = kid.id;
+      side.str *= 0.85;
+      emit(s, "betray", { who: [kid, p], houses: [kid.house], causes: [cause], heat: 6, text: "{0} picks up {1}'s banner and carries on the war." });
+      continue;
+    }
+    w.sides = w.sides.filter((z) => z !== side);
+    if (w.sides.length === 1) settle(s, w, w.sides[0], [], cause);
+  }
+}
