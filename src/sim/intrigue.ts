@@ -92,7 +92,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     const mother = P(s, c.mother), hint = s.log.filter((e) => (e.type === "affair" || e.type === "exposed") && e.who.includes(mother.id)).pop()?.id;
     add("rumour", [z.q, c, mother], z.v - 0.12, 5, [hint, g(z.q, c)?.cause], () => {
       c.doubt = clamp(c.doubt + 0.24 + odd * 0.3);
-      const e = emit(s, "rumour", { who: [z.q, c, mother], houses: [c.house], causes: [hint, g(z.q, c)?.cause], heat: 5, text: say(s, odd > 0.3 ? ["{0} points out that {1} looks nothing like {his1} father.", "{0} stands under the old king's portrait and asks where {1} got that nose."] : ["{0} says {1} is another man's child. There is no proof.", "{0} spreads a story about {2} and a stable boy."]) });
+      const e = emit(s, "rumour", { who: [z.q, c, mother], houses: [c.house], causes: [hint, g(z.q, c)?.cause], heat: 5, text: say(s, odd > 0.3 ? ["{0} points out that {1} looks nothing like {his1} father.", "{0} stands under the old king's portrait and asks where {1} got that nose."] : ["{0} says {1} is another man's child. There is no proof.", "{0} spreads a story about {2} and a musician."]) });
       addBond(s, c.id, z.q.id, "grudge", 0.5, e.id);
       if (alive(mother)) addBond(s, mother.id, z.q.id, "grudge", 0.5, e.id);
     });
@@ -152,7 +152,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     }
     // Some would rather own a monarch than be one.
     for (const y of lordsOf(s, king.house)) {
-      const hate = -opinion(s, y, king) / 100, mine = list.filter((x) => x.p.id !== y.id && !x.p.crowned === !x.p.crowned && opinion(s, y, x.p) > -12).sort((a, b) => b.c.str + opinion(s, y, b.p) / 200 - a.c.str - opinion(s, y, a.p) / 200)[0];
+      const hate = -opinion(s, y, king) / 100, mine = list.filter((x) => x.p.id !== y.id && opinion(s, y, x.p) > -12).sort((a, b) => b.c.str + opinion(s, y, b.p) / 200 - a.c.str - opinion(s, y, a.p) / 200)[0];
       if (!mine || H(s, y.house).power < 34 || (hate < 0.05 && !boy)) continue;
       add("claim", [mine.p, king, y], y.drives.ambition * 0.4 + y.drives.guile * 0.2 + hate * 0.5 + mine.c.str * 0.3 - 0.28 - (held(s, y, king.house) ? 0.2 : 0), 6, [g(y, king)?.cause], () => press(s, mine.p, king, mine.c, y, [g(y, king)?.cause]));
     }
@@ -223,7 +223,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     });
   }
   const f = s.feast;
-  if (f && s.t > f.event * 0) for (const x of adults) {
+  if (f) for (const x of adults) {
     if (x.house !== P(s, f.host).house) continue;
     if (x.id !== f.host && headOf(s, x.house)?.id !== x.id) continue;
     for (const id of f.guests) {

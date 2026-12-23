@@ -5,6 +5,10 @@ import {
 import { chance, clamp, hash, pick, range } from "./rng";
 import { lineOfSuccession } from "./succession";
 import { startWar, claimantFell } from "./war";
+import { nameRight, passOn } from "./houses";
+import { bequeath, betrothed, forswear, jilt, sworn } from "./vows";
+import { claimOf } from "./claims";
+import { gather } from "./intrigue";
 import type { DeathHow, EventType, Happening, Id, Person, Realm, Secret } from "./types";
 
 /** Choose a phrasing without disturbing the simulation's dice. */
@@ -26,23 +30,23 @@ export function stake(s: Realm, id: Id, line = lineOfSuccession(s)): number {
 }
 
 const DEATHS: Record<DeathHow, string[]> = {
-  age: ["{0} died in bed, which in this family counts as an achievement.", "{0} went to sleep and declined to wake.", "Old age took {0} before anyone else could.", "{0} died of being old, surrounded by people asking about the will."],
-  illness: ["The fever finished {0}.", "{0} died of a cough three physicians had called nothing.", "The leeches did not save {0}. The leeches are fine.", "{0} wasted away behind a closed door."],
-  plague: ["The plague came for {0}.", "{0} went into the plague pit with a crowned head and a common blanket.", "{0} nursed the sick, then joined them."],
-  childbirth: ["{0} died bringing a child into this family.", "{0} did not survive the birth."],
-  poison: ["{0} raised a cup and never put it down.", "{0} complained that the wine tasted of almonds."],
-  dagger: ["{0} was found with a dagger where no dagger should be.", "{0} was stabbed on the back stairs."],
-  fall: ["{0} fell from the tower. {He0} had never liked heights.", "{0} went out of a window. The window was shut at the time."],
-  hunt: ["{0} rode out hunting and was carried back.", "A boar got the better of {0}.", "{0} was struck by an arrow meant for a stag, allegedly."],
-  axe: ["{0} knelt at the block."],
-  battle: ["{0} was cut down in the fighting."],
-  duel: ["{0} died in the duel."],
-  tourney: ["A splinter from a lance went through {0}'s visor.", "{0} was unhorsed at the tourney and did not get up."],
-  pie: ["{0} choked on a pie. The cook has left the country.", "{0} died in a contest involving eels."],
-  drown: ["{0}'s ship went down in calm water.", "{0} drowned crossing a river {he0} had crossed a hundred times."],
-  vanished: ["{0}'s ship never came home. No body was found.", "{0} walked into the woods and was not seen again."],
-  goose: ["{0} was killed by a goose. The chronicler asked twice.", "{0} was thrown from a horse frightened by a goose."],
-  bath: ["{0} slipped in the bath, a thing {he0} took once a year."],
+  age: ["{0} dies of old age.", "{0} dies in bed, against the odds.", "{0} goes to sleep and does not wake.", "{0} dies old, with the family asking about the will."],
+  illness: ["{0} dies of the fever.", "{0} dies of a cough the doctors called nothing.", "The leeches do not save {0}."],
+  plague: ["The plague takes {0}.", "{0} dies of plague.", "{0} nursed the sick, then joined them."],
+  childbirth: ["{0} dies in childbirth.", "{0} does not survive the birth."],
+  poison: ["{0} is poisoned.", "{0} says the wine tastes of almonds, and dies."],
+  dagger: ["{0} is found stabbed.", "{0} is stabbed on the back stairs."],
+  fall: ["{0} falls from the tower.", "{0} goes out of a window. It was shut."],
+  hunt: ["{0} goes hunting and is carried home.", "A boar kills {0}.", "{0} is hit by an arrow meant for a stag."],
+  axe: ["{0} is beheaded."],
+  battle: ["{0} is killed in the fighting."],
+  duel: ["{0} dies in the duel."],
+  tourney: ["{0} is killed by a splinter at the tourney.", "{0} falls at the tourney and does not get up."],
+  pie: ["{0} chokes on a pie. The cook has fled.", "{0} dies in an eel-eating contest."],
+  drown: ["{0}'s ship sinks in calm water.", "{0} drowns crossing a river."],
+  vanished: ["{0}'s ship never comes home.", "{0} walks into the woods and vanishes."],
+  goose: ["{0} is killed by a goose.", "A goose frightens {0}'s horse. {0} dies."],
+  bath: ["{0} slips in the bath and dies."],
 };
 
 export interface KillOpts { killer?: Person | null; secret?: boolean; causes?: (Id | null | undefined)[]; text?: string; heat?: number; type?: EventType; who?: Person[] }
@@ -52,6 +56,7 @@ export function kill(s: Realm, p: Person, how: DeathHow, o: KillOpts = {}): Happ
   const st = stake(s, p.id, line);
   const killer = o.killer ?? null;
   const wasMonarch = s.monarch === p.id;
+  const wasHead = headOf(s, p.house)?.id === p.id;
   const heat = o.heat ?? Math.min(10, 2 + st * 4 + p.fame * 0.25 + (killer ? 1.5 : 0) + (wasMonarch ? 1.5 : 0));
   p.died = s.t;
   p.how = how;
@@ -79,6 +84,8 @@ export function kill(s: Realm, p: Person, how: DeathHow, o: KillOpts = {}): Happ
       if (t.by === p.id || t.victim === p.id) dropThread(s, t);
       else t.allies = t.allies.filter((x) => x !== p.id);
     } else if (t.kind === "affair" && (t.a === p.id || t.b === p.id)) dropThread(s, t);
+    else if (t.kind === "betrothal" && (t.a === p.id || t.b === p.id)) dropThread(s, t);
+    else if (t.kind === "claim" && (t.by === p.id || t.against === p.id)) dropThread(s, t);
     else if (t.kind === "pregnancy" && t.mother === p.id) dropThread(s, t);
     else if (t.kind === "illness" && t.who === p.id) dropThread(s, t);
     else if (t.kind === "regency" && t.child === p.id) dropThread(s, t);
@@ -86,23 +93,14 @@ export function kill(s: Realm, p: Person, how: DeathHow, o: KillOpts = {}): Happ
       const r = chooseRegent(s, P(s, t.child));
       if (r) {
         t.regent = r.id;
-        emit(s, "regency", { who: [r, t.child], causes: [e.id], heat: 4, text: "{0} takes over as regent for {1}." });
+        emit(s, "regency", { who: [r, t.child], causes: [e.id], heat: 4, text: "{0} is the new regent for {1}." });
       } else dropThread(s, t);
     }
   }
+  bequeath(s, p);
   if (wasMonarch) throneEmpty(s, p, e.id);
   claimantFell(s, p, e.id);
-  if (!s.people.some((q) => alive(q) && q.house === p.house) && H(s, p.house).fallen === null) {
-    H(s, p.house).fallen = s.t;
-    const years = Math.max(1, Math.round((s.t - H(s, p.house).founded) / 12));
-    emit(s, "extinct", {
-      who: [p], houses: [p.house], causes: [e.id], heat: years > 60 ? 6.5 : 5, title: `The end of ${H(s, p.house).name}`,
-      text: say(s, [
-        `With {0} gone there is nobody left called {h0}. The banner comes down after ${years} years.`,
-        `House {h0} is finished. ${years} years, and the last of them was {0}.`,
-      ]),
-    });
-  }
+  passOn(s, p, wasHead, e.id);
   return e;
 }
 
@@ -174,7 +172,7 @@ function epithetFor(s: Realm, p: Person, start: number): string {
 }
 
 /** Would they raise a banner against this heir? Character and weakness decide, not the director. */
-function appetite(s: Realm, p: Person, heir: Person, rank: number): number {
+function appetite(s: Realm, p: Person, heir: Person, rank: number, line: Id[]): number {
   if (!adult(s, p) || p.standing === "cloister" || isParent(p, heir) || spouseOf(s, p)?.id === heir.id) return 0;
   const power = H(s, p.house).power / 100;
   let v = p.drives.ambition * 0.85 + p.drives.valour * 0.25 + power * 0.5 - 0.86;
@@ -183,6 +181,9 @@ function appetite(s: Realm, p: Person, heir: Person, rank: number): number {
   if (heir.standing === "jail") v += 0.15;
   v -= opinion(s, p, heir) / 260;
   if (bond(s, p.id, heir.id, "grudge")) v += 0.15;
+  // A claim is not only a place in the queue. It is a reason.
+  v += (claimOf(s, p, heir, line)?.str ?? 0) * 0.34;
+  if (sworn(s, p.id, heir.id)) v -= p.honour * 0.34;
   return v;
 }
 
@@ -207,10 +208,16 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
   if (heir) {
     const rivals = living(s)
       .filter((p) => p.id !== heir.id && (line.includes(p.id) || p.standing === "exile" || headOf(s, p.house)?.id === p.id || p.returned !== undefined))
-      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id)) - recentWar * 0.16 }))
+      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id), line) - recentWar * 0.16 - 0.05 }))
       .filter((x) => x.v > 0.08 && chance(s, 0.35 + x.v))
       .sort((a, b) => b.v - a.v);
     const bold = rivals.filter((x, i) => rivals.findIndex((y) => y.p.house === x.p.house) === i).slice(0, 2).map((x) => x.p);
+    for (const b of bold) {
+      const v = sworn(s, b.id, heir.id);
+      if (!v) continue;
+      const e = emit(s, "oathbreak", { who: [b, heir], houses: [b.house], causes: [v.event, cause], heat: 5.8, text: say(s, ["{0} swore to crown {1}. {0} has changed {his0} mind.", "{0} kneels to nobody, whatever {he0} swore to {1}."]) });
+      forswear(s, v, e.id);
+    }
     if (bold.length) startWar(s, "succession", [heir, ...bold], [cause]);
     else crown(s, heir, "heir", [cause]);
     return;
@@ -240,6 +247,7 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   p.standing = "free";
   p.bastard = false;
   p.disinherited = false;
+  p.ward = null;
   p.regnal = 1 + s.reigns.filter((r) => P(s, r.who).name === p.name && P(s, r.who).sex === p.sex).length;
   p.crowned = s.t;
   s.reigns.push({ who: p.id, house: p.house, start: s.t, end: null });
@@ -251,17 +259,17 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   const age = Math.floor(ageOf(s, p));
   const kid = age < 16;
   const text = newDynasty
-    ? say(s, ["The crown leaves [h" + oldHouse + "|" + H(s, oldHouse!).name + "] for the first time in memory. {0} makes {h0} a royal house.", "{0} is crowned, and {h0} rules. In every tavern the signs are being repainted."])
+    ? say(s, ["{0} is crowned at " + age + ". {h0} takes the throne from [h" + oldHouse + "|" + H(s, oldHouse!).name + "].", "The crown leaves [h" + oldHouse + "|" + H(s, oldHouse!).name + "]. {0} of {h0} is crowned."])
     : kid
-      ? `{0} is crowned at ${age === 0 ? "less than a year old" : age}. The crown has to be held in place.`
-      : how === "war" ? say(s, ["{0} takes the crown off the battlefield and puts it on.", "Nobody is left to object, so {0} is crowned."])
-      : say(s, [`{0} is crowned at ${age}. Everyone kneels, some more slowly than others.`, `At ${age}, {0} takes the throne.`, `The crown passes to {0}, ${age} and already tired.`, `{0} is crowned in the rain at ${age}.`]);
+      ? `{0} is crowned at ${age === 0 ? "a few months old" : age}. The crown is too big.`
+      : how === "war" ? say(s, ["{0} wins the crown.", "Nobody is left to object. {0} is crowned."])
+      : say(s, [`{0} is crowned at ${age}.`, `At ${age}, {0} takes the throne.`, `{0}, ${age}, is crowned in the rain.`, `{0} is crowned at ${age}. Not everyone kneels quickly.`]);
   const e = emit(s, "coronation", { who: [p], houses: [p.house], causes, heat: newDynasty ? 8.5 : 6.5, text, title: newDynasty ? `House ${h.name} takes the throne` : undefined });
   if (kid) {
     const r = chooseRegent(s, p);
     if (r) {
       addThread(s, { kind: "regency", regent: r.id, child: p.id, cause: e.id });
-      emit(s, "regency", { who: [r, p], causes: [e.id], heat: 4.5, text: say(s, ["{0} will rule until {1} is grown. {0} seems comfortable already.", "{0} is named regent for {1}, and moves into the good bedroom."]) });
+      emit(s, "regency", { who: [r, p], causes: [e.id], heat: 4.5, text: say(s, ["{0} will rule until {1} is grown.", "{0} is regent for {1}, and moves into the good bedroom."]) });
     }
   }
   return e;
@@ -269,21 +277,17 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
 
 // ---- marriage ------------------------------------------------------------
 
-const anchored = (s: Realm, p: Person) => s.unions.some((u) => u.a === p.id && childrenOf(s, u.a).some(alive)) ;
-const pull = (s: Realm, p: Person, line: Id[]) =>
-  (p.id === s.monarch ? 200 : 0) + (line.includes(p.id) ? 90 - line.indexOf(p.id) * 6 : 0) + H(s, p.house).power * 0.5 +
-  (s.people.filter((q) => alive(q) && q.house === p.house).length < 3 ? 40 : 0) + (p.returned !== undefined ? 10 : 0);
+/** Somebody already raising a family with one partner only starts another with a person who is not. */
+const brood = (s: Realm, p: Person) => childrenOf(s, p.id).some((c) => alive(c) || childrenOf(s, c.id).length > 0);
 
 export function canMarry(s: Realm, a: Person, b: Person): boolean {
   return alive(a) && alive(b) && a.id !== b.id && adult(s, a) && adult(s, b) && !unionOf(s, a) && !unionOf(s, b)
-    && a.standing === "free" && b.standing === "free" && !related(s, a.id, b.id) && !(anchored(s, a) && anchored(s, b));
+    && a.standing === "free" && b.standing === "free" && !related(s, a.id, b.id) && !(brood(s, a) && brood(s, b));
 }
 
 export function marry(s: Realm, x: Person, y: Person, love: number, causes: (Id | null)[], text?: string, type: EventType = "wedding"): Happening {
   const line = lineOfSuccession(s);
-  const xa = anchored(s, x);
-  const ya = anchored(s, y);
-  const xStays = xa !== ya ? xa : pull(s, x, line) >= pull(s, y, line);
+  const xStays = nameRight(s, x, line) >= nameRight(s, y, line);
   const [a, b] = xStays ? [x, y] : [y, x];
   const u = { id: s.unions.length, a: a.id, b: b.id, start: s.t, end: null, love: clamp(love), event: null as Id | null };
   s.unions.push(u);
@@ -298,11 +302,14 @@ export function marry(s: Realm, x: Person, y: Person, love: number, causes: (Id 
   const e = emit(s, type, {
     who: [a, b], houses: [a.house, b.house], causes, heat: Math.min(8, 2.2 + st * 3.6 + (type === "elope" ? 1.5 : 0)),
     text: text ?? (love > 0.6
-      ? say(s, ["{0} marries {1}. They appear to mean it.", "{0} and {1} are wed, and dance until the candles give out.", "{0} weds {1} of {h1}. Several people cry, two of them from joy."])
-      : say(s, ["{0} marries {1}, and {h0} and {h1} shake hands over their heads.", "{0} and {1} are wed. Both look at the ceiling.", "{0} marries {1} of {h1}. The dowry is handsome."])),
+      ? say(s, ["{0} marries {1}, for love.", "{0} and {1} marry, and dance all night.", "{0} marries {1} of {h1}. They seem happy."])
+      : say(s, ["{0} marries {1}. {h0} and {h1} shake hands.", "{0} and {1} marry. Both look at the ceiling.", "{0} marries {1} of {h1}. The dowry is large."])),
   });
   u.event = e.id;
   if (love > 0.55) addBond(s, a.id, b.id, "love", love, e.id), addBond(s, b.id, a.id, "love", love, e.id);
+  for (const p of [x, y]) { const t = betrothed(s, p.id); if (t) jilt(s, t, p, e.id); }
+  // The one who marries in brings the food, and the family.
+  if (st > 0.35 && !threadsOf(s, "war").length) gather(s, b.house !== s.people[s.monarch ?? a.id].house ? headOf(s, b.house) ?? b : headOf(s, a.house) ?? a, e.id, 3, false, living(s).filter((p) => p.standing === "free"));
   return e;
 }
 
@@ -319,15 +326,15 @@ export function birth(s: Realm, mother: Person, father: Person | null, trueFathe
   const e = emit(s, bastard ? "lovechild" : "birth", {
     who: [c, mother, ...(father ? [father] : [])], houses: [house], causes: [cause], heat: bastard ? 5 : r === 0 ? 5 : 1.4 + st * 2.5,
     text: bastard
-      ? father === null ? `{1} has a ${word}, {0}, and will not say whose.` : say(s, [`{1} has a ${word} by {2}. They call {him0} {0} and nobody calls it proper.`, `{0} is born on the wrong side of the blanket to {1} and {2}.`])
-      : r === 0 ? say(s, [`A ${word}, {0}, is born to {1}. The bells ring because there is an heir.`, `{0} is born, and is next in line before {he0} can hold up {his0} own head.`])
-      : say(s, [`{1} has a ${word}, {0}.`, `{0} is born to {1}.`, `A ${word} for {1}: {0}, loud and healthy.`, `{1} names {his1} new ${word} {0}.`]),
+      ? father === null ? `{1} has a ${word}, {0}, and will not name the father.` : say(s, [`{1} has a ${word} by {2}, out of wedlock: {0}.`, `{0} is born to {1} and {2}, who are not married.`])
+      : r === 0 ? say(s, [`{1} has a ${word}, {0}. The realm has an heir.`, `{0} is born, and is next in line already.`])
+      : say(s, [`{1} has a ${word}, {0}.`, `{0} is born to {1}.`, `A ${word} for {1}: {0}.`]),
   });
   if (secret) {
     addSecret(s, "bastard", c.id, c.trueFather, [mother.id, c.trueFather!], e.id);
     emit(s, "lovechild", {
       who: [c, mother, P(s, c.trueFather!)], causes: [e.id, cause], heat: 6, secret: true,
-      text: say(s, ["{0} has {2}'s eyes. Only {1} and {2} have noticed.", "{0} is not {1}'s husband's child. {2} counts the months and says nothing."]),
+      text: say(s, ["{0} is secretly {2}'s child.", "{0} has {2}'s eyes. Only {1} and {2} know why."]),
     });
   }
   return c;
@@ -364,34 +371,34 @@ export function apply(s: Realm, judge: Person, c: Person, fate: Fate, cause: Id,
     case "execute":
       kill(s, c, "axe", {
         killer: judge, causes: [cause], type: "execute", heat: Math.min(9.5, 6.5 + st * 2 + c.fame * 0.12),
-        text: say(s, [`{0} goes to the block ${why}. {1} watches from a window.`, `{1} has {0}'s head off ${why}.`, `{0} is executed ${why}, and makes a very good speech first.`]),
+        text: say(s, [`{1} has {0} executed ${why}.`, `{0} goes to the block ${why}.`]),
       });
       break;
     case "exile": {
       c.standing = "exile";
-      const e = emit(s, "exile", { who: [c, judge], houses: [c.house], causes: [cause], heat: 5 + st * 1.5, text: say(s, [`{1} banishes {0} ${why}.`, `{0} is put on a boat ${why}. {He0} looks back once, at {1}.`]) });
+      const e = emit(s, "exile", { who: [c, judge], houses: [c.house], causes: [cause], heat: 5 + st * 1.5, text: say(s, [`{1} banishes {0} ${why}.`, `{0} is put on a boat ${why}.`]) });
       addBond(s, c.id, judge.id, "grudge", 0.7, e.id);
       break;
     }
     case "jail": {
       c.standing = "jail";
-      const e = emit(s, "jail", { who: [c, judge], houses: [c.house], causes: [cause], heat: 4.6 + st * 1.5, text: say(s, [`{0} is locked in the tower ${why}.`, `{1} puts {0} in a cell with a view of the sea ${why}.`]) });
+      const e = emit(s, "jail", { who: [c, judge], houses: [c.house], causes: [cause], heat: 4.6 + st * 1.5, text: say(s, [`{0} is locked in the tower ${why}.`, `{1} jails {0} ${why}.`]) });
       addBond(s, c.id, judge.id, "grudge", 0.6, e.id);
       break;
     }
     case "cloister":
       c.standing = "cloister";
-      emit(s, "cloister", { who: [c, judge], houses: [c.house], causes: [cause], heat: 4.2 + st, text: say(s, [`{0} is sent to a cold monastery ${why}.`, `{1} makes {0} take holy vows ${why}.`]) });
+      emit(s, "cloister", { who: [c, judge], houses: [c.house], causes: [cause], heat: 4.2 + st, text: say(s, [`{0} is sent to a monastery ${why}.`, `{1} makes {0} take holy vows ${why}.`]) });
       break;
     case "pardon":
-      emit(s, "pardon", { who: [judge, c], causes: [cause], heat: 4, text: say(s, ["{0} pardons {1}, to general astonishment.", "{0} forgives {1}. {1} finds this hard to forgive."]) });
+      emit(s, "pardon", { who: [judge, c], causes: [cause], heat: 4, text: say(s, ["{0} pardons {1}.", "{0} forgives {1}, to everyone's surprise."]) });
       addBond(s, c.id, judge.id, "friend", 0.4, cause);
   }
 }
 
 export function cancelSchemes(s: Realm, p: Person) {
   s.threads = s.threads.filter((t) => !(
-    (t.kind === "plot" && t.by === p.id) || (t.kind === "affair" && (t.a === p.id || t.b === p.id)) || (t.kind === "courtship" && t.target === p.id)
+    ((t.kind === "plot" || t.kind === "claim") && t.by === p.id) || (t.kind === "affair" && (t.a === p.id || t.b === p.id)) || (t.kind === "courtship" && t.target === p.id)
   ));
   for (const t of s.threads) if (t.kind === "courtship") t.suitors = t.suitors.filter((x) => x.who !== p.id);
 }

@@ -1,17 +1,19 @@
-import { addHouse, addPerson, adult, emit, freshGenes, living, livingHouses, threadsOf } from "./realm";
+import { addHouse, addPerson, adult, emit, freshGenes, headOf, living, livingHouses, threadsOf } from "./realm";
 import { range } from "./rng";
 import { crown } from "./acts";
 import { direct, tickProphecy } from "./director";
 import { sift } from "./sifter";
 import { tickLife, tickThreads } from "./life";
 import { tickWar } from "./war";
+import { tickVows, tickWards } from "./vows";
+import { endParley } from "./intrigue";
 import { realmName } from "./names";
 import { upstart } from "./storylets";
 import type { Happening, Realm } from "./types";
 
 export function createRealm(seed: number): Realm {
   const s: Realm = {
-    seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], houses: [], unions: [], bonds: [], secrets: [], threads: [], vows: [], feast: null,
+    seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], houses: [], unions: [], bonds: [], secrets: [], threads: [], vows: [], feast: null, owed: null,
     log: [], reigns: [], sagas: [], pulse: [], rel: {}, monarch: null, law: "eldest", chosenHeir: null,
     director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100, said: {},
   };
@@ -33,10 +35,13 @@ export function createRealm(seed: number): Realm {
   addPerson(s, { house: other.id, age: range(s, 18, 24), like: brother.genes });
   upstart(s, true);
   upstart(s, true);
+  for (const h of s.houses) h.head = headOf(s, h.id)?.id ?? null;
+  royal.head = king.id;
+  other.head = consort.id;
   crown(s, king, "founding", []);
   king.crowned = 0;
   for (const p of s.people.slice(0, 5)) p.fame = 2.5;
-  emit(s, "founding", { who: [king], houses: [royal.id], heat: 5, title: s.name, text: `{0} of {h0} rules ${s.name}, and expects to be remembered for it.` });
+  emit(s, "founding", { who: [king], houses: [royal.id], heat: 5, title: s.name, text: `{0} of {h0} rules ${s.name}.` });
   return s;
 }
 
@@ -46,6 +51,9 @@ export function step(s: Realm): Happening[] {
   s.t++;
   tickLife(s);
   tickThreads(s);
+  tickVows(s);
+  tickWards(s);
+  endParley(s);
   for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
   // A realm needs people in it, and somebody on the chair.
   if (s.t % 6 === 0 && (livingHouses(s).length < 3 || living(s).length < 12)) upstart(s);

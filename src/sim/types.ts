@@ -259,6 +259,8 @@ export interface Realm {
   threads: Thread[];
   vows: Vow[];
   feast: Feast | null;
+  /** Who fought for whom in the current war, for when the bill arrives. */
+  owed: { maker: Id | null; houses: Id[][] } | null;
   log: Happening[];
   reigns: Reign[];
   sagas: Saga[];
