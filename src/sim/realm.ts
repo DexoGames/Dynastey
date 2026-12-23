@@ -1,0 +1,263 @@
+import { chance, clamp, pick, range, rnd } from "./rng";
+import { houseName, personName, roman, TONGUE_COUNT } from "./names";
+import type {
+  Bond, Drive, EventType, Genes, Happening, House, Id, Person, Realm, Sex, Thread, ThreadKind, ThreadOf, Union,
+} from "./types";
+
+export const DRIVES: Drive[] = ["ambition", "guile", "valour", "charm", "mercy", "temper", "passion", "faith", "vigour"];
+const TRAITS: Record<Drive, [string, string]> = {
+  ambition: ["Content", "Ambitious"], guile: ["Guileless", "Cunning"], valour: ["Craven", "Brave"],
+  charm: ["Awkward", "Charming"], mercy: ["Cruel", "Kind"], temper: ["Patient", "Wrathful"],
+  passion: ["Cold", "Amorous"], faith: ["Godless", "Pious"], vigour: ["Sickly", "Hardy"],
+};
+
+// ---- lookups -------------------------------------------------------------
+
+export const P = (s: Realm, id: Id) => s.people[id];
+export const H = (s: Realm, id: Id) => s.houses[id];
+export const alive = (p: Person) => p.died === null;
+export const ageOf = (s: Realm, p: Person) => ((p.died ?? s.t) - p.born) / 12;
+export const adult = (s: Realm, p: Person) => ageOf(s, p) >= 18;
+export const living = (s: Realm) => s.people.filter(alive);
+export const atCourt = (s: Realm) => s.people.filter((p) => alive(p) && p.standing === "free");
+export const unionOf = (s: Realm, p: Person): Union | null => {
+  const u = p.union === null ? null : s.unions[p.union];
+  return u && u.end === null ? u : null;
+};
+export const spouseOf = (s: Realm, p: Person): Person | null => {
+  const u = unionOf(s, p);
+  return u ? P(s, u.a === p.id ? u.b : u.a) : null;
+};
+export const childrenOf = (s: Realm, id: Id) => s.people.filter((p) => p.father === id || p.mother === id);
+export const membersOf = (s: Realm, h: Id) => s.people.filter((p) => alive(p) && p.house === h);
+export const headOf = (s: Realm, h: Id): Person | null => {
+  const m = membersOf(s, h).filter((p) => p.standing !== "cloister");
+  const m2 = m.filter((p) => p.birthHouse === h || p.crowned !== null);
+  return (m2.length ? m2 : m).sort((a, b) => (b.id === s.monarch ? 1 : 0) - (a.id === s.monarch ? 1 : 0) || a.born - b.born)[0] ?? null;
+};
+export const livingHouses = (s: Realm) => s.houses.filter((h) => h.fallen === null);
+export const threadsOf = <K extends ThreadKind>(s: Realm, k: K) => s.threads.filter((t) => t.kind === k) as ThreadOf<K>[];
+export const yearOf = (s: Realm, t = s.t) => s.startYear + Math.floor(t / 12);
+export const traitsOf = (p: Person, n = 3): { drive: Drive; high: boolean; label: string }[] =>
+  DRIVES.map((d) => ({ d, x: p.drives[d] - 0.5 }))
+    .filter(({ x }) => Math.abs(x) > 0.2)
+    .sort((a, b) => Math.abs(b.x) - Math.abs(a.x))
+    .slice(0, n)
+    .map(({ d, x }) => ({ drive: d, high: x > 0, label: TRAITS[d][x > 0 ? 1 : 0] }));
+
+export function called(s: Realm, p: Person): string {
+  if (p.crowned === null) return p.name;
+  const n = p.regnal > 1 ? ` ${roman(p.regnal)}` : "";
+  return `${p.sex === "f" ? "Queen" : "King"} ${p.name}${n}`;
+}
+
+// ---- kinship -------------------------------------------------------------
+
+export function ancestors(s: Realm, id: Id, depth: number, out = new Map<Id, number>(), d = 0): Map<Id, number> {
+  if (d > depth || out.has(id)) return out;
+  out.set(id, d);
+  const p = P(s, id);
+  for (const q of [p.father, p.mother, p.trueFather]) if (q !== null) ancestors(s, q, depth, out, d + 1);
+  return out;
+}
+/** Share a great-grandparent, by blood rather than by paperwork. */
+export function related(s: Realm, a: Id, b: Id): boolean {
+  const x = ancestors(s, a, 3);
+  for (const k of ancestors(s, b, 3).keys()) if (x.has(k)) return true;
+  return false;
+}
+export const isParent = (p: Person, c: Person) => c.father === p.id || c.mother === p.id;
+export const siblings = (a: Person, b: Person) =>
+  a.id !== b.id && ((a.father !== null && a.father === b.father) || (a.mother !== null && a.mother === b.mother));
+export const closeKin = (s: Realm, a: Person, b: Person) =>
+  isParent(a, b) || isParent(b, a) || siblings(a, b) || spouseOf(s, a)?.id === b.id;
+
+// ---- feelings ------------------------------------------------------------
+
+const relKey = (a: Id, b: Id) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+export const houseRel = (s: Realm, a: Id, b: Id) => (a === b ? 1 : s.rel[relKey(a, b)] ?? 0);
+export function shiftRel(s: Realm, a: Id, b: Id, d: number) {
+  if (a !== b) s.rel[relKey(a, b)] = clamp(houseRel(s, a, b) + d, -1, 1);
+}
+export const bond = (s: Realm, a: Id, b: Id, kind: Bond["kind"]) => s.bonds.find((x) => x.a === a && x.b === b && x.kind === kind);
+export function addBond(s: Realm, a: Id, b: Id, kind: Bond["kind"], str: number, cause: Id) {
+  if (a === b) return;
+  const x = bond(s, a, b, kind);
+  if (x) {
+    x.str = clamp(x.str + str * 0.7);
+    x.cause = cause;
+  } else s.bonds.push({ a, b, kind, str: clamp(str), cause });
+}
+/** Mutual affection. */
+export function addLove(s: Realm, a: Id, b: Id, str: number, cause: Id) {
+  addBond(s, a, b, "love", str, cause);
+  addBond(s, b, a, "love", str * range(s, 0.7, 1.1), cause);
+}
+
+export const compat = (a: Person, b: Person) =>
+  1 - (Math.abs(a.drives.mercy - b.drives.mercy) + Math.abs(a.drives.faith - b.drives.faith) + Math.abs(a.drives.temper - b.drives.temper)) * 0.75;
+
+/** -100 (would hold the knife) to 100 (would take it). */
+export function opinion(s: Realm, a: Person, b: Person): number {
+  let v = (compat(a, b) - 0.4) * 30 + (b.drives.charm - 0.5) * 24;
+  if (isParent(a, b)) v += 38;
+  else if (isParent(b, a)) v += 26;
+  else if (siblings(a, b)) v += 18;
+  if (spouseOf(s, a)?.id === b.id) v += ((unionOf(s, a)?.love ?? 0.5) - 0.35) * 60;
+  v += a.house === b.house ? 8 : houseRel(s, a.house, b.house) * 30;
+  for (const x of s.bonds)
+    if (x.a === a.id && x.b === b.id) v += x.kind === "love" ? 60 * x.str : x.kind === "friend" ? 40 * x.str : -85 * x.str;
+  return clamp(v, -100, 100);
+}
+
+// ---- making people -------------------------------------------------------
+
+export const GENE_KEYS: (keyof Genes)[] = ["skin", "hair", "eye", "face", "jaw", "nose", "brow", "mouth", "curl", "freckle", "beard", "ear"];
+
+export function freshGenes(s: Realm): Genes {
+  const g = {} as Genes;
+  for (const k of GENE_KEYS) g[k] = rnd(s);
+  return g;
+}
+/** Features are mostly taken whole from one parent, so a likeness (or its absence) shows. */
+export function mixGenes(s: Realm, a: Genes, b: Genes): Genes {
+  const g = {} as Genes;
+  for (const k of GENE_KEYS)
+    g[k] = clamp(k === "skin" ? (a.skin + b.skin) / 2 + range(s, -0.04, 0.04) : (chance(s, 0.5) ? a[k] : b[k]) + range(s, -0.03, 0.03));
+  return g;
+}
+/** Kin of a house resemble one another. */
+const likeGenes = (s: Realm, base: Genes) => mixGenes(s, base, mixGenes(s, base, freshGenes(s)));
+
+const spread = (s: Realm) => clamp(0.5 + (rnd(s) + rnd(s) - 1) * 0.62);
+export function freshDrives(s: Realm): Record<Drive, number> {
+  const d = {} as Record<Drive, number>;
+  for (const k of DRIVES) d[k] = spread(s);
+  return d;
+}
+function mixDrives(s: Realm, a: Person, b: Person): Record<Drive, number> {
+  const d = {} as Record<Drive, number>;
+  for (const k of DRIVES) d[k] = clamp((chance(s, 0.5) ? a.drives[k] : b.drives[k]) * 0.45 + spread(s) * 0.55);
+  return d;
+}
+
+export interface NewPerson {
+  sex?: Sex; age?: number; house: Id; father?: Id | null; mother?: Id | null; trueFather?: Id | null;
+  bastard?: boolean; like?: Genes; name?: string;
+}
+
+export function addPerson(s: Realm, o: NewPerson): Person {
+  const sex = o.sex ?? (chance(s, 0.5) ? "m" : "f");
+  const house = H(s, o.house);
+  const father = o.father ?? null;
+  const mother = o.mother ?? null;
+  const blood = o.trueFather ?? father;
+  const fp = blood !== null ? P(s, blood) : null;
+  const mp = mother !== null ? P(s, mother) : null;
+  const forebears: string[] = [];
+  for (const q of [father, mother]) if (q !== null) for (const a of ancestors(s, q, 3).keys()) if (P(s, a).sex === sex) forebears.push(P(s, a).name);
+  const genes = fp && mp ? mixGenes(s, fp.genes, mp.genes)
+    : fp || mp ? mixGenes(s, (fp ?? mp)!.genes, freshGenes(s))
+    : o.like ? likeGenes(s, o.like) : freshGenes(s);
+  const p: Person = {
+    id: s.people.length, name: o.name ?? personName(s, sex, house.tongue, forebears), sex,
+    born: s.t - Math.round((o.age ?? 0) * 12), died: null, house: o.house, birthHouse: o.house,
+    father, mother, trueFather: o.trueFather ?? null, bastard: o.bastard ?? false, disinherited: false,
+    standing: "free", union: null, genes, drives: fp && mp ? mixDrives(s, fp, mp) : freshDrives(s),
+    regnal: 0, crowned: null, scar: false, fame: 0, kills: 0,
+  };
+  s.people.push(p);
+  return p;
+}
+
+export function addHouse(s: Realm, o: Partial<Pick<House, "power" | "parent" | "tongue">> = {}): House {
+  const inUse = livingHouses(s);
+  const freeOf = (n: number, k: "color" | "sigil") => {
+    const xs = Array.from({ length: n }, (_, i) => i);
+    const recent = new Set([...inUse, ...s.houses.slice(-6)].map((h) => h[k]));
+    const live = new Set(inUse.map((h) => h[k]));
+    const best = xs.filter((i) => !recent.has(i));
+    const ok = xs.filter((i) => !live.has(i));
+    return pick(s, best.length ? best : ok.length ? ok : xs);
+  };
+  const tongues = Array.from({ length: TONGUE_COUNT }, (_, i) => i);
+  const spare = tongues.filter((i) => !inUse.some((h) => h.tongue === i));
+  const h: House = {
+    id: s.houses.length, name: houseName(s), color: freeOf(HOUSE_COLOURS, "color"), sigil: freeOf(SIGIL_COUNT, "sigil"),
+    pattern: Math.floor(rnd(s) * 6), tongue: o.tongue ?? pick(s, spare.length ? spare : tongues),
+    founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null,
+  };
+  s.houses.push(h);
+  return h;
+}
+export const HOUSE_COLOURS = 11;
+export const SIGIL_COUNT = 14;
+
+// ---- the record ----------------------------------------------------------
+
+export interface Emit {
+  who?: (Person | Id)[]; houses?: (House | Id)[]; causes?: (Id | null | undefined)[]; heat: number;
+  text: string; secret?: boolean; how?: Happening["how"]; title?: string;
+}
+
+const pron = { m: { he: "he", him: "him", his: "his" }, f: { he: "she", him: "her", his: "her" } };
+
+/**
+ * Prose slots: {0} is the first person, {he0}/{him0}/{his0} their pronouns,
+ * {h0} the first house. References survive as [p12|Name] so the UI can link them.
+ */
+export function render(s: Realm, text: string, who: Id[], houses: Id[]): string {
+  return text
+    .replace(/\{(h?)(\d)\}/g, (_, h, i) => {
+      const id = (h ? houses : who)[+i];
+      if (id === undefined) return "someone";
+      return h ? `[h${id}|${H(s, id).name}]` : `[p${id}|${called(s, P(s, id))}]`;
+    })
+    .replace(/\{([Hh])(e|im|is)(\d)\}/g, (_, c, k, i) => {
+      const w = pron[P(s, who[+i])?.sex ?? "m"][("h" + k) as "he"];
+      return c === "H" ? w[0].toUpperCase() + w.slice(1) : w;
+    });
+}
+
+export function emit(s: Realm, type: EventType, o: Emit): Happening {
+  const who = (o.who ?? []).map((p) => (typeof p === "number" ? p : p.id));
+  const houses = (o.houses ?? []).map((h) => (typeof h === "number" ? h : h.id));
+  const e: Happening = {
+    id: s.log.length, t: s.t, type, who, houses, heat: o.heat,
+    causes: [...new Set((o.causes ?? []).filter((c): c is Id => typeof c === "number" && c >= 0))],
+    text: render(s, o.text, who, houses),
+  };
+  if (o.secret) e.secret = true;
+  if (o.how) e.how = o.how;
+  if (o.title) e.title = o.title;
+  s.log.push(e);
+  s.director.tension = Math.min(10, s.director.tension + o.heat * 0.28);
+  who.forEach((id, i) => {
+    const p = P(s, id);
+    p.fame = Math.min(10, p.fame + o.heat * (i === 0 ? 0.22 : 0.16));
+    s.director.tired[id] = (s.director.tired[id] ?? 0) + (o.heat > 2 ? 1 : 0.2);
+  });
+  return e;
+}
+
+type Loose<T> = T extends unknown ? Omit<T, "id" | "start" | "progress"> & { progress?: number } : never;
+export function addThread(s: Realm, t: Loose<Thread>): Thread {
+  const x = { progress: 0, ...t, id: s.nextId++, start: s.t } as Thread;
+  s.threads.push(x);
+  return x;
+}
+export const dropThread = (s: Realm, t: Thread) => {
+  s.threads = s.threads.filter((x) => x !== t);
+};
+export function threadCast(t: Thread): Id[] {
+  switch (t.kind) {
+    case "courtship": return [t.target, ...t.suitors.map((x) => x.who)];
+    case "plot": return [t.by, t.victim, ...t.allies];
+    case "affair": return [t.a, t.b];
+    case "pregnancy": return [t.mother, t.father];
+    case "illness": return [t.who];
+    case "war": return t.sides.map((x) => x.claimant);
+    case "regency": return [t.regent, t.child];
+    case "prophecy": return "who" in t.test ? [t.test.who] : [];
+  }
+}

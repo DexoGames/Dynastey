@@ -1,0 +1,229 @@
+// The whole realm is one plain JSON object, so it can be cloned, forked and
+// replayed. Nothing in src/sim touches the DOM, the clock or Math.random.
+
+export type Id = number;
+export type Sex = "m" | "f";
+
+export type Drive =
+  | "ambition" | "guile" | "valour" | "charm" | "mercy" | "temper" | "passion" | "faith" | "vigour";
+
+/** Each gene is 0..1. The portrait painter reads these; children inherit them. */
+export interface Genes {
+  skin: number; hair: number; eye: number; face: number; jaw: number; nose: number;
+  brow: number; mouth: number; curl: number; freckle: number; beard: number; ear: number;
+}
+
+export type Standing = "free" | "exile" | "jail" | "cloister";
+
+export interface Person {
+  id: Id;
+  name: string;
+  sex: Sex;
+  born: number;
+  died: number | null;
+  how?: DeathHow;
+  killer?: Id;
+  house: Id;
+  birthHouse: Id;
+  /** What the court believes. */
+  father: Id | null;
+  mother: Id | null;
+  /** What actually happened, when it differs. */
+  trueFather: Id | null;
+  /** Publicly known to be born out of wedlock. */
+  bastard: boolean;
+  disinherited: boolean;
+  standing: Standing;
+  union: Id | null;
+  genes: Genes;
+  drives: Record<Drive, number>;
+  /** Regnal number, once crowned. */
+  regnal: number;
+  crowned: number | null;
+  epithet?: string;
+  scar: boolean;
+  /** How well the audience knows them. The director prefers a known cast. */
+  fame: number;
+  /** Somebody who came back from the dead and may not be who they say. */
+  returned?: number;
+  kills: number;
+}
+
+export type DeathHow =
+  | "age" | "illness" | "plague" | "childbirth" | "poison" | "dagger" | "fall" | "hunt" | "axe"
+  | "battle" | "duel" | "tourney" | "pie" | "drown" | "vanished" | "goose" | "bath";
+
+export interface Union {
+  id: Id;
+  /** The partner whose branch the couple lives on. */
+  a: Id;
+  b: Id;
+  start: number;
+  end: number | null;
+  endHow?: "death" | "annulled";
+  love: number;
+}
+
+export interface House {
+  id: Id;
+  name: string;
+  /** Index into the palette. */
+  color: number;
+  sigil: number;
+  pattern: number;
+  tongue: number;
+  founded: number;
+  fallen: number | null;
+  power: number;
+  /** Cadet houses remember where they split from. */
+  parent: Id | null;
+}
+
+export interface Bond {
+  a: Id;
+  b: Id;
+  kind: "love" | "grudge" | "friend";
+  str: number;
+  cause: Id;
+}
+
+export interface Secret {
+  id: Id;
+  kind: "bastard" | "murder" | "impostor";
+  /** Who the secret would ruin. */
+  subject: Id;
+  other: Id | null;
+  known: Id[];
+  event: Id;
+  open: boolean;
+}
+
+export interface WarSide {
+  claimant: Id;
+  houses: Id[];
+  str: number;
+  start: number;
+}
+
+export type Thread = {
+  id: Id;
+  start: number;
+  cause: Id;
+  progress: number;
+} & (
+  | { kind: "courtship"; target: Id; suitors: { who: Id; score: number }[]; motive: "love" | "crown" | "peace" }
+  | { kind: "plot"; by: Id; victim: Id; allies: Id[]; motive: "throne" | "grudge" | "love" | "fear"; pace: number }
+  | { kind: "affair"; a: Id; b: Id }
+  | { kind: "pregnancy"; mother: Id; father: Id; due: number }
+  | { kind: "illness"; who: Id; fatal: boolean; pace: number }
+  | { kind: "war"; name: string; reason: WarReason; sides: WarSide[]; next: number; rounds: number }
+  | { kind: "regency"; regent: Id; child: Id }
+  | { kind: "prophecy"; text: string; test: Prophecy; expires: number }
+);
+
+export type WarReason = "succession" | "rebellion" | "return" | "pretender";
+export type ThreadKind = Thread["kind"];
+export type ThreadOf<K extends ThreadKind> = Extract<Thread, { kind: K }>;
+
+export type Prophecy =
+  | { kind: "house"; house: Id }
+  | { kind: "kin"; who: Id }
+  | { kind: "never"; who: Id }
+  | { kind: "crowns"; count: number; since: number }
+  | { kind: "outcast" };
+
+export type EventType =
+  | "founding" | "birth" | "lovechild" | "death" | "wedding" | "courtship" | "rival" | "duel" | "elope" | "jilt"
+  | "affair" | "exposed" | "annul" | "insult" | "friends" | "plot" | "foiled" | "murder" | "survived"
+  | "wrongcup" | "whisper" | "blackmail" | "reveal" | "disinherit" | "law" | "cloister" | "exile" | "return"
+  | "rebel" | "war" | "battle" | "betray" | "warend" | "coronation" | "regency" | "usurp" | "cadet"
+  | "newhouse" | "extinct" | "tourney" | "plague" | "prophecy" | "fulfilled" | "unfulfilled" | "pretender"
+  | "legitimise" | "madness" | "abdicate" | "jail" | "escape" | "execute" | "pardon" | "confess" | "haunt"
+  | "quiet" | "illness" | "recover" | "maimed" | "saga" | "pact" | "epithet";
+
+export interface Happening {
+  id: Id;
+  t: number;
+  type: EventType;
+  who: Id[];
+  houses: Id[];
+  /** Earlier events this one grew out of. This is what makes it a story. */
+  causes: Id[];
+  /** Dramatic weight, 0..10. */
+  heat: number;
+  /** Prose with [p12|Name] and [h3|Name] references. */
+  text: string;
+  /** The audience knows; the court does not. */
+  secret?: boolean;
+  how?: DeathHow;
+  title?: string;
+}
+
+export interface Reign {
+  who: Id;
+  house: Id;
+  start: number;
+  end: number | null;
+  epithet?: string;
+}
+
+export interface Saga {
+  id: Id;
+  key: string;
+  title: string;
+  who: Id[];
+  houses: Id[];
+  events: Id[];
+  t: number;
+  size: number;
+}
+
+export type Phase = "calm" | "build" | "peak" | "fallout";
+
+export interface Pick {
+  t: number;
+  phase: Phase;
+  /** Heat the director was looking for. */
+  want: number;
+  options: { type: string; who: Id[]; score: number; heat: number }[];
+  chosen: number;
+  total: number;
+}
+
+export interface Director {
+  tension: number;
+  phase: Phase;
+  until: number;
+  phaseStart: number;
+  used: Record<string, number>;
+  tired: Record<Id, number>;
+  picks: Pick[];
+}
+
+export type Law = "eldest" | "sons" | "youngest" | "chosen";
+
+export interface Realm {
+  seed: number;
+  rng: number;
+  t: number;
+  name: string;
+  startYear: number;
+  nextId: Id;
+  people: Person[];
+  houses: House[];
+  unions: Union[];
+  bonds: Bond[];
+  secrets: Secret[];
+  threads: Thread[];
+  log: Happening[];
+  reigns: Reign[];
+  sagas: Saga[];
+  /** Monthly tension, for the ribbon. One entry per year. */
+  pulse: number[];
+  rel: Record<string, number>;
+  monarch: Id | null;
+  law: Law;
+  chosenHeir: Id | null;
+  director: Director;
+  lastPlague: number;
+}
