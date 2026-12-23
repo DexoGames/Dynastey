@@ -100,6 +100,31 @@ describe("two and a half centuries, many times over", () => {
     expect(wars.reduce((a, b) => a + b, 0) / wars.length).toBeLessThan(13);
   });
 
+  it("hides some parents, and lets the truth out slowly", () => {
+    let hidden = 0, out = 0, late = 0;
+    for (const r of realms) {
+      for (const x of r.secrets) if (x.kind === "bastard") {
+        const c = P(r, x.subject), e = r.log.find((q) => q.was?.child === c.id);
+        hidden++;
+        if (x.open) expect(c.trueFather).toBe(x.other);
+        if (!e) continue;
+        out++;
+        if (e.t - c.born > 12 * 12) late++;
+        // They have moved to their real parents, and the old ones are remembered.
+        expect(c.father).toBe(x.other);
+        expect(c.raised).toEqual({ father: e.was!.father, mother: e.was!.mother });
+        expect([x.open, x.told, c.trueFather, c.trueMother]).toEqual([false, true, null, null]);
+      }
+      for (const u of r.unions) for (const [a, b] of [[u.a, u.b], [u.b, u.a]]) {
+        const p = P(r, a);
+        for (const q of [p.father, p.mother, p.trueFather, p.trueMother]) expect(q).not.toBe(b);
+      }
+    }
+    expect(hidden / realms.length).toBeGreaterThan(3);
+    expect(out).toBeGreaterThan(0);
+    expect(late / out).toBeGreaterThan(0.4);
+  });
+
   it("lets families fight, split and join without being told to", () => {
     const n = (k: string) => realms.reduce((a, r) => a + r.log.filter((e) => e.type === k).length, 0) / realms.length;
     for (const k of ["squabble", "claim", "challenge", "cadet", "unite", "betrothal", "ward", "oath", "grown", "changed"]) expect(n(k), k).toBeGreaterThan(1);

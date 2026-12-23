@@ -11,6 +11,7 @@ npm run build
 npx tsx scripts/stats.ts     # how often everything happens
 npx tsx scripts/people.ts    # how different people and houses are
 npx tsx scripts/crowd.ts     # how crowded the tree gets, and what starts wars
+npx tsx scripts/blood.ts     # hidden children, and how the truth came out (add a seed to read them)
 npx tsx scripts/lives.ts 7   # read some life stories
 ```
 
@@ -48,6 +49,7 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 - `vows.ts`: oaths, debts, betrothals and hostages, and what breaking them costs.
 - `intrigue.ts`: sibling rivalry, favourites, rumours, kingmakers and peace talks that may not be meant.
 - `relevance.ts`: who the story is about. People who stop mattering are drawn small, then retire to the country with their household. They still age and die there, and are sent for if the crown or their house comes down to them.
+- `blood.ts`: who somebody's parents are, and who knows it. A mother in trouble picks whatever suits her (name him, stay silent, marry fast, give the child away). Looks, odd kindness and gossip make people suspect, and what they do about it depends on who they are.
 - `biography.ts`: turns a life into a few short sentences, using only what has been shown.
 
 ## Where things are
