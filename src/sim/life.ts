@@ -9,12 +9,11 @@ import { tickClaim } from "./claims";
 import { betrothed, tickBetrothal } from "./vows";
 import type { Id, Person, Realm, ThreadOf } from "./types";
 
-const POPULATION = 40;
 
 /** Ageing, illness, conception. The parts of history nobody plots. */
 export function tickLife(s: Realm) {
   const all = living(s);
-  const crowd = clamp(1.9 - present(s).length / POPULATION, 0.12, 1.4);
+  const crowd = clamp(2.1 - present(s).length / 15, 0.1, 1.6);
   const line = lineOfSuccession(s);
   for (const p of all) {
     if (!alive(p)) continue;
@@ -50,7 +49,7 @@ export function tickLife(s: Realm) {
     if (threadsOf(s, "pregnancy").some((t) => t.mother === m.id)) continue;
     const kids = s.people.filter((q) => q.mother === m.id);
     if (kids.length && s.t - kids[kids.length - 1].born < 14) continue;
-    const need = [2.2, 1.5, 0.6, 0.16][kids.length] ?? 0.04;
+    const need = [2.6, 2, 1.05, 0.3][kids.length] ?? 0.05;
     const royal = u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : Math.max(known.get(u.a) ?? 0, known.get(u.b) ?? 0) > 0.6 ? 1.1 : 0.6;
     const fertile = clamp((45 - age) / 14, 0.15, 1);
     if (chance(s, 0.055 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
@@ -66,7 +65,7 @@ function settleDown(s: Realm, crowd: number) {
   const free = living(s).filter((p) => p.standing === "free" && p.union === null && adult(s, p) && ageOf(s, p) < 40 && p.id !== s.monarch && !line.includes(p.id) && !betrothed(s, p.id)
     && !s.threads.some((t) => (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "affair" && (t.a === p.id || t.b === p.id))));
   for (const x of free) {
-    if (x.union !== null || !chance(s, 0.045 * (0.4 + crowd))) continue;
+    if (x.union !== null || !chance(s, 0.06 * (0.4 + crowd))) continue;
     const y = free.filter((q) => q.sex !== x.sex && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12 && canMarry(s, x, q)).sort((a, b) => opinion(s, x, b) - opinion(s, x, a))[0];
     if (y) marry(s, x, y, clamp(0.4 + opinion(s, x, y) / 140 + range(s, -0.2, 0.2)), []);
   }
