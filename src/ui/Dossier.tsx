@@ -20,7 +20,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
   const sp = spouseOf(r, p);
   const kids = r.people.filter((q) => (q.father === id || q.mother === id) && told(q.id)).slice(0, 7);
   const dead = p.died !== null && !st?.undead.has(id);
-  const real = r.secrets.find((x) => x.kind === "bastard" && x.subject === id && x.open);
+  const real = r.secrets.find((x) => x.kind === "bastard" && x.subject === id && x.open && x.told);
   const imp = r.secrets.find((x) => x.kind === "impostor" && x.subject === id && x.open);
   return (
     <section className={s.dossier} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={p.name}>
@@ -43,7 +43,8 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
       {ties.length > 0 && <div className={s.bonds}>{(["love", "friend", "grudge"] as const).map((k) => row(k).length > 0 && (
         <div key={k} className={cx(s.ties, s[k])}><Icon name={k === "love" ? "heart" : k === "friend" ? "hands" : "dagger"} size={17} /><span className="sr">{k === "love" ? "Loves" : k === "friend" ? "Trusts" : "Hates"}</span>{row(k).map((t) => <Portrait key={t.b} realm={r} id={t.b} size={34} onPick={onPick} />)}</div>
       ))}</div>}
-      {real && real.other !== null && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Father:</span><Portrait realm={r} id={real.other} size={34} onPick={onPick} /></div>}
+      {real && real.other !== null && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>{p.trueMother !== null ? "Parents:" : "Father:"}</span>{p.trueMother !== null && <Portrait realm={r} id={p.trueMother} size={34} onPick={onPick} />}<Portrait realm={r} id={real.other} size={34} onPick={onPick} /></div>}
+      {!real && !p.raised && !dead && p.doubt > 0.25 && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Father in doubt</span></div>}
       {imp && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Impostor</span></div>}
       {life.length > 0 && <ol className={s.life}>{life.map((e) => <li key={e.id}><button onClick={() => onSee(e)} aria-label={`Go to ${yearOf(r, e.t)}`}><Icon name={e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]} size={13} />{yearOf(r, e.t)}</button><p><Prose realm={r} text={e.text} onPick={onPick} /></p></li>)}</ol>}
       {!dead && <button className={cx(s.follow, following && s.on)} onClick={onFollow} aria-pressed={following}>{following ? "Following" : "Follow"}</button>}

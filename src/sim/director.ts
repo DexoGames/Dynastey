@@ -40,7 +40,7 @@ function nextPhase(s: Realm) {
 /** Different causes, same spectacle: they share one appetite. */
 const WARLIKE = new Set(["rebel", "return", "pretender"]);
 /** These are always tempting, so they tire faster. */
-const HABITS = new Set(["plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour"]);
+const HABITS = new Set(["plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint"]);
 const NOVEL_SPAN = 0.989;
 
 export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {
@@ -70,7 +70,7 @@ function fated(s: Realm, c: Candidate): number {
     if (q.kind === "kin" && c.type === "plot" && c.who[1]?.id === q.who && closeKin(s, c.who[0], c.who[1])) v += 0.6;
     if (q.kind === "never" && c.who.some((p) => p.id === q.who) && ["plot", "disinherit", "cloister", "law", "duel", "rumour", "claim"].includes(c.type)) v += 0.55;
     if (q.kind === "crowns" && c.type === "plot" && c.who[1]?.id === s.monarch) v += 0.6;
-    if (q.kind === "outcast" && ["return", "legitimise", "exposed", "escape"].includes(c.type)) v += 0.55;
+    if (q.kind === "outcast" && ["return", "legitimise", "owned", "exposed", "escape"].includes(c.type)) v += 0.55;
   }
   return v;
 }
@@ -122,7 +122,7 @@ export function tickProphecy(s: Realm, from: number) {
       if (q.kind === "never" && crowned?.id === q.who) broke = true;
       if (q.kind === "never" && !alive(P(s, q.who)) && P(s, q.who).crowned === null && e.who[0] === q.who) hit = e.id;
       if (q.kind === "crowns" && s.reigns.filter((r) => r.start > q.since).length >= q.count) hit = e.id;
-      if (q.kind === "outcast" && crowned && s.log.some((x) => (x.type === "exile" || x.type === "lovechild" || x.type === "escape") && x.who[0] === crowned.id)) hit = e.id;
+      if (q.kind === "outcast" && crowned && s.log.some((x) => x.was?.child === crowned.id || (x.type === "exile" || x.type === "lovechild" || x.type === "escape") && x.who[0] === crowned.id)) hit = e.id;
     }
     if (hit !== null) {
       s.threads = s.threads.filter((x) => x !== t);

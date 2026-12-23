@@ -2,7 +2,8 @@ import {
   addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, living, opinion, P, spouseOf, threadsOf,
 } from "./realm";
 import { chance, clamp, pick, range } from "./rng";
-import { addSecret, birth, chooseRegent, kill, marry, canMarry, say, sentence, stake } from "./acts";
+import { expect, stray, tickBlood, tickPregnancy, unmask } from "./blood";
+import { addSecret, chooseRegent, kill, marry, canMarry, say, sentence, stake } from "./acts";
 import { importance, present } from "./relevance";
 import { lineOfSuccession } from "./succession";
 import { tickClaim } from "./claims";
@@ -53,8 +54,10 @@ export function tickLife(s: Realm) {
     const royal = u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : Math.max(known.get(u.a) ?? 0, known.get(u.b) ?? 0) > 0.6 ? 1.1 : 0.6;
     const fertile = clamp((45 - age) / 14, 0.15, 1);
     if (chance(s, 0.055 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
-      addThread(s, { kind: "pregnancy", mother: m.id, father: f.id, due: s.t + 8, cause: u.event ?? 0 });
+      expect(s, m, f, u.event ?? -1);
   }
+  stray(s);
+  tickBlood(s);
   settleDown(s, crowd);
   for (const u of s.unions) if (u.end === null && chance(s, 0.02)) u.love = clamp(u.love + range(s, -0.09, 0.08));
 }
@@ -71,27 +74,6 @@ function settleDown(s: Realm, crowd: number) {
   }
 }
 
-function tickPregnancy(s: Realm, t: ThreadOf<"pregnancy">) {
-  t.progress = clamp(1 - (t.due - s.t) / 8);
-  if (s.t < t.due) return;
-  dropThread(s, t);
-  const m = P(s, t.mother);
-  const real = P(s, t.father);
-  const husband = spouseOf(s, m) ?? recentWidower(s, m);
-  const cause = s.log[t.cause] ? t.cause : 0;
-  const wed = husband && husband.sex === "m";
-  const n = !wed || !chance(s, 0.035) ? 1 : 2;
-  for (let i = 0; i < n; i++) {
-    if (wed) birth(s, m, husband, real.id === husband.id ? null : real, cause, false);
-    else birth(s, m, real, null, cause, true);
-  }
-  if (chance(s, 0.022 + (1 - m.drives.vigour) * 0.035)) kill(s, m, "childbirth", { causes: [s.log.length - 1] });
-}
-const recentWidower = (s: Realm, m: Person): Person | null => {
-  const u = [...s.unions].reverse().find((x) => (x.a === m.id || x.b === m.id) && x.endHow === "death" && x.end !== null && s.t - x.end < 9);
-  return u ? P(s, u.a === m.id ? u.b : u.a) : null;
-};
-
 function tickIllness(s: Realm, t: ThreadOf<"illness">) {
   t.progress = clamp(t.progress + t.pace * range(s, 0.5, 1.5));
   if (t.progress < 1) return;
@@ -102,14 +84,13 @@ function tickIllness(s: Realm, t: ThreadOf<"illness">) {
     return;
   }
   // The dying talk.
-  const sec = s.secrets.find((x) => x.open && (x.subject === p.id || (x.kind === "bastard" && x.known.includes(p.id))));
+  const sec = s.secrets.find((x) => x.open && (x.kind === "bastard" ? x.subject !== p.id && x.known.includes(p.id) && alive(P(s, x.subject)) && P(s, x.subject).standing !== "away" : x.subject === p.id));
   if (sec && chance(s, 0.55)) {
     sec.open = false;
     const about = P(s, sec.subject);
     if (sec.kind === "bastard" && about.id !== p.id && sec.other !== null) {
-      about.bastard = true;
       const e = emit(s, "confess", { who: [p, about, sec.other], causes: [sec.event, t.cause], heat: 7.5, title: "A deathbed confession", text: "Dying, {0} admits that {1} is {2}'s child." });
-      if (about.id === s.monarch) scandal(s, about, e.id);
+      unmask(s, sec, e, p);
       kill(s, p, ageOf(s, p) > 58 ? "age" : "illness", { causes: [t.cause, e.id] });
       return;
     }
@@ -120,11 +101,6 @@ function tickIllness(s: Realm, t: ThreadOf<"illness">) {
     }
   }
   kill(s, p, ageOf(s, p) > 58 ? "age" : "illness", { causes: [t.cause] });
-}
-
-/** A monarch's blood is in doubt. They keep the crown, but everyone's price goes up. */
-export function scandal(s: Realm, m: Person, cause: Id) {
-  for (const q of living(s)) if (q.house !== m.house && adult(s, q) && q.drives.ambition > 0.55) addBond(s, q.id, m.id, "grudge", 0.3, cause);
 }
 
 function tickCourtship(s: Realm, t: ThreadOf<"courtship">) {
@@ -155,7 +131,7 @@ function tickAffair(s: Realm, t: ThreadOf<"affair">) {
   const m = a.sex === "f" ? a : b;
   const f = m === a ? b : a;
   if (m.sex === "f" && f.sex === "m" && ageOf(s, m) < 44 && chance(s, 0.02) && !threadsOf(s, "pregnancy").some((x) => x.mother === m.id))
-    addThread(s, { kind: "pregnancy", mother: m.id, father: f.id, due: s.t + 8, cause: t.cause });
+    expect(s, m, f, t.cause);
   if (chance(s, 0.006)) dropThread(s, t); // it cools
 }
 

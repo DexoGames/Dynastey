@@ -4,7 +4,7 @@ import {
 } from "./realm";
 import { chance, clamp, int, pick, range } from "./rng";
 import { addSecret, apply, canMarry, crown, kill, marry, say, sentence, stake } from "./acts";
-import { scandal } from "./life";
+import { bloodlines, isBlood, unmask } from "./blood";
 import { startWar } from "./war";
 import { present, summon } from "./relevance";
 import { cadet } from "./houses";
@@ -52,7 +52,7 @@ const has = (s: Realm, f: (t: Realm["threads"][number]) => boolean) => s.threads
 export function candidates(s: Realm): Candidate[] {
   const out: Candidate[] = [];
   const add: Add = (type, who, like, heat, causes, run) => {
-    if (like > 0.12) out.push({ type, who, like: clamp(like), heat, causes: causes.filter((c): c is Id => typeof c === "number"), run });
+    if (like > 0.12) out.push({ type, who, like: clamp(like), heat, causes: causes.filter((c): c is Id => typeof c === "number" && c >= 0), run });
   };
   const all = present(s);
   const court = all.filter((p) => p.standing === "free");
@@ -153,6 +153,13 @@ export function candidates(s: Realm): Candidate[] {
           who: [sp, x, y], houses: [sp.house, y.house], causes: [t.cause], heat: 6.4 + stake(s, x.id, line),
           text: say(s, ["{0} catches {1} with {2}.", "{0} finds a love letter from {2} to {1}.", "The whole court knows about {1} and {2}. Now {0} does too.", "{0} comes home early. {1} is with {2}.", "{2} talks in {his2} sleep about {1}. {0} is awake."]),
         });
+        // Everyone starts doing sums.
+        for (const q of s.secrets) {
+          const c = P(s, q.subject);
+          if (!isBlood(q) || ![x.id, y.id].includes(q.other!) || ![x.id, y.id].includes((c.trueMother ?? c.mother)!)) continue;
+          q.clue = clamp((q.clue ?? 0) + 0.45);
+          (q.hunch ??= {})[sp.id] = clamp((q.hunch[sp.id] ?? 0) + 0.4);
+        }
         unionOf(s, x)!.love = 0.05;
         addBond(s, sp.id, y.id, "grudge", 0.75, e.id);
         addBond(s, sp.id, x.id, "grudge", 0.45, e.id);
@@ -235,20 +242,21 @@ export function candidates(s: Realm): Candidate[] {
     });
   }
 
+  bloodlines(s, add);
+
   // ---- secrets -----------------------------------------------------------
 
   for (const sec of s.secrets) {
     if (!sec.open) continue;
     const sub = P(s, sec.subject);
     if (!alive(sub)) continue;
-    if (sec.known.length < 5 && !lately("whisper", 30, (e) => e.causes.includes(sec.event))) {
+    if (sec.kind !== "bastard" && sec.known.length < 5 && !lately("whisper", 30, (e) => e.causes.includes(sec.event))) {
       const z = adults.filter((q) => !sec.known.includes(q.id) && q.drives.guile > 0.5).sort((a, b) => b.drives.guile - a.drives.guile)[int(s, 0, 2)];
       if (z) add("whisper", [z, sub], 0.15 + z.drives.guile * 0.45, 4.4, [sec.event], () => {
         sec.known.push(z.id);
         const e = emit(s, "whisper", {
           who: [z, sub, ...(sec.other !== null ? [sec.other] : [])], causes: [sec.event], heat: 4.4, secret: true,
-          text: sec.kind === "bastard" ? say(s, ["{0} works out that {1} is {2}'s child.", "A nurse tells {0} who {1}'s real father is."])
-            : sec.kind === "murder" ? say(s, ["{0} finds out that {1} killed {2}.", "A drunk servant tells {0} how {2} really died.", "{0} finds {2}'s ring among {1}'s things."])
+          text: sec.kind === "murder" ? say(s, ["{0} finds out that {1} killed {2}.", "A drunk servant tells {0} how {2} really died.", "{0} finds {2}'s ring among {1}'s things."])
             : "{0} meets a man who saw the real {1} die.",
         });
         if (sec.kind === "murder" && sec.other !== null && closeKin(s, z, P(s, sec.other))) addBond(s, z.id, sub.id, "grudge", 0.95, e.id);
@@ -257,7 +265,7 @@ export function candidates(s: Realm): Candidate[] {
     for (const k of sec.known) {
       const z = P(s, k);
       if (!alive(z) || z.id === sub.id || z.standing !== "free" || !adult(s, z)) continue;
-      if (sec.kind === "bastard" && (isParent(z, sub) || z.id === sec.other)) continue;
+      if (sec.kind === "bastard" && (isParent(z, sub) || z.id === sec.other || z.id === sub.trueMother)) continue;
       const hate = -opinion(s, z, sub) / 100;
       add("reveal", [z, sub], 0.2 + hate * 0.5 + (rank(sub) >= 0 && rank(z) > rank(sub) ? 0.3 : 0) + (0.5 - z.drives.mercy) * 0.2, 7.4, [sec.event, grudgeOf(z, sub)?.cause], () => {
         sec.open = false;
@@ -270,11 +278,7 @@ export function candidates(s: Realm): Candidate[] {
         });
         addBond(s, sub.id, z.id, "grudge", 0.8, e.id);
         if (sec.kind === "bastard") {
-          if (sub === king) scandal(s, sub, e.id);
-          else sub.bastard = true;
-          const mum = sub.mother !== null ? P(s, sub.mother) : null;
-          const dad = sub.father !== null ? P(s, sub.father) : null;
-          if (mum && dad && alive(dad) && alive(mum)) addBond(s, dad.id, mum.id, "grudge", 0.6, e.id);
+          unmask(s, sec, e, z);
         } else if (sec.kind === "murder" && o !== null) {
           for (const q of living(s)) if (closeKin(s, q, P(s, o)) && q.id !== sub.id) addBond(s, q.id, sub.id, "grudge", 0.9, e.id);
           if (sub !== king) sentence(s, sub, e.id, 0.68, `for the murder of ${P(s, o).name}`);

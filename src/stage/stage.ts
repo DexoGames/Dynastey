@@ -40,6 +40,8 @@ export class Stage {
   grown = new Map<Id, number>();
   /** People who do not matter just now, drawn small. */
   small = new Set<Id>();
+  /** Children whose real parents are out, but have not been announced. */
+  before = new Map<Id, { father: Id | null; mother: Id | null }>();
   tied = new Map<Id, number>();
   /** Marriages that ended with both of them still standing. */
   frayed = new Map<Id, number>();
@@ -117,7 +119,7 @@ export class Stage {
 
   load(r: Realm) {
     this.realm = r;
-    for (const m of [this.nodes, this.crests, this.grown, this.tied, this.frayed, this.sides, this.sprites, this.power, this.bannerSprites]) m.clear();
+    for (const m of [this.nodes, this.crests, this.grown, this.before, this.tied, this.frayed, this.sides, this.sprites, this.power, this.bannerSprites]) m.clear();
     this.unborn.clear();
     this.undead.clear();
     this.hiddenThreads.clear();
@@ -156,7 +158,7 @@ export class Stage {
   sync() {
     const s = this.realm;
     if (!s) return;
-    const L = (this.layout = computeLayout(s, this.sides, this.undead, this.weigh(s)));
+    const L = (this.layout = computeLayout(s, this.sides, this.undead, this.weigh(s), this.before));
     // Shift the whole plan so that familiar faces move as little as possible.
     let d = 0, n = 0;
     for (const [id, p] of L.spots) {
@@ -1026,11 +1028,19 @@ export class Stage {
     c.lineCap = "round";
     // A child's real father, known only to a few and to you.
     for (const x of s.secrets) {
-      if (x.kind !== "bastard" || !x.open || x.other === null || this.unborn.has(x.subject)) continue;
+      if (x.kind !== "bastard" || !x.open || !x.told || x.other === null || this.unborn.has(x.subject)) continue;
       const a = this.nodes.get(x.other), b = this.nodes.get(x.subject);
       if (!a || !b || P(s, x.subject).died !== null) continue;
       c.setLineDash([2, 9]); c.lineDashOffset = -this.now * 14; c.lineWidth = 3; c.strokeStyle = alpha(LOVE, 0.75);
       this.trace(c, this.arc(a, b, 40)); c.stroke(); c.setLineDash([]);
+    }
+    // Parents who never married sit apart. The one the branch does not reach still gets a thread.
+    for (const b of this.layout?.branches ?? []) {
+      const p = P(s, b.child);
+      if (p.died !== null || !p.bastard || p.father === null || p.mother === null || b.other !== null || this.before.has(p.id)) continue;
+      const a = this.nodes.get(b.from === p.father ? p.mother : p.father), n = this.nodes.get(p.id);
+      if (!a || !n) continue;
+      c.setLineDash([2, 9]); c.lineWidth = 3; c.strokeStyle = alpha(LOVE, 0.45); this.trace(c, this.arc(a, n, 40)); c.stroke(); c.setLineDash([]);
     }
     for (const t of s.threads) {
       if (this.hiddenThreads.has(t.id)) continue;

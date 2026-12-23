@@ -3,6 +3,7 @@ import {
 } from "./realm";
 import { chance, clamp, range } from "./rng";
 import { crown, say, sentence } from "./acts";
+import { hiddenRoyal, unmask } from "./blood";
 import { forswear, held, sworn, vow } from "./vows";
 import { startWar } from "./war";
 import { lineOfSuccession } from "./succession";
@@ -29,6 +30,8 @@ export function claimOf(s: Realm, p: Person, k: Person, line: Id[]): Claim | nul
     else if (k.house !== p.house) add("parent", 0.46);
   }
   if ((rank >= 0 && rank < 8 || royal.length) && (k.doubt > 0.25 || k.bastard)) add("blood", 0.24 + k.doubt * 0.6);
+  const born = hiddenRoyal(s, p);
+  if (born && grown && born.other !== k.id && p.trueMother !== k.id) add("hidden", 0.5);
   const sp = spouseOf(s, p);
   if (sp && !out.length && grown) {
     const theirs = sp.crowned === null ? claimOf2(s, sp, k, line) : null;
@@ -48,6 +51,7 @@ const WHY: Record<Ground, string[]> = {
   parent: ["{0}'s parent wore that crown. {1}'s did not.", "{0} grew up in the palace {1} now sleeps in, and wants it back."],
   deposed: ["{0} was crowned once, and never agreed to stop.", "{0} still signs letters as monarch."],
   blood: ["{0} repeats the rumour: {1} is not of the blood.", "{0} says there is no royal blood in {1} at all."],
+  hidden: ["{0} knows whose child {he0} really is, and what that is worth.", "{0} is of the old blood. Nobody else knows it yet."],
   spouse: ["{0} claims the throne through marriage.", "{0} married a claim, and means to use it."],
 };
 
@@ -111,6 +115,11 @@ function challenge(s: Realm, t: ThreadOf<"claim">, p: Person, k: Person) {
   }
   p.standing = "free";
   const e = emit(s, "challenge", { who: [p, k], houses: [p.house, ...t.backers], causes: [t.cause], heat: 8, title: "The better claim", text: say(s, ["{0} tells the whole court that {1}'s crown is on the wrong head.", "{0} claims the throne out loud. {1} has to answer."]) });
+  const born = hiddenRoyal(s, p);
+  if (born) {
+    const o = P(s, born.other!), m = p.trueMother !== null ? P(s, p.trueMother) : null, q = m && m.crowned !== null && o.crowned === null ? m : o;
+    unmask(s, born, emit(s, "reveal", { who: [p, k, q], houses: [p.house], causes: [e.id, born.event], heat: 7, title: "A question of blood", text: say(s, ["{0} has one more thing to tell {1}: {he0} is {2}'s child.", "{0} shows {1} a letter in {2}'s hand. It begins: my dear child."]) }), p);
+  }
   addBond(s, k.id, p.id, "grudge", 0.6, e.id);
   const young = !adult(s, k), firm = k.drives.valour * 0.6 + k.drives.ambition * 0.4;
   if (odds > (young ? 1.15 : 1.9) - (young ? 0 : (0.5 - firm) * 0.8)) {

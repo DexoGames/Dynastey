@@ -97,6 +97,14 @@ export function perform(st: Stage, e: Happening, secs: number) {
       fx.fly("letter", B, () => st.pos(a), 0.8, { size: 26, fill: "#fff7e0", arc: 90, spin: 0.7, hit: () => { speech(st.pos(a), "...", INK, CREAM); st.pop(a, 3); } });
       break;
     }
+    case "hint":
+      if (b === undefined) { st.emote(a, "grief", 5); break; }
+      st.emote(a, e.secret ? "fear" : "calm", 5); if (e.secret) st.emote(b, "fear", 4);
+      fx.fly("heart", A, () => st.pos(b), 1.1, { size: 18, fill: LOVE, arc: 60 });
+      break;
+    case "owned":
+      st.emote(a, "glad", 4); st.emote(b, "glad", 5); lunge(a, B, 110); st.pop(b, 5); fx.ring(B.x, B.y, col(a).main, 90);
+      break;
     case "blackmail":
       st.emote(a, "sly", 4); st.emote(b, "fear", 4);
       for (let i = 0; i < 5; i++) fx.fly("coin", { x: B.x + (i % 3) * 8 - 8, y: B.y }, () => st.pos(a), 0.6, { size: 18, fill: GOLD, arc: 60 + i * 6, spin: 9, delay: i * 0.07 });

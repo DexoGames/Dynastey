@@ -42,7 +42,9 @@ const MEANT: Partial<Record<EventType, (Line | null)[]>> = {
   survived: [({ x }) => x && [4.8, `Survived ${p$(x)}'s attempt on {his} life`]],
   maimed: [({ x }) => x && [4, `Scarred by ${p$(x)}`]],
   haunt: [({ x }) => x && [4.4, `Haunted by ${p$(x)}`]],
-  confess: [({ x }) => x && [6, `Confessed to killing ${p$(x)}`]],
+  confess: [({ e, x }) => x && (e.was ? [5, `Kept ${p$(x)}'s secret to the end`] : [6, `Confessed to killing ${p$(x)}`])],
+  reveal: [({ e, me, x }) => (x && e.was && e.was.child !== me.id ? [4.4, `Told everyone about ${p$(x)}`] : null)],
+  owned: [({ x }) => x && [5.4, `Stood up for ${p$(x)}`]],
   favourite: [null, ({ x }) => x && [4.8, `Became ${p$(x)}'s favourite`]],
   friends: [({ x }) => x && [2.2, `Found a friend in ${p$(x)}`], ({ x }) => x && [2.2, `Found a friend in ${p$(x)}`]],
   tourney: [() => [2.6, "Won a tourney"]],
@@ -87,6 +89,7 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
       }
       continue;
     }
+    if (e.was?.child === id && me.father !== null) { add(e, 8.4, "truth", `Turned out to be ${p$(P(s, me.father))}'s child, at ${Math.floor((e.t - me.born) / 12)}`); continue; }
     const got = MEANT[e.type]?.[at]?.({ s, e, me, x, y });
     if (got) add(e, got[0], e.type, got[1]);
   }
@@ -110,9 +113,11 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
   let from = "";
   if (parents.length) {
     const order = childrenOf(s, parents[0].id).filter((q) => !hidden.unborn?.has(q.id)).sort((a, b) => a.born - b.born || a.id - b.id), i = order.findIndex((q) => q.id === id);
-    const rank = me.bastard ? "Secret child" : order.length === 1 ? "Only child" : i === order.length - 1 && i > 1 && order.every((q) => adult(s, q)) ? "Youngest child" : `${NTH[i] ?? "Another"} child`;
+    const rank = me.bastard || me.raised ? "Secret child" : order.length === 1 ? "Only child" : i === order.length - 1 && i > 1 && order.every((q) => adult(s, q)) ? "Youngest child" : `${NTH[i] ?? "Another"} child`;
     from = `${rank} of ${p$(parents[0])}`;
   }
+  const by = me.raised?.father ?? me.raised?.mother;
+  if (by !== undefined && by !== null && by !== parents[0]?.id && !away) from = `${from}, raised by ${p$(P(s, by))}`;
   if (away) from = from ? `${from}, ${away.text}` : away.text[0].toUpperCase() + away.text.slice(1);
 
   // ---- what mattered: the strongest few, one of each kind, in the order they happened

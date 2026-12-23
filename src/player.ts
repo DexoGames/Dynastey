@@ -92,6 +92,7 @@ export class Player {
     if (es.length) {
       for (const e of es) {
         if ((e.type === "birth" || e.type === "lovechild") && !e.secret) st.unborn.add(e.who[0]);
+        if (e.was) st.before.set(e.was.child, e.was);
         if (e.type === "newhouse") for (const p of s.people) if (p.birthHouse === e.houses[0]) st.unborn.add(p.id);
       }
       for (const p of s.people) if (p.died === s.t && !all.some((e) => e.quiet && e.who[0] === p.id)) st.undead.add(p.id);
@@ -109,6 +110,8 @@ export class Player {
     this.now = e;
     this.told.push(e);
     if (e.type === "birth" || e.type === "lovechild") st.unborn.delete(e.who[0]);
+    // The branch lets go of one family and grows from another.
+    if (e.was) { st.before.delete(e.was.child); st.grown.set(e.was.child, 0); }
     if (e.type === "newhouse") for (const p of s.people) if (p.birthHouse === e.houses[0]) st.unborn.delete(p.id);
     for (const id of [...st.undead]) if (e.who[0] === id && e.how) st.undead.delete(id);
     for (const t of s.threads) if (t.cause === e.id) st.hiddenThreads.delete(t.id);
@@ -125,6 +128,7 @@ export class Player {
     const st = this.stage!, s = this.realm;
     st.behind = false;
     st.unborn.clear();
+    st.before.clear();
     st.undead.clear();
     st.hiddenThreads.clear();
     if (s.monarch !== null && st.crown.mode !== "fly") { st.crown.mode = "on"; st.crown.holder = s.monarch; }

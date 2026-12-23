@@ -50,8 +50,9 @@ export function knotX(ax: number, bx: number, centre: number): number {
   return out - Math.sign(out - inn || 1) * (SPOUSE / 2);
 }
 
-export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>, small?: Set<Id>): Layout {
-  const people = s.people;
+export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>, small?: Set<Id>, before?: Map<Id, { father: Id | null; mother: Id | null }>): Layout {
+  // Until the truth has been told, a child hangs where they always did.
+  const people = before?.size ? s.people.map((p) => { const b = before.get(p.id); return b ? { ...p, father: b.father, mother: b.mother, raised: undefined } : p; }) : s.people;
   const n = people.length;
   const show = new Set<Id>();
 
@@ -70,6 +71,7 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
     const u = bothOf(p);
     if (u) return u.a;
     if (p.father === null || p.mother === null) return p.mother ?? p.father;
+    if (p.raised) return p.father;
     return people[p.father].birthHouse === p.birthHouse || people[p.father].house === p.birthHouse ? p.father : p.mother;
   };
   const otherOf = (p: Person, q: Id): Id | null => { const u = bothOf(p); return u ? (u.a === q ? u.b : u.a) : null; };

@@ -49,7 +49,9 @@ export function tickCourt(s: Realm) {
 }
 /** Bring somebody back from the country, with whoever lives with them. The best remembered come first. */
 export function summon(s: Realm, fits: (p: Person) => boolean): Person | null {
-  const p = living(s).filter((q) => q.standing === "away" && ageOf(s, q) >= 18 && ageOf(s, q) < 55 && fits(q)).sort((a, b) => b.fame - a.fame || a.id - b.id)[0];
+  // The ones with a history nobody has told them about tend to turn up.
+  const past = (q: Person) => (s.secrets.some((x) => x.open && x.subject === q.id) ? 3 : 0);
+  const p = living(s).filter((q) => q.standing === "away" && ageOf(s, q) >= 18 && ageOf(s, q) < 55 && fits(q)).sort((a, b) => b.fame + past(b) - a.fame - past(a) || a.id - b.id)[0];
   if (!p) return null;
   for (const q of family(s, p)) if (q.standing === "away") q.standing = "free";
   p.fame = Math.max(p.fame, 2);

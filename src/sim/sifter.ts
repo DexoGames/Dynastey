@@ -80,17 +80,23 @@ export function sift(s: Realm, from: number) {
       if (k.kills >= 4) note(s, `kills-${k.id}`, `The many funerals of ${k.name}`, [k.id], [k.house], s.log.filter((x) => x.who[1] === k.id && P(s, x.who[0]).killer === k.id).map((x) => x.id), k.kills, `{0} has now killed ${k.kills} people.`);
     }
 
+    if (e.was) {
+      const c = P(s, e.was.child), n = Math.floor((s.t - c.born) / 12), f = c.father;
+      const trail = s.log.filter((x) => !x.quiet && ["hint", "whisper", "rumour", "birth"].includes(x.type) && x.who.includes(c.id)).slice(-4).map((x) => x.id);
+      if (n >= 14 && f !== null) note(s, `truth-${c.id}`, `${n} years a secret`, [c.id, f], [c.house], [...trail, e.id], 1, "{0} is {1}'s child. The clues were there.");
+    }
+
     if (e.type === "coronation") {
       const p = P(s, e.who[0]);
       const born = s.log.find((x) => x.who[0] === p.id && (x.type === "birth" || x.type === "lovechild"));
       const cast = s.log.find((x) => (x.type === "exile" || x.type === "jail" || x.type === "disinherit") && (x.type === "disinherit" ? x.who[1] : x.who[0]) === p.id);
       if (cast) note(s, `back-${p.id}`, "From the gutter to the throne", [p.id], [p.house], [cast.id, e.id], 1, `${cast.type === "exile" ? "Banished" : cast.type === "jail" ? "Locked away" : "Disinherited"} ${Math.max(1, Math.round((s.t - cast.t) / 12))} years ago, {0} now wears the crown.`);
-      else if (born?.type === "lovechild" && !born.secret) note(s, `bastard-${p.id}`, "The bastard king".replace("king", p.sex === "f" ? "queen" : "king"), [p.id], [p.house], [born.id, e.id], 1, "{0} was born out of wedlock, and is now crowned.");
+      else if (p.raised || (born?.type === "lovechild" && !born.secret)) note(s, `bastard-${p.id}`, "The bastard king".replace("king", p.sex === "f" ? "queen" : "king"), [p.id], [p.house], [born?.id ?? e.id, e.id], 1, "{0} was born out of wedlock, and is now crowned.");
       const recent = s.reigns.filter((r) => r.start > s.t - 60);
       if (recent.length >= 3) note(s, `three-${recent[0].start}`, `The years of ${["", "", "", "three", "four", "five", "six"][Math.min(6, recent.length)]} crowns`, recent.map((r) => r.who).slice(-3), [], recent.map((r) => s.log.find((x) => x.type === "coronation" && x.t === r.start)?.id ?? e.id), recent.length, "{0}, then {1}, then {2}, all inside five years.");
       const imp = s.secrets.find((x) => x.kind === "impostor" && x.subject === p.id && x.open);
       if (imp) note(s, `imp-${p.id}`, "Nobody on the throne", [p.id], [p.house], [imp.event, e.id], 1, "The realm has crowned a stranger, and does not know it.");
-      const bas = s.secrets.find((x) => x.kind === "bastard" && x.subject === p.id && x.open);
+      const bas = s.secrets.find((x) => x.kind === "bastard" && x.subject === p.id && x.open && x.told);
       if (bas && bas.other !== null) note(s, `cuckoo-${p.id}`, "A cuckoo crowned", [p.id, bas.other], [p.house], [bas.event, e.id], 1, "{0} is crowned by right of blood, but is {1}'s child.");
     }
 
