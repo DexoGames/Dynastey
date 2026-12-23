@@ -69,6 +69,7 @@ export function kill(s: Realm, p: Person, how: DeathHow, o: KillOpts = {}): Happ
     text: o.text ?? say(s, DEATHS[how]), secret: o.secret,
   });
 
+  if (p.standing === "away" && !killer) e.quiet = true;
   if (killer && !o.secret) blame(s, p, killer, e.id, how === "axe" ? 0.55 : 0.85);
   const u = unionOf(s, p);
   if (u) {
@@ -173,7 +174,7 @@ function epithetFor(s: Realm, p: Person, start: number): string {
 
 /** Would they raise a banner against this heir? Character and weakness decide, not the director. */
 function appetite(s: Realm, p: Person, heir: Person, rank: number, line: Id[]): number {
-  if (!adult(s, p) || p.standing === "cloister" || isParent(p, heir) || spouseOf(s, p)?.id === heir.id) return 0;
+  if (!adult(s, p) || p.standing === "cloister" || p.standing === "away" || isParent(p, heir) || spouseOf(s, p)?.id === heir.id) return 0;
   const power = H(s, p.house).power / 100;
   let v = p.drives.ambition * 0.85 + p.drives.valour * 0.25 + power * 0.5 - 0.86;
   v += rank >= 0 ? 0.3 - rank * 0.05 : -0.12;
@@ -208,7 +209,7 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
   if (heir) {
     const rivals = living(s)
       .filter((p) => p.id !== heir.id && (line.includes(p.id) || p.standing === "exile" || headOf(s, p.house)?.id === p.id || p.returned !== undefined))
-      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id), line) - recentWar * 0.24 - 0.12 }))
+      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id), line) - recentWar * 0.28 - 0.17 }))
       .filter((x) => x.v > 0.08 && chance(s, 0.35 + x.v))
       .sort((a, b) => b.v - a.v);
     const bold = rivals.filter((x, i) => rivals.findIndex((y) => y.p.house === x.p.house) === i).slice(0, 2).map((x) => x.p);

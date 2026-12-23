@@ -9,6 +9,8 @@ import type { Id, Person, Realm, Union } from "../sim/types";
  */
 export const PX_YEAR = 10;
 export const SPOUSE = 98;
+/** How large the people nobody is watching are drawn. */
+export const SMALL = 0.64;
 const DROP = 156;
 /** Where a rail may run: below the name plates of one generation, above the crowns of the next. */
 const RAIL = 78, STEP = 13;
@@ -48,7 +50,7 @@ export function knotX(ax: number, bx: number, centre: number): number {
   return out - Math.sign(out - inn || 1) * (SPOUSE / 2);
 }
 
-export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>): Layout {
+export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>, small?: Set<Id>): Layout {
   const people = s.people;
   const n = people.length;
   const show = new Set<Id>();
@@ -90,8 +92,9 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
   };
   const seen = new Set<Id>();
   for (const p of people) {
-    if (p.died === null) climb(p.id, 2);
-    else if (s.t - p.died < 12 * (p.crowned !== null ? 70 : 8) || reveal?.has(p.id)) climb(p.id, 0);
+    if (p.standing === "away") continue;
+    if (p.died === null) climb(p.id, small?.has(p.id) ? 1 : 2);
+    else if (s.t - p.died < 12 * (p.crowned !== null ? 50 : p.fame > 2.5 ? 8 : 2) || reveal?.has(p.id)) climb(p.id, 0);
   }
 
   // ---- families: everyone joined by a marriage that counts ---------------------
@@ -193,7 +196,7 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
     return { boxes, at, roots: rs };
   };
   // The dead take up less of the world than they used to.
-  const half = (id: Id) => (id === s.monarch ? 54 : people[id].died !== null && !reveal?.has(id) ? 34 : 43);
+  const half = (id: Id) => (small?.has(id) ? 29 : id === s.monarch ? 54 : people[id].died !== null && !reveal?.has(id) ? 34 : 43);
   const person = (id: Id, x: number): Box => ({ x1: x - half(id), x2: x + half(id), y1: Y.get(id)! - 42, y2: Y.get(id)! + 60 });
   const rails = new Map<Id, number>();
 

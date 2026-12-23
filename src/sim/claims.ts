@@ -12,7 +12,7 @@ export interface Claim { ground: Ground; str: number }
 
 /** Why somebody might honestly believe the crown is theirs. The law is only one opinion. */
 export function claimOf(s: Realm, p: Person, k: Person, line: Id[]): Claim | null {
-  if (p.id === k.id || !alive(p) || p.standing === "cloister" || isParent(p, k) || isParent(k, p) || spouseOf(s, p)?.id === k.id) return null;
+  if (p.id === k.id || !alive(p) || p.standing === "cloister" || p.standing === "away" || isParent(p, k) || isParent(k, p) || spouseOf(s, p)?.id === k.id) return null;
   const out: Claim[] = [];
   const add = (ground: Ground, str: number) => out.push({ ground, str: clamp(str) });
   const rank = line.indexOf(p.id), royal = [p.father, p.mother].map((x) => (x === null ? null : P(s, x))).filter((x): x is Person => !!x && x.crowned !== null);
@@ -121,7 +121,7 @@ function challenge(s: Realm, t: ThreadOf<"claim">, p: Person, k: Person) {
     return;
   }
   // A cold bargain: keep the crown for life, and promise it away.
-  if (!young && odds > 0.75 && k.drives.guile + k.drives.mercy > 1 && chance(s, 0.5)) {
+  if (!young && odds > 0.75 && k.drives.guile + k.drives.mercy > 1 && chance(s, 0.75)) {
     s.law = "chosen";
     s.chosenHeir = p.id;
     p.disinherited = false;

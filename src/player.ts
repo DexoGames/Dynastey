@@ -88,13 +88,13 @@ export class Player {
   private advance() {
     const s = this.realm, st = this.stage!;
     if (s.t >= SPAN && !this.endless) { this.done = true; this.changed(); return; }
-    const es = step(s);
+    const all = step(s), es = all.filter((e) => !e.quiet);
     if (es.length) {
       for (const e of es) {
         if ((e.type === "birth" || e.type === "lovechild") && !e.secret) st.unborn.add(e.who[0]);
         if (e.type === "newhouse") for (const p of s.people) if (p.birthHouse === e.houses[0]) st.unborn.add(p.id);
       }
-      for (const p of s.people) if (p.died === s.t) st.undead.add(p.id);
+      for (const p of s.people) if (p.died === s.t && !all.some((e) => e.quiet && e.who[0] === p.id)) st.undead.add(p.id);
       const fresh = new Set(es.map((e) => e.id));
       for (const t of s.threads) if (fresh.has(t.cause) && t.kind !== "pregnancy") st.hiddenThreads.add(t.id);
       this.queue = es;

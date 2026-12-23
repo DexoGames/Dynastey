@@ -6,6 +6,7 @@ import { chance, clamp, int, pick, range } from "./rng";
 import { addSecret, apply, canMarry, crown, kill, marry, say, sentence, stake } from "./acts";
 import { scandal } from "./life";
 import { startWar } from "./war";
+import { present } from "./relevance";
 import { cadet } from "./houses";
 import { gather, intrigues } from "./intrigue";
 import { betrothed, held } from "./vows";
@@ -53,7 +54,7 @@ export function candidates(s: Realm): Candidate[] {
   const add: Add = (type, who, like, heat, causes, run) => {
     if (like > 0.12) out.push({ type, who, like: clamp(like), heat, causes: causes.filter((c): c is Id => typeof c === "number"), run });
   };
-  const all = living(s);
+  const all = present(s);
   const court = all.filter((p) => p.standing === "free");
   const adults = court.filter((p) => adult(s, p));
   const line = lineOfSuccession(s);
@@ -217,7 +218,7 @@ export function candidates(s: Realm): Candidate[] {
       for (const g of s.bonds) {
         if (g.a !== x.id || g.kind !== "grudge" || g.str < 0.5) continue;
         const v = P(s, g.b);
-        if (!alive(v) || v.standing === "cloister" || v.standing === "exile" || !adult(s, v)) continue;
+        if (!alive(v) || v.standing === "cloister" || v.standing === "exile" || v.standing === "away" || !adult(s, v)) continue;
         add("plot", [x, v], cold * 0.7 + g.str * 0.4 + x.drives.temper * 0.12, 5.6, [g.cause], () => schemeAgainst(s, x, v, "grudge", [g.cause]));
         if (x.drives.valour > 0.5 && v.standing === "free" && v !== king && x !== king)
           add("duel", [x, v], x.drives.valour * 0.35 + x.drives.temper * 0.35 + g.str * 0.2, 6, [g.cause], () => duel(s, x, v, g.cause, quarrel(s, g.cause, x, v), null));
@@ -375,7 +376,7 @@ export function candidates(s: Realm): Candidate[] {
   // ---- ambition with an army ---------------------------------------------
 
   // Armies are expensive. Nobody raises a second one straight away.
-  if (king && !war && !lately("war", 12 * 19, () => true)) {
+  if (king && !war && !lately("war", 12 * 24, () => true)) {
     for (const h of houses) {
       const head = headOf(s, h.id);
       if (!head || head === king || head.standing !== "free" || !adult(s, head) || h.id === king.house) continue;
@@ -566,7 +567,7 @@ export function upstart(s: Realm, quiet = false) {
     who: [f], houses: [h], heat: 4, title: `House ${h.name}`,
     text: say(s, ["{0} buys a castle and a coat of arms. {h0} is a noble house now.", "{0} saves a royal hunting dog, and is made a lord. {h0} rises.", "{h0} comes down from the north, led by {0}.", "{0} lends the crown money, and is paid in titles. Meet {h0}.", "{0} finds silver, and founds {h0}.", "{0} was a pirate, and is now a lord. Meet {h0}."]),
   });
-  const n = int(s, 2, 3);
+  const n = int(s, 1, 2);
   for (let i = 0; i < n; i++) {
     const age = range(s, 17, 27);
     addPerson(s, { house: h.id, age: i === 0 ? ageOf(s, f) - range(s, 2, 8) : age, like });

@@ -1,8 +1,9 @@
 import { hash, clamp } from "../sim/rng";
 import { ageOf, alive, called, H, headOf, livingHouses, P, threadsOf } from "../sim/realm";
+import { importance, MINOR } from "../sim/relevance";
 import { lineOfSuccession } from "../sim/succession";
 import type { Happening, Id, Person, Realm, Thread } from "../sim/types";
-import { computeLayout, knotX, PX_YEAR, yearY, type Branch, type Couple, type Layout } from "./layout";
+import { computeLayout, knotX, PX_YEAR, SMALL, yearY, type Branch, type Couple, type Layout } from "./layout";
 import { easeInOut, Fx } from "./fx";
 import { DEATH_ICON, type IconName } from "./icons";
 import { BLOOD, CREAM, GOLD, GOLD_DARK, HOUSE_COLOURS, INK, LOVE, alpha, mix } from "./palette";
@@ -37,6 +38,8 @@ export class Stage {
   nodes = new Map<Id, Node>();
   crests = new Map<Id, Crest>();
   grown = new Map<Id, number>();
+  /** People who do not matter just now, drawn small. */
+  small = new Set<Id>();
   tied = new Map<Id, number>();
   /** Marriages that ended with both of them still standing. */
   frayed = new Map<Id, number>();
@@ -138,10 +141,22 @@ export class Stage {
 
   // ---- keeping up with the realm -------------------------------------------
 
+  /** Sizes only change once everything has been said, and not back and forth. */
+  private weigh(s: Realm): Set<Id> {
+    if (this.behind) return this.small;
+    const v = importance(s);
+    for (const p of s.people) {
+      if (this.undead.has(p.id)) continue;
+      const x = p.died !== null ? (p.crowned !== null ? 1 : p.fame / 5) : p.id === this.selected || p.id === this.tail ? 1 : v.get(p.id) ?? 0;
+      if (x < MINOR) this.small.add(p.id); else if (x > MINOR + 0.08) this.small.delete(p.id);
+    }
+    return this.small;
+  }
+
   sync() {
     const s = this.realm;
     if (!s) return;
-    const L = (this.layout = computeLayout(s, this.sides, this.undead));
+    const L = (this.layout = computeLayout(s, this.sides, this.undead, this.weigh(s)));
     // Shift the whole plan so that familiar faces move as little as possible.
     let d = 0, n = 0;
     for (const [id, p] of L.spots) {
@@ -168,6 +183,7 @@ export class Stage {
       o.tx = p.x;
       o.ty = p.y;
       o.ta = 1;
+      o.ts = this.small.has(id) ? SMALL : 1;
     }
     for (const o of this.nodes.values()) if (!L.spots.has(o.id)) o.ta = 0;
     for (const [id, p] of L.crests) {
@@ -580,7 +596,7 @@ export class Stage {
   private cord(cp: Couple, t: number): Pt | null {
     const a = this.nodes.get(cp.a), b = this.nodes.get(cp.b);
     if (!a || !b) return null;
-    const dir = Math.sign(b.x - a.x) || 1, inset = cp.arch ? 12 : 30, x1 = a.x + dir * inset, x2 = b.x - dir * inset;
+    const dir = Math.sign(b.x - a.x) || 1, inset = cp.arch ? 12 : 30, x1 = a.x + dir * inset * a.ts, x2 = b.x - dir * inset * b.ts;
     return { x: x1 + (x2 - x1) * t, y: a.y + (b.y - a.y) * t - (cp.arch ? 34 + Math.sin(Math.PI * t) ** 0.5 * 30 : 0) };
   }
   /** The knot a couple's children hang from. */
@@ -603,7 +619,7 @@ export class Stage {
       if (p) { from = (cp && this.knot(cp)) ?? { x: p.x, y: p.y + 40 }; base = p.y; }
     }
     if (!from) return null;
-    const end = { x: n.x, y: n.y - 32 }, rail = Math.min(base + b.rail, end.y - 4);
+    const end = { x: n.x, y: n.y - 32 * n.ts }, rail = Math.min(base + b.rail, end.y - 4);
     const pts: Pt[] = [];
     if (b.far) {
       const reach = Math.max(46, Math.abs(end.y - rail) * 0.55), a1 = { x: from.x, y: rail + reach }, a2 = { x: end.x, y: end.y - reach };
@@ -919,7 +935,7 @@ export class Stage {
     if (king) { c.lineWidth = 2; c.strokeStyle = GOLD; c.strokeRect(-r + 4, -r + 4, size - 8, size - 8); }
 
     // Name plate. Grows as the camera pulls back, so it stays legible.
-    const fs = clamp(8.2 / this.cam.z, 10.5, 15.5);
+    const fs = clamp(8.2 / this.cam.z, 10.5, 15.5) * (n.ts < 1 ? 1.24 : 1);
     const born = s.startYear + Math.floor(p.born / 12);
     if (gone) this.tag(c, called(p), 0, r + 12, mix("#cfc7b8", "#3a322d", dark), mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
     else this.tag(c, this.title(p), 0, r + 13, king ? GOLD : INK, king ? "#2a1e02" : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));

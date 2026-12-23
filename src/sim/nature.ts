@@ -132,7 +132,7 @@ function scar(s: Realm, p: Person, m: Mark, cause: Id) {
     const v = m[k];
     if (v) p.drives[k] = clamp(p.drives[k] + v * soft * (v > 0 ? 1.4 * (1 - p.drives[k]) + 0.3 : 1.4 * p.drives[k] + 0.3), 0.02, 0.98);
   }
-  if (!adult(s, p) || p.fame < 2 || !p.grown) return;
+  if (!adult(s, p) || p.standing === "away" || p.fame < 2 || !p.grown) return;
   const k = [...DRIVES].sort((a, b) => Math.abs(p.drives[b] - p.grown![b]) - Math.abs(p.drives[a] - p.grown![a]))[0], gap = p.drives[k] - p.grown[k];
   if (Math.abs(gap) < 0.2 || Math.abs(p.drives[k] - 0.5) < 0.16 || k === "vigour") return;
   p.grown = { ...p.drives };
@@ -161,6 +161,7 @@ export function comeOfAge(s: Realm) {
   for (const p of living(s)) {
     if (p.grown || !adult(s, p)) continue;
     p.grown = { ...p.drives };
+    if (p.standing === "away") continue;
     if (p.mother === null && p.father === null) continue;
     const t = traitsOf(p, 1)[0], near = stake(s, p.id);
     if (!t || (near < 0.3 && p.fame < 2.5 && headOf(s, p.house)?.id !== p.id)) continue;

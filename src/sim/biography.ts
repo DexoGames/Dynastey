@@ -126,7 +126,7 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
     const seen = <T extends { id: Id }>(x: T[]) => x.filter((t) => !hidden.threads?.has(t.id));
     const plot = seen(threadsOf(s, "plot")).find((t) => t.by === id), claim = seen(threadsOf(s, "claim")).find((t) => t.by === id), ill = seen(threadsOf(s, "illness")).find((t) => t.who === id);
     const reg = seen(threadsOf(s, "regency")).find((t) => t.regent === id), oath = seen(threadsOf(s, "betrothal")).find((t) => t.a === id || t.b === id), aff = seen(threadsOf(s, "affair")).find((t) => t.a === id || t.b === id);
-    now = plot ? `Now plotting to kill ${p$(P(s, plot.victim))}` : claim ? `Now after ${p$(P(s, claim.against))}'s crown` : me.standing === "jail" ? "Now in the tower" : me.standing === "exile" ? "Now in exile" : ill ? "Now very ill"
+    now = plot ? `Now plotting to kill ${p$(P(s, plot.victim))}` : claim ? `Now after ${p$(P(s, claim.against))}'s crown` : me.standing === "jail" ? "Now in the tower" : me.standing === "exile" ? "Now in exile" : me.standing === "away" ? "Now living quietly in the country" : ill ? "Now very ill"
       : reg ? `Now ruling for ${p$(P(s, reg.child))}` : aff ? `Now in love with ${p$(P(s, aff.a === id ? aff.b : aff.a))}, in secret` : oath ? `Promised to ${p$(P(s, oath.a === id ? oath.b : oath.a))}` : "";
     if (me.standing === "jail") drop(best, "jail"); else if (me.standing === "exile" && now === "Now in exile") drop(best, "exile");
     if (reg && now.startsWith("Now ruling")) { const i = best.findIndex((q) => q.key === "regent" && q.text.includes(p$(P(s, reg.child)))); if (i >= 0) best.splice(i, 1); }

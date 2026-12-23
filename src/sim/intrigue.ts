@@ -141,7 +141,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
 
   // ---- claims ----------------------------------------------------------------------
 
-  if (king && !war && !threadsOf(s, "claim").length && !since("challenge", 12 * 9)) {
+  if (king && !war && !threadsOf(s, "claim").length && !since("challenge", 12 * 13)) {
     const list = claimants(s, king, line);
     const boy = ageOf(s, king) < 16;
     for (const { p, c } of list) {
@@ -228,7 +228,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     if (x.id !== f.host && headOf(s, x.house)?.id !== x.id) continue;
     for (const id of f.guests) {
       const v = P(s, id);
-      if (!alive(v) || v.house === x.house || v.standing === "cloister" || !adult(s, v)) continue;
+      if (!alive(v) || v.house === x.house || v.standing === "cloister" || v.standing === "away" || !adult(s, v)) continue;
       const foe = !!war && war.sides.some((z) => z.claimant === v.id) && war.sides.some((z) => z.claimant === x.id);
       const hurt = Math.max(grudgeStr(s, x.id, v.id), foe ? 0.55 : 0);
       if (hurt < 0.5) continue;

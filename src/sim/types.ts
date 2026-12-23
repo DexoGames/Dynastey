@@ -13,7 +13,9 @@ export interface Genes {
   brow: number; mouth: number; curl: number; freckle: number; beard: number; ear: number;
 }
 
-export type Standing = "free" | "exile" | "jail" | "cloister";
+export type Standing = "free" | "exile" | "jail" | "cloister"
+  /** Living quietly in the country, off the stage. */
+  | "away";
 
 export interface Person {
   id: Id;
@@ -217,6 +219,8 @@ export interface Happening {
   text: string;
   /** The audience knows; the court does not. */
   secret?: boolean;
+  /** Too small to mention. It happened, but nobody is told. */
+  quiet?: boolean;
   how?: DeathHow;
   title?: string;
 }

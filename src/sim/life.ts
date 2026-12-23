@@ -3,17 +3,18 @@ import {
 } from "./realm";
 import { chance, clamp, pick, range } from "./rng";
 import { addSecret, birth, chooseRegent, kill, marry, canMarry, say, sentence, stake } from "./acts";
+import { importance, present } from "./relevance";
 import { lineOfSuccession } from "./succession";
 import { tickClaim } from "./claims";
 import { betrothed, tickBetrothal } from "./vows";
 import type { Id, Person, Realm, ThreadOf } from "./types";
 
-const POPULATION = 36;
+const POPULATION = 27;
 
 /** Ageing, illness, conception. The parts of history nobody plots. */
 export function tickLife(s: Realm) {
   const all = living(s);
-  const crowd = clamp(1.9 - all.length / POPULATION, 0.12, 1.4);
+  const crowd = clamp(1.9 - present(s).length / POPULATION, 0.12, 1.4);
   const line = lineOfSuccession(s);
   for (const p of all) {
     if (!alive(p)) continue;
@@ -35,6 +36,7 @@ export function tickLife(s: Realm) {
       } else kill(s, p, age > 58 ? "age" : "illness");
     }
   }
+  const known = importance(s, line);
   // Conception. The unmarried and the unfaithful are handled by affairs.
   for (const u of s.unions) {
     if (u.end !== null) continue;
@@ -48,8 +50,8 @@ export function tickLife(s: Realm) {
     if (threadsOf(s, "pregnancy").some((t) => t.mother === m.id)) continue;
     const kids = s.people.filter((q) => q.mother === m.id);
     if (kids.length && s.t - kids[kids.length - 1].born < 14) continue;
-    const need = kids.length === 0 ? 1.5 : kids.length === 1 ? 1.1 : kids.length === 2 ? 0.7 : 0.35;
-    const royal = u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : 1;
+    const need = [1.5, 0.95, 0.42, 0.14][kids.length] ?? 0.04;
+    const royal = u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : Math.max(known.get(u.a) ?? 0, known.get(u.b) ?? 0) > 0.7 ? 1 : 0.55;
     const fertile = clamp((45 - age) / 14, 0.15, 1);
     if (chance(s, 0.055 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
       addThread(s, { kind: "pregnancy", mother: m.id, father: f.id, due: s.t + 8, cause: u.event ?? 0 });

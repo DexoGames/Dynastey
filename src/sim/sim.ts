@@ -6,6 +6,7 @@ import { sift } from "./sifter";
 import { tickLife, tickThreads } from "./life";
 import { tickWar } from "./war";
 import { tickVows, tickWards } from "./vows";
+import { present, tickCourt } from "./relevance";
 import { endParley } from "./intrigue";
 import { comeOfAge, feel, upbringing } from "./nature";
 import { realmName } from "./names";
@@ -55,9 +56,10 @@ export function step(s: Realm): Happening[] {
   tickVows(s);
   tickWards(s);
   endParley(s);
+  tickCourt(s);
   for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
   // A realm needs people in it, and somebody on the chair.
-  if (s.t % 6 === 0 && (livingHouses(s).length < 3 || living(s).length < 12)) upstart(s);
+  if (s.t % 6 === 0 && (livingHouses(s).length < 3 || present(s).length < 11)) upstart(s);
   if (s.monarch === null && !threadsOf(s, "war").length) {
     const p = living(s).filter((q) => adult(s, q) && q.standing !== "cloister").sort((a, b) => b.drives.ambition - a.drives.ambition)[0];
     if (p) crown(s, p, "elected", []);
