@@ -85,7 +85,7 @@ function lean(s: Realm, h: Id, p: Person, k: Person, str: number): number {
   const q = headOf(s, h);
   if (!q || !adult(s, q)) return -99;
   const word = sworn(s, q.id, k.id);
-  return opinion(s, q, p) - opinion(s, q, k) + (houseRel(s, h, p.house) - houseRel(s, h, k.house)) * 26 + str * 34 - (word ? 14 + q.honour * 42 : 0) - (held(s, q, k.house) ? 22 : 0) - q.honour * 12;
+  return opinion(s, q, p) - opinion(s, q, k) + (houseRel(s, h, p.house) - houseRel(s, h, k.house)) * 26 + str * 34 - (word ? 8 + q.honour * 34 : 0) - (held(s, q, k.house) ? 22 : 0) - q.honour * 12;
 }
 function recruit(s: Realm, t: ThreadOf<"claim">, p: Person, k: Person) {
   const x = livingHouses(s).filter((h) => h.id !== p.house && h.id !== k.house && !t.backers.includes(h.id)).map((h) => ({ h, v: lean(s, h.id, p, k, t.str) + range(s, -14, 14) })).sort((a, b) => b.v - a.v)[0];

@@ -61,7 +61,7 @@ export function sift(s: Realm, from: number) {
       const [a, b] = [P(s, e.who[0]), P(s, e.who[1])];
       if (siblings(a, b)) {
         const run = s.log.filter((x) => x.who[0] !== undefined && x.who[1] !== undefined && [x.who[0], x.who[1]].includes(a.id) && [x.who[0], x.who[1]].includes(b.id) && (HOSTILE.includes(x.type) || x.type === "squabble" || x.type === "cadet" || x.type === "war"));
-        if (run.length >= 3) { const [x, y] = [a, b].sort((p, q) => p.id - q.id); note(s, `sib-${x.id}-${y.id}`, `${x.name} against ${y.name}`, [x.id, y.id], [], run.map((q) => q.id), run.length, "{0} and {1} grew up together, and never forgave it."); }
+        if (run.length >= 5) { const [x, y] = [a, b].sort((p, q) => p.id - q.id); note(s, `sib-${x.id}-${y.id}`, `${x.name} against ${y.name}`, [x.id, y.id], [], run.map((q) => q.id), run.length, "{0} and {1} grew up together, and never forgave it."); }
       }
     }
 
@@ -76,7 +76,7 @@ export function sift(s: Realm, from: number) {
         note(s, `blood-${old.id}-${dead.id}`, "Blood for blood", [k.id, old.id, dead.id], [k.house], [...(first ? [first.id] : []), e.id], 1,
           `{2} killed {1}. ${Math.max(1, Math.round((s.t - old.died!) / 12))} years later, {0} has killed {2}.`);
       }
-      if (closeKin(s, k, dead)) note(s, `kin-${k.id}`, "Kinslayer", [k.id, dead.id], [k.house], [e.id], 1, "{0} has killed {1}, {his0} own family.");
+      if (closeKin(s, k, dead) && e.type !== "execute" && dead.fame > 2) note(s, `kin-${k.id}`, "Kinslayer", [k.id, dead.id], [k.house], [e.id], 1, "{0} has killed {1}, {his0} own family.");
       if (k.kills >= 4) note(s, `kills-${k.id}`, `The many funerals of ${k.name}`, [k.id], [k.house], s.log.filter((x) => x.who[1] === k.id && P(s, x.who[0]).killer === k.id).map((x) => x.id), k.kills, `{0} has now killed ${k.kills} people.`);
     }
 

@@ -34,7 +34,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
       if (!siblings(a, b) || ageOf(s, b) < 6 || since("squabble", 40, (e) => e.who.includes(a.id) && e.who.includes(b.id))) continue;
       const near = Math.max(stake(s, a.id, line), stake(s, b.id, line)), prize = near > 0.25 || leadsOrWill(s, a) || leadsOrWill(s, b);
       const op = opinion(s, a, b);
-      if (op < 30) add("squabble", [a, b], 0.16 + a.drives.temper * 0.3 + (prize ? 0.2 : 0) - op / 160, 2.9 + near, [g(a, b)?.cause], () => {
+      if (op < 30) add("squabble", [a, b], 0.1 + a.drives.temper * 0.3 + (prize ? 0.2 : 0) - op / 160, 2.9 + near, [g(a, b)?.cause], () => {
         const kids = ageOf(s, a) < 16;
         const e = emit(s, "squabble", {
           who: [a, b], houses: [a.house], causes: [g(a, b)?.cause], heat: 2.9 + near,
@@ -83,14 +83,14 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
   for (const c of all) {
     if (c.father === null || c.mother === null || c.bastard || c.doubt > 0.8) continue;
     const near = stake(s, c.id, line);
-    if (near < 0.3 || since("rumour", 50, (e) => e.who[1] === c.id)) continue;
+    if (near < 0.3 || since("rumour", 12 * 9, (e) => e.who[1] === c.id)) continue;
     // The face gives it away. Or somebody simply says so, which works nearly as well.
     const odd = clamp((unlike(s, c) - 0.03) * 9);
     const z = adults.filter((q) => q.id !== c.id && !isParent(q, c) && !siblings(q, c) && q.id !== spouseOf(s, c)?.id)
       .map((q) => ({ q, v: q.drives.guile * 0.35 - opinion(s, q, c) / 260 + odd * 0.4 + (1 - q.honour) * 0.15 + (line.includes(q.id) ? 0.12 : 0) })).sort((a, b) => b.v - a.v)[0];
     if (!z || (odd < 0.2 && opinion(s, z.q, c) > -12)) continue;
     const mother = P(s, c.mother), hint = s.log.filter((e) => (e.type === "affair" || e.type === "exposed") && e.who.includes(mother.id)).pop()?.id;
-    add("rumour", [z.q, c, mother], z.v - 0.12, 5, [hint, g(z.q, c)?.cause], () => {
+    add("rumour", [z.q, c, mother], z.v - 0.26, 5, [hint, g(z.q, c)?.cause], () => {
       c.doubt = clamp(c.doubt + 0.24 + odd * 0.3);
       const e = emit(s, "rumour", { who: [z.q, c, mother], houses: [c.house], causes: [hint, g(z.q, c)?.cause], heat: 5, text: say(s, odd > 0.3 ? ["{0} points out that {1} looks nothing like {his1} father.", "{0} stands under the old king's portrait and asks where {1} got that nose."] : ["{0} says {1} is another man's child. There is no proof.", "{0} spreads a story about {2} and a musician."]) });
       addBond(s, c.id, z.q.id, "grudge", 0.5, e.id);
@@ -175,9 +175,9 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
         for (const l of lords) vow(s, "fealty", l, heir, e.id, { about: heir.id, size: 0.6 });
       });
     }
-    const rich = lords.filter((l) => H(s, l.house).power > 44 && opinion(s, l, king) > -14).sort((a, b) => H(s, b.house).power - H(s, a.house).power)[0];
-    if (rich && H(s, king.house).power < 48 && !s.vows.some((v) => v.kind === "debt" && v.to === rich.id))
-      add("loan", [king, rich], 0.42 + (48 - H(s, king.house).power) / 90, 3.4, [], () => {
+    const rich = lords.filter((l) => H(s, l.house).power > 38 && opinion(s, l, king) > -14).sort((a, b) => H(s, b.house).power - H(s, a.house).power)[0];
+    if (rich && H(s, king.house).power < 56 && !s.vows.some((v) => v.kind === "debt" && v.to === rich.id))
+      add("loan", [king, rich], 0.55 + (52 - H(s, king.house).power) / 70, 3.8, [], () => {
         const e = emit(s, "loan", { who: [king, rich], houses: [rich.house], heat: 3.4, text: say(s, ["{0} borrows a fortune from {1}.", "{1} lends {0} the money. {0} signs without reading."]) });
         H(s, king.house).power = clamp(H(s, king.house).power + 14, 0, 100);
         H(s, rich.house).power = clamp(H(s, rich.house).power - 6, 0, 100);
@@ -186,7 +186,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     for (const v of s.vows) if (v.kind === "favour" && v.by === king.id) {
       const y = P(s, v.to);
       if (!alive(y)) continue;
-      add("reward", [king, y], 0.25 + king.honour * 0.35 + opinion(s, king, y) / 200, 3.6, [v.event], () => {
+      add("reward", [king, y], 0.02 + king.honour * 0.4 + opinion(s, king, y) / 160, 3.6, [v.event], () => {
         const e = emit(s, "reward", { who: [king, y], houses: [y.house], causes: [v.event], heat: 3.6, text: say(s, ["{0} pays for the crown: {1} gets three castles.", "{0} makes {1} the second most important person in the realm."]) });
         H(s, y.house).power = clamp(H(s, y.house).power + 12, 0, 100);
         keep(s, v);
@@ -233,7 +233,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
       const hurt = Math.max(grudgeStr(s, x.id, v.id), foe ? 0.55 : 0);
       if (hurt < 0.5) continue;
       const cold = (1 - x.drives.mercy) * 0.5 + x.drives.guile * 0.35 + (1 - x.honour) * 0.4 - x.drives.faith * 0.35;
-      if (cold < 0.42) continue;
+      if (cold < 0.5) continue;
       add("ambush", [x, v], cold * 0.9 + hurt * 0.35, 8.4, [g(x, v)?.cause, f.event], () => ambush(s, x, v));
     }
   }

@@ -82,7 +82,11 @@ export function passOn(s: Realm, dead: Person, wasHead: boolean, cause: Id) {
       emit(s, "inherit", { who: [kin, dead], houses: [h, old], causes: [cause], heat: 4.6, text: say(s, ["{1} was the last of {h0}. {0} is next of kin, and takes the name.", "{0} leaves {h1} to inherit {h0} from {1}."]) });
       return;
     }
-    if (h.power >= 20 || years > 45) { unite(s, own.id, h.id, kin, dead, [cause]); return; }
+    if (h.power >= 30 && years > 25) { unite(s, own.id, h.id, kin, dead, [cause]); return; }
+    own.power = clamp(own.power + h.power * 0.4, 0, 100);
+    h.fallen = s.t; h.joined = own.id;
+    emit(s, "inherit", { who: [kin, dead], houses: [own, h], causes: [cause], heat: 3.6, text: say(s, ["{1} was the last of {h1}. The land goes to {0}.", "{h1} has died out. {0} of {h0} inherits what is left."]) });
+    return;
   }
   h.fallen = s.t;
   emit(s, "extinct", {

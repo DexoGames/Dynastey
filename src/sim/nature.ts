@@ -131,7 +131,7 @@ function scar(s: Realm, p: Person, m: Mark, cause: Id) {
   }
   if (!adult(s, p) || p.fame < 2 || !p.grown) return;
   const k = [...DRIVES].sort((a, b) => Math.abs(p.drives[b] - p.grown![b]) - Math.abs(p.drives[a] - p.grown![a]))[0], gap = p.drives[k] - p.grown[k];
-  if (Math.abs(gap) < 0.24 || Math.abs(p.drives[k] - 0.5) < 0.16 || k === "vigour") return;
+  if (Math.abs(gap) < 0.2 || Math.abs(p.drives[k] - 0.5) < 0.16 || k === "vigour") return;
   p.grown = { ...p.drives };
   p.turned = { drive: k, high: gap > 0, event: cause };
   emit(s, "changed", { who: [p], causes: [cause], heat: 3.3, text: say(s, CHANGED[k][gap > 0 ? 1 : 0]) });

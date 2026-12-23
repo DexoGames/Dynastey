@@ -208,7 +208,7 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
   if (heir) {
     const rivals = living(s)
       .filter((p) => p.id !== heir.id && (line.includes(p.id) || p.standing === "exile" || headOf(s, p.house)?.id === p.id || p.returned !== undefined))
-      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id), line) - recentWar * 0.16 - 0.05 }))
+      .map((p) => ({ p, v: appetite(s, p, heir, line.indexOf(p.id), line) - recentWar * 0.2 - 0.09 }))
       .filter((x) => x.v > 0.08 && chance(s, 0.35 + x.v))
       .sort((a, b) => b.v - a.v);
     const bold = rivals.filter((x, i) => rivals.findIndex((y) => y.p.house === x.p.house) === i).slice(0, 2).map((x) => x.p);
