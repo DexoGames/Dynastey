@@ -195,7 +195,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     }
     const pet = adults.filter((q) => q.id !== king.id && q.house !== king.house && spouseOf(s, king)?.id !== q.id && (bond(s, king.id, q.id, "friend")?.str ?? 0) + (bond(s, king.id, q.id, "love")?.str ?? 0) > 0.4)[0];
     if (pet && !regency && !since("favourite", 12 * 9)) add("favourite", [king, pet], 0.3 + king.drives.passion * 0.25 + (1 - king.drives.guile) * 0.15, 4.2, [bond(s, king.id, pet.id, "friend")?.cause ?? bond(s, king.id, pet.id, "love")?.cause], () => {
-      const e = emit(s, "favourite", { who: [king, pet], houses: [pet.house], causes: [bond(s, king.id, pet.id, "friend")?.cause ?? bond(s, king.id, pet.id, "love")?.cause], heat: 4.2, text: say(s, ["{0} gives {1} everything. The other lords notice.", "Nobody sees {0} now without asking {1} first."]) });
+      const e = emit(s, "favourite", { who: [king, pet], houses: [pet.house], causes: [bond(s, king.id, pet.id, "friend")?.cause ?? bond(s, king.id, pet.id, "love")?.cause], heat: 4.2, text: say(s, ["{0} gives {1} everything. The other lords notice.", "Nobody sees {0} without asking {1} first."]) });
       H(s, pet.house).power = clamp(H(s, pet.house).power + 10, 0, 100);
       for (const l of lords) if (l.id !== pet.id && l.drives.ambition > 0.4) { addBond(s, l.id, pet.id, "grudge", 0.45 + l.drives.ambition * 0.2, e.id); addBond(s, l.id, king.id, "grudge", 0.18, e.id); }
     });
@@ -217,7 +217,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     const [A, B] = war.sides.map((z) => P(s, z.claimant));
     const [low, high] = war.sides[0].str < war.sides[1].str ? [A, B] : [B, A];
     if (low.standing !== "jail") add("parley", [low, high], 0.35 + low.drives.guile * 0.25 + high.drives.mercy * 0.15, 5.4, [war.cause], () => {
-      const e = emit(s, "parley", { who: [low, high], houses: [low.house, high.house], causes: [war.cause], heat: 5.4, text: say(s, ["{0} invites {1} to supper to talk about peace. All swords stay at the door.", "{0} and {1} agree to talk, under one roof, unarmed."]) });
+      const e = emit(s, "parley", { who: [low, high], houses: [low.house, high.house], causes: [war.cause], heat: 5.4, text: say(s, ["{0} invites {1} to supper to talk peace. No swords.", "{0} and {1} agree to talk, unarmed."]) });
       gather(s, low, e.id, 3, true, adults.filter((p) => p.house === high.house || p.id === high.id));
       war.next = s.feast!.until + 1;
     });
@@ -250,7 +250,7 @@ function ambush(s: Realm, x: Person, v: Person) {
   s.feast = null;
   const e = emit(s, "ambush", {
     who: [x, v], houses: [x.house, v.house], causes: [cause, f.event], heat: 9, title: wed ? "A red wedding" : "The doors are locked",
-    text: wed ? say(s, ["{0} waits for the music to stop, then locks the doors. {1} is still holding a cup."]) : say(s, ["{0} invited {1} as a guest. Halfway through supper, the doors are locked.", "{0} promised {1} safety, bread and salt. Only the bread was real."]),
+    text: wed ? say(s, ["{0} waits for the music to stop, then locks the doors on {1}."]) : say(s, ["{0} invited {1} to supper as a guest. Then the doors were locked.", "{0} promised {1} safety, and lied."]),
   });
   const kin = f.guests.map((i) => P(s, i)).filter((q) => alive(q) && q.id !== v.id && q.house === v.house && adult(s, q)).slice(0, 4);
   // Nobody trusts that roof again.
@@ -262,7 +262,7 @@ function ambush(s: Realm, x: Person, v: Person) {
     if (q === v ? chance(s, 0.86 - q.drives.guile * 0.2) : chance(s, 0.52)) kill(s, q, "dagger", { killer: x, causes: [e.id], type: "murder", text: q === v ? "{0} dies at {1}'s table." : say(s, ["{0} does not reach the door.", "{0} dies next to the cake.", "{0} is killed with a carving knife."]) });
     else {
       q.scar ||= chance(s, 0.4);
-      emit(s, "survived", { who: [q, x], causes: [e.id], heat: 5.5, text: say(s, ["{0} gets out through the kitchens, and knows exactly who did this.", "{0} lies among the dead until morning, then walks home."]) });
+      emit(s, "survived", { who: [q, x], causes: [e.id], heat: 5.5, text: say(s, ["{0} escapes {1}'s hall through the kitchens.", "{0} hides among the dead, then walks home."]) });
       addBond(s, q.id, x.id, "grudge", 1, e.id);
     }
   }

@@ -50,8 +50,8 @@ export function betroth(s: Realm, a: Person, b: Person, causes: (Id | null)[], t
   const young = !adult(s, a) || !adult(s, b);
   const e = emit(s, "betrothal", {
     who: [a, b], houses: [a.house, b.house], causes, heat: 4,
-    text: text ?? (young ? say(s, ["{h0} and {h1} sign a treaty. {0} and {1} will marry when both are grown. Nobody has mentioned it to {0} or {1}.", "{0} is promised to {1}, for whenever they are old enough. {h0} and {h1} shake on it."])
-      : say(s, ["{h0} and {h1} agree a match: {0} and {1}, in a year or so, with witnesses.", "{0} is promised to {1}. It is mostly about a river."])),
+    text: text ?? (young ? say(s, ["{h0} and {h1} agree that {0} and {1} will marry when they are grown."])
+      : say(s, ["{h0} and {h1} agree a match: {0} and {1}.", "{0} is promised to {1}. It is mostly about a river."])),
   });
   shiftRel(s, a.house, b.house, 0.35);
   addThread(s, { kind: "betrothal", a: a.id, b: b.id, sworn: [x.id, y.id], cause: e.id });
@@ -65,7 +65,7 @@ export function tickBetrothal(s: Realm, t: ThreadOf<"betrothal">) {
   t.progress = wait > 0 ? clamp(1 - wait / 18, 0, 0.85) : clamp(Math.max(0.85, t.progress) + 0.012);
   if (t.progress < 1) return;
   dropThread(s, t);
-  if (canMarry(s, a, b)) marry(s, a, b, clamp(0.3 + opinion(s, a, b) / 150 + range(s, -0.1, 0.25)), [t.cause], say(s, ["{0} marries {1}, as promised. {h0} and {h1} count each other's guests.", "The treaty is honoured: {0} weds {1}, and both families stay for the food."]));
+  if (canMarry(s, a, b)) marry(s, a, b, clamp(0.3 + opinion(s, a, b) / 150 + range(s, -0.1, 0.25)), [t.cause], say(s, ["{0} marries {1}, as promised.", "{h0} and {h1} keep their word. {0} marries {1}."]));
 }
 
 /** One of them has married somebody else. */
@@ -77,8 +77,8 @@ export function jilt(s: Realm, t: ThreadOf<"betrothal">, by: Person, cause: Id) 
   const mine = headOf(s, by.house) ?? by;
   const e = emit(s, "jilt", {
     who: head.id === left.id ? [left, by] : [left, by, head], houses: [left.house, by.house], causes: [t.cause, cause], heat: 5.6,
-    text: head.id === left.id ? say(s, ["{0} was promised to {1}, and learns of the wedding from a pedlar.", "{0} still has the ring {1} was going to wear."])
-      : say(s, ["{0} was promised to {1}. {2} has already paid for the feast, and will remember it.", "{1} was promised to {0}. {2} of {h0} says it does not matter, four times."]),
+    text: head.id === left.id ? say(s, ["{0} was promised to {1}, and hears about it last.", "{1} has broken a promise to marry {0}."])
+      : say(s, ["{1} broke a promise to marry {0}. {2} takes it as an insult.", "{0} is jilted by {1}. {2} will not forget it."]),
   });
   by.honour = clamp(by.honour - 0.16);
   mine.honour = clamp(mine.honour - 0.05);
@@ -98,8 +98,8 @@ export function giveWard(s: Realm, c: Person, keeper: Person, cause: Id | null, 
   c.ward = keeper.house;
   const e = emit(s, "ward", {
     who: [c, keeper], houses: [c.house, keeper.house], causes: [cause], heat: hostage ? 5 : 3.4,
-    text: hostage ? say(s, ["{0} is sent to live with {1} as proof that {h0} means it. {He0} has a nice room. The door is watched.", "{1} takes {0} home as a guest, for as long as {h0} behaves."])
-      : say(s, ["{0} is sent to {h1} to learn riding, Latin and whatever {1} thinks is important.", "{1} agrees to bring up {0} of {h0}. {He0} packs a wooden sword."]),
+    text: hostage ? say(s, ["{1} takes {0} hostage, so that {h0} behaves.", "{0} is sent to {1} as a hostage. The room is nice. The door is watched."])
+      : say(s, ["{0} is sent to {h1} to be raised by {1}.", "{1} agrees to bring up {0} of {h0}."]),
   });
   return e;
 }
@@ -123,7 +123,7 @@ export function tickWards(s: Realm) {
     const fonder = opinion(s, c, keeper) > opinion(s, c, home) + 12;
     emit(s, "homecoming", {
       who: [c, keeper, home], houses: [c.house, h], causes: [why], heat: fonder ? 4.4 : 2.4,
-      text: fonder ? say(s, ["{0} is free to leave {h1}, and cries at the gate. {2} is a stranger {he0} happens to be related to.", "{0} comes home to {h0} speaking like {h1}. {2} does not care for it."]) : say(s, ["{0} is grown, and rides home from {h1} without stopping.", "{0} leaves {h1} at last, and takes one spoon as a souvenir."]),
+      text: fonder ? say(s, ["{0} comes home, but misses {1}. {2} feels like a stranger.", "{0} comes home to {h0}, and talks like {h1}."]) : say(s, ["{0} is free, and rides home from {h1}.", "{0} leaves {h1} at last."]),
     });
     if (fonder) { addBond(s, c.id, keeper.id, "friend", 0.5, why ?? 0); if (c.drives.ambition > 0.5) addBond(s, c.id, home.id, "grudge", 0.4, why ?? 0); }
   }
@@ -136,10 +136,10 @@ export function hostagesPay(s: Realm, rebel: Person, against: Person, cause: Id)
     c.ward = null;
     const k = against, cold = (1 - k.drives.mercy) * 0.8 + k.drives.temper * 0.3 - Math.max(0, opinion(s, k, c)) / 90;
     if (cold > 0.62) {
-      const e = kill(s, c, "vanished", { killer: k, causes: [cause], heat: 7.6, type: "murder", text: say(s, ["{0} was the promise that {h0} would keep the peace. {1} does not make the threat twice.", "{1} sends {h0} an empty saddle. It was {0}'s."]) });
+      const e = kill(s, c, "vanished", { killer: k, causes: [cause], heat: 7.6, type: "murder", text: say(s, ["{h0} broke the peace. {1}'s hostage, {0}, is never seen again.", "{1} sends {h0} an empty saddle. It was {0}'s."]) });
       k.honour = clamp(k.honour - 0.14);
       addBond(s, rebel.id, k.id, "grudge", 1, e.id);
-    } else emit(s, "pardon", { who: [k, c], houses: [c.house], causes: [cause], heat: 5, text: say(s, ["{1} was a hostage against exactly this. {0} looks at {him1} for a long time, and sends {him1} home.", "By rights {1} should pay for it. {0} gives {him1} a horse and an hour's start."]) }), (k.honour = clamp(k.honour + 0.12)), addBond(s, c.id, k.id, "friend", 0.7, cause);
+    } else emit(s, "pardon", { who: [k, c], houses: [c.house], causes: [cause], heat: 5, text: say(s, ["{1} was {0}'s hostage against this. {0} sends {him1} home unhurt.", "{0} spares {1}, the hostage, and gives {him1} a horse."]) }), (k.honour = clamp(k.honour + 0.12)), addBond(s, c.id, k.id, "friend", 0.7, cause);
   }
 }
 /** Kin of theirs who would suffer for it. */
@@ -163,13 +163,13 @@ export function tickVows(s: Realm) {
         keep(s, v);
         H(s, by.house).power = clamp(rich - 9, 4, 100);
         H(s, to.house).power = clamp(H(s, to.house).power + 12, 0, 100);
-        emit(s, "repaid", { who: [by, to], houses: [to.house], causes: [v.event], heat: 2.6, text: say(s, ["{0} pays {1} back, with interest and a very stiff letter.", "The crown's debt to {h0} is settled. {1} counts it in front of {0}."]) });
+        emit(s, "repaid", { who: [by, to], houses: [to.house], causes: [v.event], heat: 2.6, text: say(s, ["{0} pays back what {1} lent the crown.", "The crown's debt to {h0} is paid."]) });
       } else {
-        const e = emit(s, "default", { who: [by, to], houses: [to.house], causes: [v.event], heat: 5.2, text: inherited ? say(s, ["{0} does not consider {himself0} bound by a dead monarch's debts. {1} does.".replace("{himself0}", by.sex === "f" ? "herself" : "himself"), "{1} brings the bill. {0} asks to see the signature, then says it is not {his0}."]) : say(s, ["{0} cannot pay {1}, and offers a title instead. {1} already has one.", "{1} asks for the money. {0} asks after {1}'s health. Both understand."]) });
+        const e = emit(s, "default", { who: [by, to], houses: [to.house], causes: [v.event], heat: 5.2, text: inherited ? say(s, ["{0} will not pay a dead monarch's debts to {1}."]) : say(s, ["{0} cannot pay {1} back.", "{1} asks for the money. {0} changes the subject."]) });
         forswear(s, v, e.id);
       }
     } else if (v.kind === "favour") {
-      const e = emit(s, "slighted", { who: [to, by], houses: [to.house], causes: [v.event], heat: 5, text: say(s, ["{0} put {1} on the throne, and is still waiting to be thanked.", "{0} is seated at the third table. {He0} remembers when {1} had no table at all.", "{1} gives another office to somebody else. {0}, who won {him1} the crown, smiles all through the ceremony."]) });
+      const e = emit(s, "slighted", { who: [to, by], houses: [to.house], causes: [v.event], heat: 5, text: say(s, ["{0} put {1} on the throne, and was never thanked.", "{0} won {1} the crown, and got nothing for it."]) });
       forswear(s, v, e.id);
     }
   }

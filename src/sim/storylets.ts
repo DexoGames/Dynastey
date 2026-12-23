@@ -6,6 +6,10 @@ import { chance, clamp, int, pick, range } from "./rng";
 import { addSecret, apply, canMarry, crown, kill, marry, say, sentence, stake } from "./acts";
 import { scandal } from "./life";
 import { startWar } from "./war";
+import { cadet } from "./houses";
+import { gather, intrigues } from "./intrigue";
+import { betrothed, held } from "./vows";
+import type { PlotMotive } from "./types";
 import { lineOfSuccession } from "./succession";
 import type { EventType, Id, Law, Person, Prophecy, Realm } from "./types";
 
@@ -23,11 +27,13 @@ export interface Candidate {
   run: () => void;
 }
 
+export type Add = (type: EventType, who: Person[], like: number, heat: number, causes: (Id | undefined | null)[], run: () => void) => void;
+
 const has = (s: Realm, f: (t: Realm["threads"][number]) => boolean) => s.threads.some(f);
 
 export function candidates(s: Realm): Candidate[] {
   const out: Candidate[] = [];
-  const add = (type: EventType, who: Person[], like: number, heat: number, causes: (Id | undefined | null)[], run: () => void) => {
+  const add: Add = (type, who, like, heat, causes, run) => {
     if (like > 0.12) out.push({ type, who, like: clamp(like), heat, causes: causes.filter((c): c is Id => typeof c === "number"), run });
   };
   const all = living(s);
@@ -41,7 +47,7 @@ export function candidates(s: Realm): Candidate[] {
   const regency = threadsOf(s, "regency")[0];
   const single = (p: Person) => !unionOf(s, p);
   const grudgeOf = (a: Person, b: Person) => bond(s, a.id, b.id, "grudge");
-  const busyLove = (p: Person) => has(s, (t) => (t.kind === "affair" && (t.a === p.id || t.b === p.id)) || (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))));
+  const busyLove = (p: Person) => has(s, (t) => (t.kind === "affair" && (t.a === p.id || t.b === p.id)) || (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "betrothal" && (t.a === p.id || t.b === p.id)));
 
   // ---- hearts ------------------------------------------------------------
 
@@ -357,7 +363,7 @@ export function candidates(s: Realm): Candidate[] {
       const head = headOf(s, h.id);
       if (!head || head === king || head.standing !== "free" || !adult(s, head) || h.id === king.house) continue;
       const hate = -opinion(s, head, king) / 100;
-      add("rebel", [head, king], head.drives.ambition * 0.45 + hate * 0.4 + (h.power - H(s, king.house).power) / 160 + (regency ? 0.12 : 0) - 0.1 + (s.t - s.reigns[s.reigns.length - 1].start > 60 ? 0.1 : 0), 8.6, [grudgeOf(head, king)?.cause], () => {
+      add("rebel", [head, king], head.drives.ambition * 0.45 + hate * 0.4 + (h.power - H(s, king.house).power) / 160 + (regency ? 0.12 : 0) - 0.06 - (held(s, head, king.house) ? 0.25 : 0) + (s.t - s.reigns[s.reigns.length - 1].start > 60 ? 0.1 : 0), 8.6, [grudgeOf(head, king)?.cause], () => {
         const c = grudgeOf(head, king)?.cause ?? null;
         startWar(s, "rebellion", [king, head], [c]);
       });
@@ -365,7 +371,7 @@ export function candidates(s: Realm): Candidate[] {
     for (const x of all.filter((q) => q.standing === "exile" && adult(s, q) && ageOf(s, q) < 66 && !lately("exile", 40, (e) => e.who[0] === q.id) && !lately("escape", 24, (e) => e.who[0] === q.id))) {
       const g = grudgeOf(x, king);
       const claim = x.crowned !== null || s.reigns.some((r) => isParent(P(s, r.who), x)) ? 0.35 : 0;
-      add("return", [x, king], x.drives.ambition * 0.3 + x.drives.valour * 0.3 + (g ? g.str * 0.3 : 0) + claim - 0.38, 7.8, [g?.cause], () => {
+      add("return", [x, king], x.drives.ambition * 0.3 + x.drives.valour * 0.3 + (g ? g.str * 0.3 : 0) + claim - 0.38 - (held(s, x, king.house) ? 0.15 : 0), 7.8, [g?.cause], () => {
         x.standing = "free";
         const e = emit(s, "return", { who: [x, king], houses: [x.house], causes: [g?.cause], heat: 7, title: "The exile returns", text: say(s, ["A sail at dawn. {0} has come home, and not alone.", "{0} lands on the beach {he0} was thrown off, with better boots and more friends."]) });
         startWar(s, "return", [king, x], [e.id, g?.cause ?? null]);
@@ -448,6 +454,7 @@ export function candidates(s: Realm): Candidate[] {
       }
     }
   }
+  intrigues(s, add, line);
   add("quiet", [], 0.3, 0.6, [], () => {
     emit(s, "quiet", { heat: 0.6, text: say(s, ["A good harvest. Nobody is murdered. The chronicler sharpens a pen.", "The bees do well this year.", "A new bridge opens. It is the first thing to go right in some time.", "A comet is expected and does not come.", "Taxes are raised by a small and hated amount.", "It snows until April. Everyone stays indoors with their relatives.", "The palace cat has kittens in the crown box.", "A travelling troupe performs a comedy about the royal family. They travel on quickly."]) });
   });
@@ -557,11 +564,4 @@ function foreignSuitor(s: Realm, x: Person) {
   else addThread(s, { kind: "courtship", target: x.id, suitors: [{ who: y.id, score: 0.2 }], motive: "crown", cause: e.id });
 }
 
-function cadet(s: Realm, x: Person) {
-  const old = x.house;
-  const h = addHouse(s, { power: H(s, old).power * 0.5, parent: old, tongue: H(s, old).tongue });
-  x.house = h.id;
-  for (const c of s.people) if (alive(c) && isParent(x, c) && !unionOf(s, c) && c.house === old) c.house = h.id;
-  shiftRel(s, old, h.id, 0.2);
-  emit(s, "cadet", { who: [x], houses: [h, old], heat: 5, title: `House ${h.name}`, text: say(s, ["{0} is tired of standing behind other people, and founds a house of {his0} own: {h0}.", "{0} is given land to keep {him0} quiet. {He0} names it {h0} and is not quiet."]) });
 }

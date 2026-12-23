@@ -36,7 +36,18 @@ export interface Person {
   standing: Standing;
   union: Id | null;
   genes: Genes;
+  /** Who they are now. */
   drives: Record<Drive, number>;
+  /** Who they were born as. This is the part that can be passed on. */
+  nature: Record<Drive, number>;
+  /** How hard they are to change, 0..1. */
+  will: number;
+  /** Who taught them what, and how much of it stuck. */
+  taught: { by: Id; drive: Drive; v: number }[];
+  /** Who they were when they were last taken stock of. */
+  grown: Record<Drive, number> | null;
+  /** The last time life changed them. */
+  turned?: { drive: Drive; high: boolean; event: Id };
   /** Regnal number, once crowned. */
   regnal: number;
   crowned: number | null;
@@ -89,6 +100,8 @@ export interface House {
   head: Id | null;
   /** The name before any other was stitched on to it. */
   base: string;
+  /** What its people are like, on the whole. Drifts with them. */
+  ways: Record<Drive, number>;
   /** Houses that have been joined to this one, oldest first. */
   arms: Id[];
   /** The house this one was joined to, if it did not simply die out. */
@@ -181,7 +194,7 @@ export type EventType =
   | "quiet" | "illness" | "recover" | "maimed" | "saga" | "pact" | "epithet"
   | "unite" | "inherit" | "squabble" | "favoured" | "claim" | "backing" | "challenge" | "deposed" | "accord"
   | "betrothal" | "oath" | "oathbreak" | "loan" | "repaid" | "default" | "reward" | "slighted" | "favourite"
-  | "ward" | "homecoming" | "rumour" | "parley" | "ambush";
+  | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown";
 
 export interface Happening {
   id: Id;

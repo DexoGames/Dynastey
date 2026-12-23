@@ -1,14 +1,16 @@
 import { chance, clamp, pick, range, rnd } from "./rng";
+import { born, fresh, waysFor } from "./nature";
 import { houseName, personName, roman, TONGUE_COUNT } from "./names";
 import type {
   Bond, Drive, EventType, Genes, Happening, House, Id, Person, Realm, Sex, Thread, ThreadKind, ThreadOf, Union,
 } from "./types";
 
 export const DRIVES: Drive[] = ["ambition", "guile", "valour", "charm", "mercy", "temper", "passion", "faith", "vigour"];
-const TRAITS: Record<Drive, [string, string]> = {
-  ambition: ["Content", "Ambitious"], guile: ["Guileless", "Cunning"], valour: ["Craven", "Brave"],
-  charm: ["Awkward", "Charming"], mercy: ["Cruel", "Kind"], temper: ["Patient", "Wrathful"],
-  passion: ["Cold", "Amorous"], faith: ["Godless", "Pious"], vigour: ["Sickly", "Hardy"],
+/** Mild and strong words for each end of a trait. */
+const TRAITS: Record<Drive, [string, string, string, string]> = {
+  ambition: ["Idle", "Content", "Ambitious", "Power-hungry"], guile: ["Naive", "Honest", "Cunning", "Scheming"], valour: ["Cowardly", "Timid", "Brave", "Fearless"],
+  charm: ["Unbearable", "Awkward", "Charming", "Magnetic"], mercy: ["Heartless", "Harsh", "Kind", "Saintly"], temper: ["Serene", "Patient", "Short-tempered", "Violent"],
+  passion: ["Icy", "Reserved", "Romantic", "Lovesick"], faith: ["Godless", "Doubting", "Pious", "Devout"], vigour: ["Frail", "Sickly", "Hardy", "Tireless"],
 };
 
 // ---- lookups -------------------------------------------------------------
@@ -41,12 +43,12 @@ export const headOf = (s: Realm, h: Id): Person | null => {
 export const livingHouses = (s: Realm) => s.houses.filter((h) => h.fallen === null);
 export const threadsOf = <K extends ThreadKind>(s: Realm, k: K) => s.threads.filter((t) => t.kind === k) as ThreadOf<K>[];
 export const yearOf = (s: Realm, t = s.t) => s.startYear + Math.floor(t / 12);
-export const traitsOf = (p: Person, n = 3): { drive: Drive; high: boolean; label: string }[] =>
+export const traitsOf = (p: Person, n = 3, least = 0.17): { drive: Drive; high: boolean; label: string }[] =>
   DRIVES.map((d) => ({ d, x: p.drives[d] - 0.5 }))
-    .filter(({ x }) => Math.abs(x) > 0.2)
+    .filter(({ x }) => Math.abs(x) > least)
     .sort((a, b) => Math.abs(b.x) - Math.abs(a.x))
     .slice(0, n)
-    .map(({ d, x }) => ({ drive: d, high: x > 0, label: TRAITS[d][x > 0 ? 1 : 0] }));
+    .map(({ d, x }) => ({ drive: d, high: x > 0, label: TRAITS[d][x < -0.34 ? 0 : x < 0 ? 1 : x < 0.34 ? 2 : 3] }));
 
 export function called(p: Person): string {
   if (p.crowned === null) return p.name;
@@ -142,18 +144,6 @@ export function mixGenes(s: Realm, a: Genes, b: Genes): Genes {
 /** Kin of a house resemble one another. */
 const likeGenes = (s: Realm, base: Genes) => mixGenes(s, base, mixGenes(s, base, freshGenes(s)));
 
-const spread = (s: Realm) => clamp(0.5 + (rnd(s) + rnd(s) - 1) * 0.62);
-export function freshDrives(s: Realm): Record<Drive, number> {
-  const d = {} as Record<Drive, number>;
-  for (const k of DRIVES) d[k] = spread(s);
-  return d;
-}
-function mixDrives(s: Realm, a: Person, b: Person): Record<Drive, number> {
-  const d = {} as Record<Drive, number>;
-  for (const k of DRIVES) d[k] = clamp((chance(s, 0.5) ? a.drives[k] : b.drives[k]) * 0.45 + spread(s) * 0.55);
-  return d;
-}
-
 export interface NewPerson {
   sex?: Sex; age?: number; house: Id; father?: Id | null; mother?: Id | null; trueFather?: Id | null;
   bastard?: boolean; like?: Genes; name?: string;
@@ -176,9 +166,11 @@ export function addPerson(s: Realm, o: NewPerson): Person {
     id: s.people.length, name: o.name ?? personName(s, sex, house.tongue, forebears), sex,
     born: s.t - Math.round((o.age ?? 0) * 12), died: null, house: o.house, birthHouse: o.house,
     father, mother, trueFather: o.trueFather ?? null, bastard: o.bastard ?? false, disinherited: false,
-    standing: "free", union: null, genes, drives: fp && mp ? mixDrives(s, fp, mp) : freshDrives(s),
+    standing: "free", union: null, genes, drives: {} as Person["drives"], nature: {} as Person["nature"], will: clamp(0.1 + rnd(s) * 0.85), taught: [], grown: null,
     regnal: 0, crowned: null, scar: false, fame: 0, kills: 0, honour: 0, doubt: 0, ward: null,
   };
+  p.nature = fp && mp ? born(s, fp, mp) : fresh(s, house.ways, 0.5);
+  p.drives = { ...p.nature };
   p.honour = clamp(0.34 + p.drives.faith * 0.2 + p.drives.mercy * 0.14 + (1 - p.drives.guile) * 0.1);
   s.people.push(p);
   return p;
@@ -199,9 +191,10 @@ export function addHouse(s: Realm, o: Partial<Pick<House, "power" | "parent" | "
   const h: House = {
     id: s.houses.length, name: houseName(s), color: freeOf(HOUSE_COLOURS, "color"), sigil: freeOf(SIGIL_COUNT, "sigil"),
     pattern: Math.floor(rnd(s) * 6), tongue: o.tongue ?? pick(s, spare.length ? spare : tongues),
-    founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null, head: null, base: "", arms: [], joined: null,
+    founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null, head: null, base: "", ways: {} as House["ways"], arms: [], joined: null,
   };
   h.base = h.name;
+  h.ways = waysFor(s);
   s.houses.push(h);
   return h;
 }

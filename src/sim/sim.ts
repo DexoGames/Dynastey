@@ -7,6 +7,7 @@ import { tickLife, tickThreads } from "./life";
 import { tickWar } from "./war";
 import { tickVows, tickWards } from "./vows";
 import { endParley } from "./intrigue";
+import { comeOfAge, feel, upbringing } from "./nature";
 import { realmName } from "./names";
 import { upstart } from "./storylets";
 import type { Happening, Realm } from "./types";
@@ -62,6 +63,9 @@ export function step(s: Realm): Happening[] {
     if (p) crown(s, p, "elected", []);
   }
   direct(s);
+  for (const e of s.log.slice(from)) feel(s, e);
+  upbringing(s);
+  comeOfAge(s);
   tickProphecy(s, from);
   sift(s, from);
   // Bonds fade, except the ones worth keeping.
