@@ -57,7 +57,7 @@ function cell(sites: V[], i: number): { poly: V[]; across: number[] } {
 
 export function survey(s: Realm) {
   const sites: V[] = [];
-  while (sites.length < 34) {
+  while (sites.length < 46) {
     let best: V = [0, 0], far = -1;
     for (let k = 0; k < 14; k++) {
       const p: V = [range(s, 3, W - 3), range(s, 3, D - 3)], d = Math.min(99, ...sites.map((q) => Math.hypot(q[0] - p[0], q[1] - p[1])));

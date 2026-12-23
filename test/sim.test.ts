@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createRealm, fork, step } from "../src/sim/sim";
 import { ageOf, DRIVES, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
+import { crownOver, holdings, schisms } from "../src/sim/land";
 import { biography } from "../src/sim/biography";
 import { computeLayout, SPOUSE } from "../src/stage/layout";
 import type { Realm } from "../src/sim/types";
 
 const run = (seed: number, months: number) => { const r = createRealm(seed); while (r.t < months) step(r); return r; };
-const facts = (r: Realm) => JSON.stringify([r.log, r.people, r.reigns, r.houses]);
+const facts = (r: Realm) => JSON.stringify([r.log, r.people, r.reigns, r.houses, r.regions]);
 
 describe("the realm", () => {
   it("tells the same story twice from the same seed", () => {
@@ -139,6 +140,40 @@ describe("two and a half centuries, many times over", () => {
       expect(p.died).toBeGreaterThanOrEqual(p.born);
       expect(ageOf(r, p)).toBeLessThan(115);
     }
+  });
+});
+
+describe("the land", () => {
+  it("draws a map in one piece, with every border shared", () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const { regions } = createRealm(seed);
+      expect(regions.length).toBeGreaterThan(11);
+      expect(new Set(regions.map((r) => r.name)).size).toBe(regions.length);
+      for (const r of regions) for (const n of r.near) expect(regions[n].near).toContain(r.id);
+      const seen = new Set([0]);
+      for (const i of seen) for (const n of regions[i].near) seen.add(n);
+      expect(seen.size).toBe(regions.length);
+    }
+  });
+
+  it("lets houses fight over it, and sometimes over the crown itself", () => {
+    let split = 0, months = 0, royal = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = createRealm(seed * 131);
+      while (r.t < 3000) {
+        step(r);
+        months++;
+        if (schisms(r).length) split++;
+        for (const t of schisms(r)) { expect(t.king).not.toBe(r.monarch); expect(t.houses.every((h) => crownOver(r, h) === t)).toBe(true); }
+        for (const x of r.regions) if (x.holder !== null) expect(H(r, x.holder).fallen === null || H(r, x.holder).fallen === r.t).toBe(true);
+        if (r.monarch !== null) royal += holdings(r, P(r, r.monarch).house).length / r.regions.length / 3000 / 12;
+      }
+      // Every change of hands was told to somebody, or followed a family that joined another.
+      expect(r.log.filter((e) => e.land?.length).length).toBeGreaterThan(20);
+    }
+    expect(split / months).toBeGreaterThan(0.08);
+    expect(split / months).toBeLessThan(0.4);
+    expect(royal).toBeLessThan(0.45);
   });
 });
 

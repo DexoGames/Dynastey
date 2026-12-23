@@ -12,6 +12,7 @@ npx tsx scripts/stats.ts     # how often everything happens
 npx tsx scripts/people.ts    # how different people and houses are
 npx tsx scripts/crowd.ts     # how crowded the tree gets, and what starts wars
 npx tsx scripts/blood.ts     # hidden children, and how the truth came out (add a seed to read them)
+npx tsx scripts/rivals.ts    # who fights whom, who holds the land (add a seed to read it)
 npx tsx scripts/lives.ts 7   # read some life stories
 ```
 
@@ -45,6 +46,7 @@ Every event stores the events that caused it.
 None of these is a scripted plot. They are rules that anyone can end up caught in.
 
 - `houses.ts`: who inherits a house, and when houses split, join or die out.
+- `land.ts`: the map, and the only source of a house's power. Regions differ in wealth and temper, remember old families, and slip away from lords who are cruel, distant or own too much. Neighbours take what is empty or badly held. A lord strong and distant enough can put on a second crown, and other houses choose who to kneel to.
 - `claims.ts`: anyone with a better case than the monarch can gather backers and say so. The monarch can back down, bargain or fight.
 - `vows.ts`: oaths, debts, betrothals and hostages, and what breaking them costs.
 - `intrigue.ts`: sibling rivalry, favourites, rumours, kingmakers and peace talks that may not be meant.
@@ -55,7 +57,7 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 ## Where things are
 
 - `src/sim`: the realm. No DOM, plain JSON state with its own random stream, so `fork(realm)` runs a possible future without touching the real one. That is the piece betting odds would need.
-- `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes.
+- `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes, `chart.ts` draws the map.
 - `src/player.ts`: holds back results and reveals them one beat at a time. Pace lives in `beat()`.
 - `src/ui`: everything around the tree.
 - `/lab.html` (dev only): contact sheet of portraits, crests and icons.
