@@ -14,6 +14,7 @@ import { realmName } from "./names";
 import { appraise, tickAims } from "./aims";
 import { esteem, tickRight } from "./right";
 import { lineOfSuccession } from "./succession";
+import { tickSway } from "./sway";
 import { tickHand } from "./meddle";
 import { upstart } from "./storylets";
 import type { Happening, Realm } from "./types";
@@ -69,6 +70,7 @@ export function step(s: Realm): Happening[] {
   tickCourt(s);
   tickLand(s);
   tickRight(s);
+  tickSway(s);
   for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
   // A realm needs people in it, and somebody on the chair.
   if (s.t % 6 === 0 && (livingHouses(s).length < 3 || present(s).length < 9)) {

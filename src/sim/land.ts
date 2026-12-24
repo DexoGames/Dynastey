@@ -7,6 +7,7 @@ import { startWar } from "./war";
 import { cadet } from "./houses";
 import { giveWard, spare, sworn } from "./vows";
 import { upstart } from "./storylets";
+import { sees } from "./sway";
 import type { Add } from "./storylets";
 import type { Happening, House, Id, Person, Realm, Region, Terrain, ThreadOf } from "./types";
 
@@ -303,7 +304,7 @@ export function lands(s: Realm, add: Add) {
       if (chance(s, 0.1) && able(s, l) && l !== king) kill(s, l, "battle", { killer: w, causes: [e.id], text: `{1} kills {0} at ${r$(r)}.` });
       if (a === king || b === king || crownOver(s, a.house) || crownOver(s, r.holder!) || H(s, b.house).fallen !== null) return;
       // The law, if anybody is strong enough to be it.
-      if (chance(s, rule * 0.85 - 0.06 + (opinion(s, king, b) - opinion(s, king, a)) / 260)) {
+      if (chance(s, rule * 0.85 - 0.06 + (sees(s, king, b) - sees(s, king, a)) / 260)) {
         const x = emit(s, "decree", { who: [king, a, b], houses: [b.house], causes: [e.id], heat: 4, text: say(s, [`{0} makes {1} give ${r$(r)} back.`, `{0} sends {1} home from ${r$(r)} with a fine.`]) });
         take(s, r, b.house, x);
         addBond(s, a.id, king.id, "grudge", 0.4, x.id);
@@ -349,8 +350,8 @@ export function lands(s: Realm, add: Add) {
         const e = emit(s, "grant", { who: [king, p], houses: [king.house], heat: 3.4, text: say(s, [`{0} gives {1} ${r$(r)} to rule, and some peace at home.`, `{1} asks {0} for something to do, and is given ${r$(r)}.`]) });
         cadet(s, p, e.id, null, r);
       });
-      const pet = lords.filter((l) => l.house !== king.house && !crownOver(s, l.house) && holdings(s, l.house).length < 3).sort((a, b) => opinion(s, king, b) - holdings(s, b.house).length * 20 - opinion(s, king, a) + holdings(s, a.house).length * 20)[0];
-      if (pet) add("grant", [king, pet], 0.12 + opinion(s, king, pet) / 160 + king.drives.guile * 0.15 + (holdings(s, pet.house).length ? 0 : 0.25), 3.6, [], () => {
+      const pet = lords.filter((l) => l.house !== king.house && !crownOver(s, l.house) && holdings(s, l.house).length < 3).sort((a, b) => sees(s, king, b) - holdings(s, b.house).length * 20 - sees(s, king, a) + holdings(s, a.house).length * 20)[0];
+      if (pet) add("grant", [king, pet], 0.12 + sees(s, king, pet) / 160 + king.drives.guile * 0.15 + (holdings(s, pet.house).length ? 0 : 0.25), 3.6, [], () => {
         const e = emit(s, "grant", { who: [king, pet], houses: [pet.house], heat: 3.6, text: say(s, [`{0} gives ${r$(r)} to {1}, who had been hinting.`, `{1} is made lord of ${r$(r)}. {0} expects this to be remembered.`, `{0} pays {1} for years of loyalty with ${r$(r)}.`]) });
         take(s, r, pet.house, e);
         addBond(s, pet.id, king.id, "friend", 0.35, e.id);

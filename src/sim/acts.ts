@@ -12,6 +12,7 @@ import { claimOf } from "./claims";
 import { gather } from "./intrigue";
 import { bequeathAim } from "./aims";
 import { outranks, rightOf } from "./right";
+import { behind, manners, sees, via } from "./sway";
 import type { DeathHow, EventType, Happening, Id, Person, Realm, Secret } from "./types";
 
 /** Choose a phrasing without disturbing the simulation's dice. */
@@ -357,8 +358,8 @@ export function sentence(s: Realm, culprit: Person, cause: Id, severity: number,
   if (!judge || judge.id === culprit.id) return null;
   // Justice stops at the border.
   if (crownOver(s, culprit.house) && crownOver(s, culprit.house) !== crownOver(s, judge.house)) return null;
-  const op = opinion(s, judge, culprit) / 100;
-  const harsh = severity + (0.5 - judge.drives.mercy) * 0.9 + (judge.drives.temper - 0.5) * 0.4 - op * 0.5 + range(s, -0.15, 0.15);
+  const op = sees(s, judge, culprit) / 100;
+  const harsh = severity + (0.5 - manners(s, judge, "mercy")) * 0.9 + (manners(s, judge, "temper") - 0.5) * 0.4 - op * 0.5 + range(s, -0.15, 0.15);
   const young = !adult(s, culprit);
   const fate: Fate = young ? "exile" : harsh > 0.84 ? "execute" : harsh > 0.5 ? (chance(s, 0.5) ? "jail" : "exile") : harsh > 0.3 ? pick(s, ["exile", "cloister", "jail"] as const) : "pardon";
   apply(s, judge, culprit, fate, cause, why);
@@ -366,33 +367,35 @@ export function sentence(s: Realm, culprit: Person, cause: Id, severity: number,
 }
 
 export function apply(s: Realm, judge: Person, c: Person, fate: Fate, cause: Id, why: string) {
-  const st = stake(s, c.id);
+  const st = stake(s, c.id), hand = via(s, judge.id), who = behind(s, judge.id);
   if (fate !== "pardon") cancelSchemes(s, c);
+  // They look at the crown. Some of them look past it.
+  if (who && who.id !== c.id && fate !== "pardon" && (c.drives.guile > 0.55 || threadsOf(s, "sway").some((t) => t.over === judge.id && t.known))) addBond(s, c.id, who.id, "grudge", 0.6, cause);
   switch (fate) {
     case "execute":
       kill(s, c, "axe", {
-        killer: judge, causes: [cause], type: "execute", heat: Math.min(9.5, 6.5 + st * 2 + c.fame * 0.12),
+        killer: judge, causes: [cause, hand], type: "execute", heat: Math.min(9.5, 6.5 + st * 2 + c.fame * 0.12),
         text: say(s, [`{1} has {0} executed ${why}.`, `{0} goes to the block ${why}.`]),
       });
       break;
     case "exile": {
       c.standing = "exile";
-      const e = emit(s, "exile", { who: [c, judge], houses: [c.house], causes: [cause], heat: 5 + st * 1.5, text: say(s, [`{1} banishes {0} ${why}.`, `{0} is put on a boat ${why}.`]) });
+      const e = emit(s, "exile", { who: [c, judge], houses: [c.house], causes: [cause, hand], heat: 5 + st * 1.5, text: say(s, [`{1} banishes {0} ${why}.`, `{0} is put on a boat ${why}.`]) });
       addBond(s, c.id, judge.id, "grudge", 0.7, e.id);
       break;
     }
     case "jail": {
       c.standing = "jail";
-      const e = emit(s, "jail", { who: [c, judge], houses: [c.house], causes: [cause], heat: 4.6 + st * 1.5, text: say(s, [`{0} is locked in the tower ${why}.`, `{1} jails {0} ${why}.`]) });
+      const e = emit(s, "jail", { who: [c, judge], houses: [c.house], causes: [cause, hand], heat: 4.6 + st * 1.5, text: say(s, [`{0} is locked in the tower ${why}.`, `{1} jails {0} ${why}.`]) });
       addBond(s, c.id, judge.id, "grudge", 0.6, e.id);
       break;
     }
     case "cloister":
       c.standing = "cloister";
-      emit(s, "cloister", { who: [c, judge], houses: [c.house], causes: [cause], heat: 4.2 + st, text: say(s, [`{0} is sent to a monastery ${why}.`, `{1} makes {0} take holy vows ${why}.`]) });
+      emit(s, "cloister", { who: [c, judge], houses: [c.house], causes: [cause, hand], heat: 4.2 + st, text: say(s, [`{0} is sent to a monastery ${why}.`, `{1} makes {0} take holy vows ${why}.`]) });
       break;
     case "pardon":
-      emit(s, "pardon", { who: [judge, c], causes: [cause], heat: 4, text: say(s, ["{0} pardons {1}.", "{0} forgives {1}, to everyone's surprise."]) });
+      emit(s, "pardon", { who: [judge, c], causes: [cause, hand], heat: 4, text: say(s, ["{0} pardons {1}.", "{0} forgives {1}, to everyone's surprise."]) });
       addBond(s, c.id, judge.id, "friend", 0.4, cause);
   }
 }

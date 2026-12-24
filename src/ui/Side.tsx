@@ -11,8 +11,8 @@ interface Props { player: Player; onPick: (id: Id) => void; onSee: (e: Happening
 
 export function Side({ player, onPick, onSee, onWrite, map }: Props) {
   const r = player.realm, st = player.stage;
-  const order: Thread["kind"][] = ["war", "schism", "claim", "plot", "illness", "prophecy", "courtship", "affair", "regency", "betrothal"];
-  const open = r.threads.filter((t) => order.includes(t.kind) && !st?.hiddenThreads.has(t.id) && !(t.kind === "regency" && P(r, t.regent).standing !== "free") && !(t.kind === "schism" && (r.monarch === null || r.threads.some((w) => w.kind === "war" && w.sides.some((x) => x.claimant === t.king))))).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.progress - a.progress).slice(0, 5);
+  const order: Thread["kind"][] = ["war", "schism", "claim", "plot", "sway", "illness", "prophecy", "courtship", "affair", "regency", "betrothal"];
+  const open = r.threads.filter((t) => order.includes(t.kind) && !(t.kind === "sway" && !t.shown) && !st?.hiddenThreads.has(t.id) && !(t.kind === "regency" && P(r, t.regent).standing !== "free") && !(t.kind === "schism" && (r.monarch === null || r.threads.some((w) => w.kind === "war" && w.sides.some((x) => x.claimant === t.king))))).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.progress - a.progress).slice(0, 5);
   const known = player.ready ? player.known() : [];
   return (
     <aside className={s.side} aria-label="Chronicle">
@@ -32,6 +32,7 @@ function Brewing({ realm, t, onPick, onWrite }: { realm: Realm; t: Thread; onPic
   switch (t.kind) {
     case "plot": return <li className={s.brew} title={`${P(realm, t.by).name} is plotting against ${P(realm, t.victim).name}`}>{face(t.by, "sly")}{t.allies.map((a) => <span key={a} className={s.ally}>{face(a, "sly")}</span>)}<span className={s.creep}><i style={{ width: pct }} /><b style={{ left: pct }}><Icon name="dagger" size={17} /></b></span>{face(t.victim)}{quill}</li>;
     case "claim": return <li className={s.brew} title={`${P(realm, t.by).name} wants ${P(realm, t.against).name}'s crown`}>{face(t.by, "sly")}<span className={s.climb} style={{ "--c": colourOf(realm, t.by).main } as CSSProperties}><i style={{ width: pct }} />{t.backers.slice(0, 4).map((h) => <Shield key={h} house={H(realm, h)} size={15} />)}</span><Portrait realm={realm} id={t.against} size={34} crown onPick={onPick} />{quill}</li>;
+    case "sway": return t.shown ? <li className={s.brew} title={`${P(realm, t.by).name} rules through ${P(realm, t.over).name}`}>{face(t.by, "sly")}<span className={s.puppet} style={{ "--c": colourOf(realm, t.by).main } as CSSProperties}><i style={{ width: pct }} /><Icon name="strings" size={22} /></span><Portrait realm={realm} id={t.over} size={34} crown onPick={onPick} />{quill}</li> : null;
     case "betrothal": return <li className={s.brew} title={`${P(realm, t.a).name} is promised to ${P(realm, t.b).name}`}>{face(t.a)}<span className={s.vow} style={{ "--c": colourOf(realm, t.a).main, "--c2": colourOf(realm, t.b).main } as CSSProperties}><Icon name="ring" size={18} /></span>{face(t.b)}</li>;
     case "courtship": {
       const x = [...t.suitors].sort((a, b) => b.score - a.score);

@@ -41,7 +41,7 @@ function nextPhase(s: Realm) {
 /** Different causes, same spectacle: they share one appetite. */
 const WARLIKE = new Set(["rebel", "return", "pretender"]);
 /** These are always tempting, so they tire faster. */
-const HABITS = new Set(["ally", "confront", "inquire", "mend", "plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint", "raid", "seize", "grant"]);
+const HABITS = new Set(["flatter", "isolate", "longing", "jealous", "ally", "confront", "inquire", "mend", "plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint", "raid", "seize", "grant"]);
 const NOVEL_SPAN = 0.989;
 
 export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {

@@ -1,6 +1,6 @@
 .side { display: flex; flex-direction: column; min-height: 0; background: var(--black); border-left: 2px solid var(--accent); transition: border-color 0.8s ease; }
 
-.open { list-style: none; padding: 12px 14px; display: grid; gap: 10px; border-bottom: 2px solid var(--line-on-black); background: var(--black-soft); }
+.open { list-style: none; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; border-bottom: 2px solid var(--line-on-black); background: var(--black-soft); }
 .brew { display: flex; align-items: center; gap: 10px; min-height: 38px; animation: in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 .ally { margin-left: -18px; scale: 0.82; }
 
@@ -27,7 +27,7 @@
 .grow i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--gold) 0 9px, transparent 9px 13px); }
 .war { gap: 0; }
 .host { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px; background: var(--c); transition: flex-grow 0.8s cubic-bezier(0.3, 1.5, 0.4, 1); }
-.host > span:last-child { display: flex; gap: 3px; overflow: hidden; }
+.host > span:last-child { display: flex; gap: 3px; min-width: 0; overflow: hidden; }
 .host + .host { border-left: 4px solid var(--bone); flex-direction: row-reverse; }
 /* A border, not a battle line. */
 .split { padding-top: 14px; }
@@ -77,3 +77,9 @@
 .quill { flex-shrink: 0; width: 30px; height: 30px; margin: -4px -6px -4px 0; display: grid; place-items: center; color: var(--love); }
 .quill:hover { background: var(--love); color: var(--ink); }
 .mark b { position: absolute; left: -6px; top: -6px; width: 17px; height: 17px; display: grid; place-items: center; background: var(--love); color: var(--ink); }
+
+/* How much of the crown is somebody else's. */
+.puppet { position: relative; flex: 1; height: 26px; display: grid; place-items: center; color: var(--bone); }
+.puppet::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--line-on-black); }
+.puppet i { position: absolute; left: 0; top: calc(50% - 1px); height: 4px; background: var(--c); transition: width 0.6s; }
+.puppet svg { position: relative; background: var(--black); padding: 0 3px; box-sizing: content-box; }

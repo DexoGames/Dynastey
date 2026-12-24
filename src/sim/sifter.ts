@@ -96,6 +96,18 @@ export function sift(s: Realm, from: number) {
       if (run.length >= 4) note(s, `peace-${Math.min(e.who[0], e.who[1])}-${Math.max(e.who[0], e.who[1])}`, "Enough", [e.who[0], e.who[1]], [], [...run.slice(-3).map((x) => x.id), e.id], 1, `{0} and {1} have stopped, after ${Math.max(1, Math.round((s.t - run[0].t) / 12))} years.`);
     }
 
+    // Years of somebody else's reign.
+    if (e.type === "defy" || e.type === "reckon" || e.type === "outdone" || (e.how && e.who[0] !== undefined)) {
+      const [q, k] = e.type === "defy" ? [e.who[1], e.who[0]] : e.type === "reckon" ? [e.who[1], e.who[2]] : e.type === "outdone" ? [e.who[1], e.who[2]] : [-1, e.who[0]];
+      const first = s.log.filter((x) => x.type === "sway" && x.who[1] === k && (q < 0 || x.who[0] === q)).pop();
+      if (first && s.t - first.t >= 72 && !s.log.some((x) => x.t > first.t && x.id !== e.id && (x.type === "defy" || x.type === "outdone") && x.who.includes(k) && x.who.includes(first.who[0])))
+        note(s, `puppet-${first.who[0]}-${k}`, `The reign of ${P(s, first.who[0]).name}, uncrowned`, [first.who[0], k], [P(s, first.who[0]).house], [...s.log.filter((x) => x.causes.includes(first.id)).slice(0, 2).map((x) => x.id), first.id, e.id], 1, `{0} ruled through {1} for ${Math.round((s.t - first.t) / 12)} years.`);
+    }
+    // Three people, one of whom was always going to lose.
+    if (e.type === "duel" || e.type === "murder" || e.type === "execute" || e.type === "choose") {
+      const root = chainHas(s, e, (x) => x.type === "jealous" && (e.type === "choose" || e.who.slice(0, 2).every((id) => x.who.slice(0, 2).includes(id))), 4);
+      if (root && root.t < e.t) { const [a, c, b] = root.who; note(s, `three-hearts-${b}-${Math.min(a, c)}`, `${P(s, a).name}, ${P(s, b).name} and ${P(s, c).name}`, [a, b, c], [], [...root.causes.slice(-1), root.id, e.id], 1, e.type === "choose" ? "{0} and {2} both loved {1}. Only one of them still speaks to {1}." : "{0} and {2} both loved {1}. It did not end well."); }
+    }
     if (e.was) {
       const c = P(s, e.was.child), n = Math.floor((s.t - c.born) / 12), f = c.father;
       const trail = s.log.filter((x) => !x.quiet && ["hint", "whisper", "rumour", "birth"].includes(x.type) && x.who.includes(c.id)).slice(-4).map((x) => x.id);
@@ -110,6 +122,8 @@ export function sift(s: Realm, from: number) {
       else if (p.raised || (born?.type === "lovechild" && !born.secret)) note(s, `bastard-${p.id}`, "The bastard king".replace("king", p.sex === "f" ? "queen" : "king"), [p.id], [p.house], [born?.id ?? e.id, e.id], 1, "{0} was born out of wedlock, and is now crowned.");
       const recent = s.reigns.filter((r) => r.start > s.t - 60);
       if (recent.length >= 3) note(s, `three-${recent[0].start}`, `The years of ${["", "", "", "three", "four", "five", "six"][Math.min(6, recent.length)]} crowns`, recent.map((r) => r.who).slice(-3), [], recent.map((r) => s.log.find((x) => x.type === "coronation" && x.t === r.start)?.id ?? e.id), recent.length, "{0}, then {1}, then {2}, all inside five years.");
+      const fake = s.secrets.find((x) => x.kind === "forgery" && x.subject === p.id && x.open);
+      if (fake && fake.other !== null) note(s, `paper-${p.id}`, "A paper crown", [p.id, fake.other], [p.house], [fake.event, e.id], 1, p.paper && p.paper.by !== p.id && !fake.known.includes(p.id) ? "{0} wears the crown because of a letter {1} never wrote. Nobody has told {0}." : "{0} wears the crown because of a letter {1} never wrote.");
       const imp = s.secrets.find((x) => x.kind === "impostor" && x.subject === p.id && x.open);
       if (imp) note(s, `imp-${p.id}`, "Nobody on the throne", [p.id], [p.house], [imp.event, e.id], 1, "The realm has crowned a stranger, and does not know it.");
       const bas = s.secrets.find((x) => x.kind === "bastard" && x.subject === p.id && x.open && x.told);

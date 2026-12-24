@@ -13,6 +13,9 @@ import { gather, intrigues } from "./intrigue";
 import { bend, pursuits } from "./aims";
 import { rightOf } from "./right";
 import { betrothed, held } from "./vows";
+import { hearts } from "./hearts";
+import { discredit, papers } from "./paper";
+import { manners, sees, via, whisperers } from "./sway";
 import type { PlotMotive, ThreadOf, Secret } from "./types";
 import { lineOfSuccession } from "./succession";
 import type { EventType, Id, Law, Person, Prophecy, Realm, Region } from "./types";
@@ -113,6 +116,8 @@ export function candidates(s: Realm): Candidate[] {
         });
     }
   }
+
+  hearts(s, add, adults, line);
 
   // The same small drama, about the same people, needs time to become interesting again.
   const lately = (type: EventType, months: number, f: (e: Realm["log"][number]) => boolean) => {
@@ -234,6 +239,8 @@ export function candidates(s: Realm): Candidate[] {
 
   bloodlines(s, add);
   lands(s, add);
+  whisperers(s, add);
+  papers(s, add, line);
 
   // ---- secrets -----------------------------------------------------------
 
@@ -248,6 +255,7 @@ export function candidates(s: Realm): Candidate[] {
         const e = emit(s, "whisper", {
           who: [z, sub, ...(sec.other !== null ? [sec.other] : [])], causes: [sec.event], heat: 4.4, secret: true,
           text: sec.kind === "murder" ? say(s, ["{0} finds out that {1} killed {2}.", "A drunk servant tells {0} how {2} really died.", "{0} finds {2}'s ring among {1}'s things."])
+            : sec.kind === "forgery" ? say(s, ["{0} holds {1}'s letter up to a candle. {2} never wrote it.", "{0} knows the hand on {1}'s letter. It is not {2}'s."])
             : "{0} meets a man who saw the real {1} die.",
         });
         if (sec.kind === "murder" && sec.other !== null && closeKin(s, z, P(s, sec.other))) addBond(s, z.id, sub.id, "grudge", 0.95, e.id);
@@ -286,24 +294,24 @@ export function candidates(s: Realm): Candidate[] {
   if (king && !regency && !war) {
     const heir = line.length ? P(s, line[0]) : null;
     if (heir && adult(s, heir) && isParent(king, heir) && line.length > 1) {
-      const op = opinion(s, king, heir);
-      add("disinherit", [king, heir], 0.42 - op / 130 + king.drives.temper * 0.3 + heir.drives.ambition * 0.15, 6.6, [grudgeOf(king, heir)?.cause], () => {
+      const op = sees(s, king, heir);
+      add("disinherit", [king, heir], 0.42 - op / 130 + manners(s, king, "temper") * 0.3 + heir.drives.ambition * 0.15, 6.6, [grudgeOf(king, heir)?.cause, via(s, king.id)], () => {
         heir.disinherited = true;
         const next = P(s, line[1]);
-        const e = emit(s, "disinherit", { who: [king, heir, next], causes: [grudgeOf(king, heir)?.cause], heat: 6.8, title: "Struck from the line", text: say(s, ["{0} disinherits {1}. {2} is next in line now.", "{0} cuts {1} out of the line. {2} moves up."]) });
+        const e = emit(s, "disinherit", { who: [king, heir, next], causes: [grudgeOf(king, heir)?.cause, via(s, king.id)], heat: 6.8, title: "Struck from the line", text: say(s, ["{0} disinherits {1}. {2} is next in line now.", "{0} cuts {1} out of the line. {2} moves up."]) });
         addBond(s, heir.id, king.id, "grudge", 0.85, e.id);
         addBond(s, heir.id, next.id, "grudge", 0.45, e.id);
       });
     }
     const kids = s.people.filter((c) => alive(c) && isParent(king, c) && !c.bastard && c.standing === "free");
-    const fav = [...kids].sort((a, b) => opinion(s, king, b) - opinion(s, king, a))[0];
+    const fav = [...kids].sort((a, b) => sees(s, king, b) - sees(s, king, a))[0];
     if (fav && heir && fav !== heir && adult(s, fav)) {
       const why: Law = s.law === "sons" && fav.sex === "f" ? "eldest" : fav === kids.sort((a, b) => b.born - a.born)[0] ? "youngest" : "chosen";
-      if (why !== s.law) add("law", [king, fav, heir], 0.22 + (opinion(s, king, fav) - opinion(s, king, heir)) / 90 + king.drives.guile * 0.15, 6.4, [], () => {
+      if (why !== s.law) add("law", [king, fav, heir], 0.22 + (sees(s, king, fav) - sees(s, king, heir)) / 90 + king.drives.guile * 0.15, 6.4, [via(s, king.id)], () => {
         s.law = why;
         if (why === "chosen") s.chosenHeir = fav.id;
         const e = emit(s, "law", {
-          who: [king, fav, heir], heat: 6.6, title: "The law is changed",
+          who: [king, fav, heir], heat: 6.6, causes: [via(s, king.id)], title: "The law is changed",
           text: why === "eldest" ? "{0} lets daughters inherit like sons. {1} moves ahead of {2}."
             : why === "youngest" ? "{0} decrees that the youngest child inherits. {1} moves ahead of {2}."
             : "{0} names {1} heir over {2}.",
@@ -313,7 +321,7 @@ export function candidates(s: Realm): Candidate[] {
       });
     }
     for (const b of all.filter((q) => q.bastard && isParent(king, q) && adult(s, q)))
-      add("legitimise", [king, b], 0.15 + opinion(s, king, b) / 130 + (line.length < 2 ? 0.4 : 0), 5.8, [], () => {
+      add("legitimise", [king, b], 0.15 + sees(s, king, b) / 130 + (line.length < 2 ? 0.4 : 0), 5.8, [], () => {
         b.bastard = false;
         const e = emit(s, "legitimise", { who: [king, b, ...(heir ? [heir] : [])], heat: 6, text: "{0} makes {1} legitimate, with a place in the line." });
         if (heir) addBond(s, heir.id, b.id, "grudge", 0.55, e.id);
@@ -331,7 +339,7 @@ export function candidates(s: Realm): Candidate[] {
         crown(s, heir, "heir", [e.id]);
       });
     for (const p of all.filter((q) => (q.standing === "jail" || q.standing === "exile") && !isParent(q, king)))
-      if (opinion(s, king, p) > 5) add("pardon", [king, p], 0.1 + king.drives.mercy * 0.5, 4, [], () => { p.standing = "free"; apply(s, king, p, "pardon", s.log.length - 1, ""); });
+      if (sees(s, king, p) > 5) add("pardon", [king, p], 0.1 + manners(s, king, "mercy") * 0.5, 4, [via(s, king.id)], () => { p.standing = "free"; apply(s, king, p, "pardon", s.log.length - 1, ""); });
   }
   if (regency) {
     const r = P(s, regency.regent), c = P(s, regency.child);
@@ -477,14 +485,17 @@ export function denounce(s: Realm, sec: Secret, z: Person, causes: (Id | null | 
   sec.open = false;
   const o = sec.other;
   const e = emit(s, "reveal", {
-    who: [z, sub, ...(o !== null ? [o] : [])], houses: [sub.house], causes, heat: 7.4, title: sec.kind === "murder" ? "Murder will out" : sec.kind === "bastard" ? "A question of blood" : "An impostor",
+    who: [z, sub, ...(o !== null ? [o] : [])], houses: [sub.house], causes, heat: 7.4, title: sec.kind === "murder" ? "Murder will out" : sec.kind === "bastard" ? "A question of blood" : sec.kind === "forgery" ? "Held up to the light" : "An impostor",
     text: sec.kind === "bastard" ? "{0} tells the whole feast that {1}'s real father is {2}."
       : sec.kind === "murder" ? "{0} tells the whole court that {1} killed {2}."
+      : sec.kind === "forgery" ? say(s, ["{0} shows the whole court that {1}'s claim is a forgery. {2} never wrote a word of it.", "{0} asks {1} to sign {2}'s name again, in front of everyone."])
       : "{0} proves that {1} is not {1} at all.",
   });
   addBond(s, sub.id, z.id, "grudge", 0.8, e.id);
   if (sec.kind === "bastard") {
     unmask(s, sec, e, z);
+  } else if (sec.kind === "forgery") {
+    discredit(s, sec, e);
   } else if (sec.kind === "murder" && o !== null) {
     for (const q of living(s)) if (closeKin(s, q, P(s, o)) && q.id !== sub.id) addBond(s, q.id, sub.id, "grudge", 0.9, e.id);
     if (sub.id !== s.monarch) sentence(s, sub, e.id, 0.68, `for the murder of ${P(s, o).name}`);

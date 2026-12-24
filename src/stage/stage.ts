@@ -881,7 +881,7 @@ export class Stage {
     for (const t of s.threads) {
       if (t.kind === "illness" && t.who === p.id) return "ill";
       if (t.kind === "claim" && (t.by === p.id || t.maker === p.id) && !this.hiddenThreads.has(t.id)) return "sly";
-      if (t.kind === "plot" && (t.by === p.id || t.allies.includes(p.id)) && !this.hiddenThreads.has(t.id)) return "sly";
+      if ((t.kind === "plot" && (t.by === p.id || t.allies.includes(p.id)) || t.kind === "sway" && t.shown && t.by === p.id) && !this.hiddenThreads.has(t.id)) return "sly";
       if (t.kind === "affair" && (t.a === p.id || t.b === p.id)) return "love";
       if (t.kind === "courtship" && t.suitors.some((q) => q.who === p.id)) return "love";
       if (t.kind === "war" && t.sides.some((q) => q.claimant === p.id)) return "angry";
@@ -1121,6 +1121,16 @@ export class Stage {
           const beat = 1 + Math.max(0, Math.sin(this.now * 5 + i)) * 0.16;
           this.fx.icon(c, q.score > 0.8 ? "ring" : "heart", p.x, p.y, 23 * beat, q.score > 0.8 ? GOLD : LOVE);
         });
+      }
+      if (t.kind === "sway") {
+        // Three strings, from the hand to the crown. They pull tighter as it goes on.
+        const a = this.nodes.get(t.by), b = this.nodes.get(t.over);
+        if (!t.shown || !a || !b || a.scale < 0.4) continue;
+        const ink = mix(INK, CREAM, dark * 0.85), tug = Math.sin(this.now * 1.7) * 5;
+        c.lineCap = "round";
+        for (const i of [-1, 0, 1]) { this.trace(c, this.arc({ x: a.x, y: a.y - 30 }, { x: b.x + i * 15, y: b.y - 40 }, 60 - t.progress * 34 + i * 7 + tug * i), 1); c.lineWidth = 1.7; c.strokeStyle = alpha(ink, 0.35 + t.progress * 0.5); c.stroke(); }
+        this.fx.icon(c, "strings", a.x + 25, a.y - 34, 25, CREAM, Math.sin(this.now * 1.7) * 0.12);
+        continue;
       }
       if (t.kind === "claim") {
         // An empty crown over the claimant, filling as their chances do.

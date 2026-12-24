@@ -31,6 +31,7 @@ export function Scene({ realm, holder, event: e, secs, onPick, onSkip, beside, o
 }
 
 const COLD: Partial<Record<Happening["type"], string>> = {
+  sway: "Behind the throne", puppet: "Who rules", outdone: "Replaced", defy: "No", reckon: "The bill", forge: "The ink is wet", fooled: "Made of paper", jealous: "Three people", choose: "One of them",
   raven: "A letter", found: "A letter is found", takeup: "Taken up", suspect: "The wrong name", confront: "Said out loud", ally: "Two of them now", mend: "Forgiven", amends: "Forgiven",
   murder: "Murder", wrongcup: "The wrong cup", execute: "The block", exposed: "Caught", annul: "Set aside", usurp: "Usurped", foiled: "Foiled",
   exile: "Banished", jail: "To the tower", escape: "Escaped", betray: "Betrayal", madness: "Madness", warend: "The war is over", death: "Dead", survived: "Missed", confess: "Confession", secede: "Two crowns", kneel: "One crown again", defect: "A change of flag", raid: "A raid", revolt: "Revolt", reveal: "The truth is out", pretender: "A stranger", abdicate: "The crown is put down", disinherit: "Cut off", haunt: "Haunted", blackmail: "A quiet word", duel: "A duel", pardon: "Forgiven", rebel: "Revolt", law: "A new law", lovechild: "Born in secret", ambush: "The doors are locked", challenge: "A challenge", deposed: "Dethroned", accord: "A bargain", oathbreak: "An oath broken", claim: "A better claim", jilt: "Jilted", inherit: "An inheritance", favourite: "The favourite", squabble: "Family", oath: "An oath", ward: "Hostage", rumour: "A rumour", owned: "Family", hint: "Curious",

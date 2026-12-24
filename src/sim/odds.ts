@@ -14,8 +14,9 @@ export function believed(s: Realm, n = 0): Realm {
   delete f.hand;
   const known = (id: Id) => !f.log[id]?.secret;
   f.secrets = [];
-  f.threads = f.threads.filter((t) => (t.kind !== "plot" && t.kind !== "claim" && t.kind !== "affair") || known(t.cause));
+  f.threads = f.threads.filter((t) => (t.kind !== "plot" && t.kind !== "claim" && t.kind !== "affair" && t.kind !== "sway") || known(t.cause));
   f.aims = f.aims.filter((a) => known(a.cause) && !a.wrong);
+  for (const p of f.people) delete p.paper;
   f.rng = Math.floor(hash(s.seed, s.t, n, 77) * 4294967296) | 0;
   // Everybody can see that they are ill. Nobody can see how it ends.
   for (const t of f.threads) if (t.kind === "illness") t.fatal = hash(s.seed, s.t, n, t.who) < 0.55;

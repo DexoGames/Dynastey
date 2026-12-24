@@ -71,6 +71,10 @@ export interface Person {
   honour: number;
   /** How widely it is whispered that their father is somebody else. */
   doubt: number;
+  /** A reason to be crowned that somebody made up. They may not know that. */
+  paper?: { of: Id; blood: boolean; by: Id; str: number; event: Id };
+  /** Crowned on a claim everybody now knows was false, and when they found out. */
+  hollow?: Id;
   /** The house raising them as a guest who may not leave. */
   ward: Id | null;
 }
@@ -140,10 +144,10 @@ export interface Vow {
 /** For a while, the guests are under somebody else's roof. */
 export interface Feast { host: Id; guests: Id[]; until: number; event: Id; truce: boolean }
 
-export type Ground = "old" | "child" | "elder" | "twin" | "son" | "nearer" | "parent" | "deposed" | "blood" | "spouse" | "hidden";
+export type Ground = "old" | "child" | "elder" | "twin" | "son" | "nearer" | "parent" | "deposed" | "blood" | "spouse" | "hidden" | "paper" | "false";
 
-/** `solve`: to know who killed `about`. `raise`: to see `about` crowned. `restore`: to hold region `about` again. */
-export type AimKind = "crown" | "avenge" | "solve" | "raise" | "guard" | "ruin" | "restore" | "wed";
+/** `sway`: to rule through `about`. `solve`: to know who killed `about`. `raise`: to see `about` crowned. `restore`: to hold region `about` again. */
+export type AimKind = "crown" | "avenge" | "solve" | "raise" | "guard" | "ruin" | "restore" | "wed" | "sway";
 /** The one thing somebody wants, and whoever is in the way of it. */
 export interface Aim {
   who: Id;
@@ -173,7 +177,7 @@ export interface Bond {
 
 export interface Secret {
   id: Id;
-  kind: "bastard" | "murder" | "impostor";
+  kind: "bastard" | "murder" | "impostor" | "forgery";
   /** Who the secret would ruin. */
   subject: Id;
   other: Id | null;
@@ -216,6 +220,8 @@ export type Thread = {
   /** A second crown, and the houses that kneel to it. */
   | { kind: "schism"; king: Id; houses: Id[] }
   | { kind: "regency"; regent: Id; child: Id }
+  /** Somebody has the monarch's ear, and is working on the rest. `progress` is how much of the crown is theirs. */
+  | { kind: "sway"; by: Id; over: Id; /** The court has noticed. */ known: boolean; /** The audience has. */ shown: boolean }
   | { kind: "prophecy"; text: string; test: Prophecy; expires: number }
 );
 
@@ -244,7 +250,8 @@ export type EventType =
   | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned"
   | "raid" | "seize" | "revolt" | "grant" | "decree" | "secede" | "kneel" | "defect"
   | "raven" | "coin" | "found" | "paid" | "snub"
-  | "aim" | "ally" | "confront" | "amends" | "mend" | "renounce" | "inquire" | "suspect" | "takeup" | "sated";
+  | "aim" | "ally" | "confront" | "amends" | "mend" | "renounce" | "inquire" | "suspect" | "takeup" | "sated"
+  | "sway" | "puppet" | "outdone" | "flatter" | "isolate" | "defy" | "reckon" | "forge" | "fooled" | "longing" | "jealous" | "choose";
 
 export interface Happening {
   id: Id;
@@ -349,8 +356,8 @@ export interface Stake {
 }
 /** Something that can be written down and sent. `about` is whoever it would hurt. */
 export type Word =
-  | { kind: "murder" | "blood"; secret: Id; about: Id; event: Id }
-  | { kind: "plot" | "claim" | "affair"; thread: Id; about: Id; event: Id }
+  | { kind: "murder" | "blood" | "forgery"; secret: Id; about: Id; event: Id }
+  | { kind: "plot" | "claim" | "affair" | "sway"; thread: Id; about: Id; event: Id }
   /** Not true. */
   | { kind: "lie"; about: Id; dead: Id; event: Id };
 /** Somebody outside the story, with a purse and a raven. Nobody at court has met them. */

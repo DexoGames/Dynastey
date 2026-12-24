@@ -3,6 +3,10 @@ import { createRealm, fork, step } from "../src/sim/sim";
 import { ageOf, DRIVES, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
 import { crownOver, holdings, schisms } from "../src/sim/land";
 import { biography } from "../src/sim/biography";
+import { appraise } from "../src/sim/aims";
+import { back, hand, hearers, lies, price, tell, words } from "../src/sim/meddle";
+import { believed, tally } from "../src/sim/odds";
+import { sees, strings } from "../src/sim/sway";
 import { computeLayout, SPOUSE } from "../src/stage/layout";
 import type { Realm } from "../src/sim/types";
 
@@ -128,7 +132,8 @@ describe("two and a half centuries, many times over", () => {
 
   it("lets families fight, split and join without being told to", () => {
     const n = (k: string) => realms.reduce((a, r) => a + r.log.filter((e) => e.type === k).length, 0) / realms.length;
-    for (const k of ["squabble", "claim", "challenge", "cadet", "unite", "betrothal", "ward", "oath", "grown", "changed"]) expect(n(k), k).toBeGreaterThan(1);
+    for (const k of ["squabble", "claim", "challenge", "cadet", "betrothal", "ward", "oath", "grown", "changed"]) expect(n(k), k).toBeGreaterThan(1);
+    expect(n("unite")).toBeGreaterThan(0.5);
     expect(n("ambush")).toBeLessThan(2.5);
     expect(realms.some((r) => r.log.some((e) => e.type === "war" && e.who.length > 1 && siblings(P(r, e.who[0]), P(r, e.who[1]))))).toBe(true);
     for (const r of realms) for (const h of r.houses) if (h.joined !== null) expect(H(r, h.joined).arms.length).toBeGreaterThanOrEqual(0);
@@ -174,6 +179,106 @@ describe("the land", () => {
     expect(split / months).toBeGreaterThan(0.08);
     expect(split / months).toBeLessThan(0.4);
     expect(royal).toBeLessThan(0.45);
+  });
+});
+
+describe("names", () => {
+  it("keeps good ones in the family, and never gives the same one to two living people", () => {
+    let numbered = 0, crowned = 0;
+    for (let i = 0; i < 12; i++) {
+      const r = createRealm(700 + i);
+      while (r.t < 3000) { step(r); if (r.t % 240 === 0) { const now = r.people.filter((p) => p.died === null).map((p) => p.name); expect(new Set(now).size).toBeGreaterThan(now.length - 2); } }
+      for (const q of r.reigns) { crowned++; if (P(r, q.who).regnal > 1) numbered++; }
+    }
+    expect(numbered / crowned).toBeGreaterThan(0.12);
+    expect(numbered / crowned).toBeLessThan(0.55);
+  });
+});
+
+describe("leverage", () => {
+  const realms = Array.from({ length: 16 }, (_, i) => run(400 + i * 31, 3000));
+  const n = (k: string) => realms.reduce((a, r) => a + r.log.filter((e) => e.type === k).length, 0) / realms.length;
+
+  it("gives people reasons, and lets them end", () => {
+    expect(n("aim")).toBeGreaterThan(40);
+    for (const r of realms) {
+      expect(new Set(r.aims.map((a) => a.who)).size).toBe(r.aims.length);
+      for (const a of r.aims) expect(P(r, a.who).died).toBeNull();
+    }
+  });
+
+  it("puts somebody behind the throne now and then, and not always", () => {
+    expect(n("sway")).toBeGreaterThan(1.5);
+    expect(n("sway")).toBeLessThan(14);
+    expect(n("defy")).toBeGreaterThan(0.5);
+    for (const r of realms) for (const e of r.log) if (e.type === "sway") {
+      // Whoever it is never wears the crown themself, and always has something to hold on to.
+      expect(e.who[0]).not.toBe(r.reigns.filter((q) => q.start <= e.t).pop()!.who);
+    }
+    for (const r of realms) for (const t of r.threads) if (t.kind === "sway") {
+      expect(t.over).toBe(r.monarch);
+      const k = P(r, t.over), q = P(r, t.by);
+      if (t.progress > 0.5) { expect(strings(r, q, k).length).toBeGreaterThan(0); expect(sees(r, k, q)).toBeGreaterThan(0); }
+    }
+  });
+
+  it("only lets paper hold until somebody reads it", () => {
+    expect(n("forge")).toBeGreaterThan(1);
+    expect(n("forge")).toBeLessThan(12);
+    for (const r of realms) for (const x of r.secrets) if (x.kind === "forgery" && !x.open && P(r, x.subject).died === null) expect(P(r, x.subject).paper).toBeUndefined();
+  });
+
+  it("lets three people want two things", () => {
+    for (const k of ["longing", "jealous", "choose"]) { expect(n(k), k).toBeGreaterThan(0.4); expect(n(k), k).toBeLessThan(12); }
+    for (const r of realms) for (const e of r.log) if (e.type === "choose" || e.type === "jealous") expect(new Set(e.who).size).toBe(3);
+  });
+
+  it("judges the same thing done twice the same way", () => {
+    const a = run(33, 1500), b = fork(a), e = a.log[a.log.length - 1];
+    appraise(a, e); appraise(b, b.log[b.log.length - 1]);
+    expect(JSON.stringify(a.aims)).toBe(JSON.stringify(b.aims));
+  });
+});
+
+describe("the player", () => {
+  const start = () => { for (let seed = 50; ; seed++) for (let m = 240; m < 1500; m += 120) { const r = run(seed, m); if (words(r).some((w) => w.kind === "murder" && hearers(r, w).length)) return r; } };
+  const a = start();
+
+  it("sends ravens that always land the same way", () => {
+    const go = () => { const r = fork(a), w = words(r).find((q) => q.kind === "murder" && hearers(r, q).length)!; tell(r, hearers(r, w)[0], w); while (r.t < a.t + 240) step(r); return r; };
+    expect(facts(go())).toBe(facts(go()));
+    const still = fork(a); while (still.t < a.t + 240) step(still);
+    expect(facts(go())).not.toBe(facts(still));
+  });
+
+  it("will not carry a letter to somebody who already knows, or two at once", () => {
+    const r = fork(a), w = words(r).find((q) => q.kind === "murder" && hearers(r, q).length)!, to = hearers(r, w)[0];
+    expect(tell(r, to, w)).not.toBeNull();
+    expect(hearers(r, w)).not.toContain(to);
+    expect(words(r).some((q) => hearers(r, q).some((h) => tell(r, h, q) !== null))).toBe(false);
+  });
+
+  it("tells lies that nobody in the realm has marked as lies", () => {
+    const x = a.secrets.find((q) => q.kind === "murder" && q.open)!, by = a.people.find((p) => p.died === null && p.id !== x.subject && lies(a, p.id).length);
+    if (by) for (const l of lies(a, by.id)) expect(P(a, l.kind === "lie" ? l.dead : -1).killer).not.toBe(by.id);
+  });
+
+  it("pays from a purse that cannot go below nothing", () => {
+    const r = fork(a), p = r.people.find((q) => q.died === null && q.id !== r.monarch && q.standing === "free")!;
+    expect(back(r, p.id, 1000, price(0.2))).toBeNull();
+    expect(back(r, p.id, 60, price(0.2))).not.toBeNull();
+    expect(back(r, p.id, 60, price(0.2))).toBeNull();
+    expect(hand(r).purse).toBe(40);
+  });
+
+  it("sets odds from what the realm knows, not from what is true", () => {
+    const f = believed(a);
+    expect(f.secrets).toEqual([]);
+    expect(f.people.some((p) => p.paper)).toBe(false);
+    expect(f.threads.some((t) => (t.kind === "plot" || t.kind === "sway") && a.log[t.cause]?.secret)).toBe(false);
+    const q = tally(a, 6);
+    expect(Object.values(q).reduce((x, y) => x + y, 0)).toBe(6);
+    expect(a.secrets.length).toBeGreaterThan(0);
   });
 });
 

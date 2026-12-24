@@ -6,6 +6,7 @@ import { claimOf, foilClaim, lean, press } from "./claims";
 import { foil } from "./life";
 import { catchOut, denounce, duel, schemeAgainst, squeeze } from "./storylets";
 import { lineOfSuccession } from "./succession";
+import { spine, unveil } from "./sway";
 import type { Hand, Happening, Id, Person, Realm, Secret, Stake, ThreadOf, Word } from "./types";
 
 /**
@@ -27,9 +28,11 @@ export function words(s: Realm): Word[] {
   const line = lineOfSuccession(s), counts = (id: Id) => P(s, id).fame > 3 || id === s.monarch || line.slice(0, 7).includes(id) || headOf(s, P(s, id).house)?.id === id;
   for (const x of s.secrets) if (x.open && alive(P(s, x.subject)) && P(s, x.subject).standing !== "away" && x.other !== null && counts(x.subject)) {
     if (x.kind === "murder") out.push({ kind: "murder", secret: x.id, about: x.subject, event: x.event });
+    else if (x.kind === "forgery") out.push({ kind: "forgery", secret: x.id, about: x.subject, event: x.event });
     else if (x.kind === "bastard" && !s.log[x.event].quiet) out.push({ kind: "blood", secret: x.id, about: x.subject, event: x.event });
   }
   for (const t of s.threads) {
+    if (t.kind === "sway" && t.shown && !t.known) out.push({ kind: "sway", thread: t.id, about: t.by, event: t.cause });
     if (t.kind === "plot" || t.kind === "claim") out.push({ kind: t.kind, thread: t.id, about: t.by, event: t.cause });
     else if (t.kind === "affair" && [t.a, t.b].some((q) => spouseOf(s, P(s, q)))) out.push({ kind: "affair", thread: t.id, about: spouseOf(s, P(s, t.a)) ? t.a : t.b, event: t.cause });
   }
@@ -41,7 +44,7 @@ const secretOf = (s: Realm, w: Word): Secret | undefined => ("secret" in w ? s.s
 /** Who it could be sent to: anybody who does not know already. */
 export function hearers(s: Realm, w: Word): Id[] {
   const x = secretOf(s, w), t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined;
-  const knows = new Set<Id>(x ? x.known : t?.kind === "plot" ? [t.by, ...t.allies] : t?.kind === "claim" ? [t.by, ...(t.maker !== null ? [t.maker] : [])] : t?.kind === "affair" ? [t.a, t.b] : []);
+  const knows = new Set<Id>(x ? x.known : t?.kind === "plot" ? [t.by, ...t.allies] : t?.kind === "claim" ? [t.by, ...(t.maker !== null ? [t.maker] : [])] : t?.kind === "affair" ? [t.a, t.b] : t?.kind === "sway" ? [t.by] : []);
   if (w.kind === "lie") { knows.add(w.about); const k = P(s, w.dead).killer; if (k !== undefined) knows.add(k); }
   return living(s).filter((p) => reads(s, p) && !knows.has(p.id)).map((p) => p.id);
 }
@@ -58,6 +61,8 @@ const LINE: Record<Word["kind"], string[]> = {
   plot: ["A raven comes for {0}. It says {1} wants {2} dead.", "{0} opens a letter with no name on it. {1} means to kill {2}."],
   claim: ["A raven comes for {0}. It says {1} wants {2}'s crown.", "A letter tells {0} what {1} has been planning for {2}."],
   affair: ["A raven comes for {0}. It says {1} is in love with {2}.", "A letter tells {0} where {1} goes at night, and that {2} is there too."],
+  forgery: ["A raven comes for {0}. It says {1}'s claim is a forgery.", "A letter tells {0} to look twice at the one {1} is so proud of."],
+  sway: ["A raven comes for {0}. It says {1} is ruling through {2}.", "{0} reads that {2} has not made a decision in years. {1} has."],
   lie: ["A raven comes for {0}. It says {1} killed {2}. It is a lie.", "{0} reads that {1} killed {2}. None of it is true."],
 };
 
@@ -114,6 +119,20 @@ export function deeds(s: Realm, p: Person, w: Word): { deed: Deed; v: number }[]
       add("squeeze", d.guile * 0.62 + d.ambition * 0.2 - p.honour * 0.35 - d.mercy * 0.2 - like(about) * 0.2);
     }
     add("bury", bury + (p.id === z.id ? 0.4 : 0));
+  } else if (w.kind === "forgery") {
+    // The one holding it may be hearing this for the first time.
+    if (p.id === about.id) { add("tell", p.honour * 0.7 + d.faith * 0.2 - d.ambition * 0.5); add("bury", 0.1 + d.ambition * 0.3 + d.guile * 0.2); }
+    else {
+      const line = lineOfSuccession(s);
+      add("tell", (line.includes(p.id) || king && headOf(s, p.house)?.id === p.id ? 0.3 : 0.08) + p.honour * 0.3 - like(about) * 0.5 + d.temper * 0.15 - d.guile * 0.2);
+      add("squeeze", d.guile * 0.66 + d.ambition * 0.25 - p.honour * 0.4 - like(about) * 0.15);
+      add("bury", bury);
+    }
+  } else if (w.kind === "sway") {
+    if (z.id === p.id) return [{ deed: "warn", v: 9 }];
+    add("tell", p.honour * 0.35 + d.valour * 0.25 + d.ambition * 0.2 - like(about) * 0.5 - d.guile * 0.2 + (closeKin(s, p, z) ? 0.2 : 0));
+    add("scheme", d.guile * 0.35 + d.ambition * 0.35 - d.mercy * 0.4 - like(about) * 0.45);
+    add("bury", 0.1 + like(about) * 0.4 + d.guile * 0.1);
   } else if (w.kind === "plot") {
     if (z.id === p.id) return [{ deed: "warn", v: 9 }];
     add("warn", like(z) * 0.7 + p.honour * 0.35 + (p.id === s.monarch ? 0.25 : 0) - like(about) * 0.3);
@@ -136,7 +155,7 @@ export function deeds(s: Realm, p: Person, w: Word): { deed: Deed; v: number }[]
 }
 
 const thirdOf = (w: Word, x: Secret | undefined, t: Realm["threads"][number] | undefined): Id =>
-  w.kind === "lie" ? w.dead : x ? x.other! : t?.kind === "plot" ? t.victim : t?.kind === "claim" ? t.against : t?.kind === "affair" ? (t.a === w.about ? t.b : t.a) : w.about;
+  w.kind === "lie" ? w.dead : x ? x.other! : t?.kind === "plot" ? t.victim : t?.kind === "claim" ? t.against : t?.kind === "affair" ? (t.a === w.about ? t.b : t.a) : t?.kind === "sway" ? t.over : w.about;
 
 function act(s: Realm, p: Person, w: Word, cause: Id) {
   const about = P(s, w.about), x = secretOf(s, w), t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined;
@@ -152,7 +171,8 @@ function act(s: Realm, p: Person, w: Word, cause: Id) {
         const e = emit(s, "reveal", { who: [p, about, z], houses: [about.house], causes, heat: 7.2, title: "False witness", text: say(s, ["{0} tells the whole court that {1} killed {2}. It is not true.", "{0} accuses {1} of killing {2}, and believes it."]) });
         addBond(s, about.id, p.id, "grudge", 0.85, e.id);
         if (about.id !== s.monarch) sentence(s, about, e.id, 0.46, `for a murder ${about.sex === "f" ? "she" : "he"} did not do`);
-      } else denounce(s, x!, p, causes);
+      } else if (w.kind === "sway") unveil(s, t as ThreadOf<"sway">, causes, p);
+      else denounce(s, x!, p, causes);
       return;
     case "scheme": schemeAgainst(s, p, about, "grudge", causes); return;
     case "duel": duel(s, p, about, cause, `over ${z.name}`, null); return;
@@ -162,7 +182,7 @@ function act(s: Realm, p: Person, w: Word, cause: Id) {
       if (king && c && !s.threads.some((q) => q.kind === "claim")) press(s, p, king, c, null, causes);
       return;
     }
-    case "warn": return t!.kind === "plot" ? foil(s, t as ThreadOf<"plot">, p.id === z.id ? null : p, cause) : foilClaim(s, t as ThreadOf<"claim">, cause);
+    case "warn": return t!.kind === "sway" ? wake(s, p, about, t as ThreadOf<"sway">, cause) : t!.kind === "plot" ? foil(s, t as ThreadOf<"plot">, p.id === z.id ? null : p, cause) : foilClaim(s, t as ThreadOf<"claim">, cause);
     case "join": {
       const q = t as ThreadOf<"plot">;
       q.allies.push(p.id);
@@ -182,6 +202,15 @@ function act(s: Realm, p: Person, w: Word, cause: Id) {
     }
     case "bury": emit(s, "raven", { who: [p, about], causes, heat: 3.4, secret: true, text: say(s, ["{0} burns the letter, and says nothing.", "{0} looks at {1} for a long time, and says nothing.", "{0} puts the letter in the fire. {1} will never know."]) });
   }
+}
+
+/** A monarch reads who has been doing the monarch's job. It does not always help. */
+function wake(s: Realm, k: Person, q: Person, t: ThreadOf<"sway">, cause: Id) {
+  const up = spine(s, k) > 0.42 || chance(s, spine(s, k));
+  const e = emit(s, "raven", { who: [k, q], causes: [cause, t.cause], heat: 4.6, secret: true, text: up ? say(s, ["{0} reads it again, and starts counting how often {1} answers first."]) : say(s, ["{0} takes the letter to {1}, and asks what to do about it.", "{0} asks {1} if it is true. {1} says no."]) });
+  if (!up) return void (t.progress = clamp(t.progress + 0.1));
+  t.progress *= 0.6;
+  addBond(s, k.id, q.id, "grudge", 0.5, e.id);
 }
 
 /** It sinks in straight away. What to do about it takes a month or two. */

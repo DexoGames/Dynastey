@@ -8,9 +8,10 @@ import type { Expr } from "../stage/portrait";
 import { colourOf, cx, Icon, Portrait } from "./bits";
 import s from "./Desk.module.css";
 
-const SIGN: Record<Word["kind"], IconName> = { murder: "dagger", lie: "dagger", plot: "goblet", claim: "crown", affair: "heart", blood: "cradle" };
+const SIGN: Record<Word["kind"], IconName> = { murder: "dagger", lie: "dagger", plot: "goblet", claim: "crown", affair: "heart", blood: "cradle", forgery: "quill", sway: "strings" };
 const SAYS: Record<Word["kind"], (a: string, b: string) => string> = {
   murder: (a, b) => `${a} killed ${b}.`, lie: (a, b) => `${a} killed ${b}.`, plot: (a, b) => `${a} wants ${b} dead.`, claim: (a, b) => `${a} wants ${b}'s crown.`,
+  forgery: (a, b) => `${a}'s letter from ${b} is a forgery.`, sway: (a, b) => `${a} is ruling through ${b}.`,
   affair: (a, b) => `${a} is in love with ${b}.`, blood: (a, b) => `${a} is ${b}'s child.`,
 };
 /** What they look as if they might do. It is only a look. */
@@ -21,7 +22,7 @@ function other(r: Realm, w: Word): Id {
   if (w.kind === "lie") return w.dead;
   if ("secret" in w) return r.secrets.find((x) => x.id === w.secret)?.other ?? w.about;
   const t = r.threads.find((x) => x.id === w.thread);
-  return t?.kind === "plot" ? t.victim : t?.kind === "claim" ? t.against : t?.kind === "affair" ? (t.a === w.about ? t.b : t.a) : w.about;
+  return t?.kind === "sway" ? t.over : t?.kind === "plot" ? t.victim : t?.kind === "claim" ? t.against : t?.kind === "affair" ? (t.a === w.about ? t.b : t.a) : w.about;
 }
 
 /** One letter: what it says, and who gets it. */

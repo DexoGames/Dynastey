@@ -286,6 +286,7 @@ export function threadCast(t: Thread): Id[] {
     case "war": return t.sides.map((x) => x.claimant);
     case "schism": return [t.king];
     case "regency": return [t.regent, t.child];
+    case "sway": return [t.by, t.over];
     case "prophecy": return "who" in t.test ? [t.test.who] : [];
   }
 }

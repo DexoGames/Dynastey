@@ -45,3 +45,6 @@
     .to { padding: 13px 12px 12px; gap: 11px; }
     .faces { padding-right: 0; gap: 9px; }
 }
+
+/* Shadows and frames follow the card they belong to. */
+.who:has([data-card="f"]), .reader.on:has([data-card="f"])::after { border-radius: 50% 50% 0 0 / 44% 44% 0 0; }

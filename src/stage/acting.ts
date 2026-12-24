@@ -234,6 +234,20 @@ export function perform(st: Stage, e: Happening, secs: number) {
       for (let i = 0; i < n; i++) fx.fly("coin", A, () => ({ x: A.x + 260 - i * 10, y: A.y + 240 }), 0.8, { size: 16, fill: GOLD, arc: 80 + i * 8, spin: 6, delay: i * 0.06 });
       break;
     }
+    case "sway": case "puppet":
+      st.emote(a, "sly", 7); st.emote(b, "calm", 6);
+      fx.slam("strings", B.x, B.y - 74, 52, CREAM, () => { st.kick(b, 0, -40, 1.5); fx.ring(B.x, B.y, INK, 60); }, { from: 1.7, hold: 1.6, dy: -90 });
+      break;
+    case "outdone": st.emote(a, "sly", 5); st.emote(b, "angry", 5); st.kick(b, ...toward(A, B, 170), 2); lunge(a, d !== undefined ? st.pos(d) : B, 130); break;
+    case "flatter": st.emote(a, "glad", 4); st.emote(b, "glad", 4); lunge(a, B, 100); speech(A, ["HA HA!", "SO TRUE", "GENIUS", "BRAVO"][e.id % 4], INK, CREAM); fx.emit("petal", B.x, B.y - 34, 7, { colours: [GOLD, CREAM], speed: 50, up: 40, life: 1.5, size: 6 }); break;
+    case "isolate": st.emote(a, "sly", 5); if (d !== undefined) st.emote(d, "grief", 5); lunge(a, B, 110); speech(A, "PSST", INK, CREAM); break;
+    case "defy": st.emote(a, "angry", 6); st.emote(b, "fear", 6); st.kick(b, ...toward(A, B, 260), 3); speech(A, "NO.", "#e0202e", CREAM); fx.slam("strings", (A.x + B.x) / 2, (A.y + B.y) / 2 - 20, 46, "#8d867a", () => { fx.bump(6); fx.emit("smoke", (A.x + B.x) / 2, (A.y + B.y) / 2, 8, { colours: [CREAM, "#8d867a"], speed: 90, up: 20, life: 0.8, size: 7 }); }, { rot: 0.5 }); break;
+    case "reckon": st.emote(a, "angry", 5); st.emote(b, "fear", 6); fx.slam("scroll", B.x, B.y - 60, 44, CREAM, () => fx.bump(4), { hold: 1.2 }); break;
+    case "forge": st.emote(a, "sly", 7); fx.slam("quill", A.x, A.y - 62, 48, CREAM, () => fx.emit("smoke", A.x, A.y - 40, 6, { colours: [INK], speed: 60, up: -10, g: 120, life: 0.9, size: 5 }), { rot: -0.3, hold: 1.4 }); break;
+    case "fooled": st.emote(a, "grief", 6); st.emote(b, "fear", 5); fx.slam("scroll", A.x, A.y - 60, 40, "#8d867a", () => undefined, { rot: 0.4 }); break;
+    case "longing": st.emote(a, "love", 6); if (d !== undefined && b !== undefined) st.emote(b, "glad", 4); fx.act(1.6, (c, k) => { const p = st.pos(a); c.globalAlpha = 1 - k; fx.icon(c, "heart", p.x + Math.sin(k * 7) * 8, p.y - 46 - k * 34, 22 + k * 6, LOVE); }); break;
+    case "jealous": st.emote(a, "angry", 6); if (d !== undefined) { st.emote(d, "glad", 5); st.emote(b, "love", 4); } fx.emit("smoke", A.x, A.y - 34, 7, { colours: ["#4fa35c", "#2e6b3a"], speed: 30, up: 60, life: 1.1, size: 9 }); st.kick(a, 0, 0, 3); break;
+    case "choose": if (d !== undefined) { st.emote(a, "love", 5); st.emote(b, "love", 6); st.emote(d, "grief", 7); lunge(a, B, 170); lunge(b, A, 170); st.kick(d, ...toward(A, st.pos(d), 170), 1.5); fx.slam("heart", (A.x + B.x) / 2, (A.y + B.y) / 2 - 24, 34, LOVE, () => undefined, { dy: -50 }); fx.slam("broken", st.pos(d).x, st.pos(d).y - 58, 30, "#8d867a", () => undefined, { delay: 0.5 }); } break;
     case "found": st.emote(a, "angry", 5); if (b !== undefined) st.emote(b, "fear", 5); fx.slam("letter", b !== undefined ? B.x : A.x, (b !== undefined ? B.y : A.y) - 60, 42, CREAM, () => fx.bump(4), { hold: 1 }); break;
     case "aim": case "takeup": st.emote(a, "angry", 5); st.pop(a, 3); if (b !== undefined && e.type === "aim") st.flash(b, "#ffffff", 0.6); if (e.type === "takeup") fx.fly("flag", B, () => st.pos(a), 0.8, { size: 26, fill: col(b).main, arc: 60 }); break;
     case "ally": st.emote(a, "sly", 4); if (b !== undefined) { st.emote(b, "sly", 4); lunge(a, B, 150); lunge(b, A, 150); fx.slam("hands", (A.x + B.x) / 2, (A.y + B.y) / 2, 34, "#4fc98a", () => undefined, { dy: -50 }); } break;

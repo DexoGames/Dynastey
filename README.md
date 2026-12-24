@@ -1,11 +1,11 @@
 # Dynastey
 
-A royal family tree that grows, schemes and murders itself while you watch. 250 years per realm, a different story every time, nothing to click unless you want to.
+A royal family tree that grows, schemes and murders itself while you watch. 250 years per realm, a different story every time. Watch it, back somebody, or send a raven and see what they do with it.
 
 ```bash
 npm install
 npm run dev        # play it
-npm test           # determinism, forking, marriages, prose, tree layout
+npm test           # determinism, forking, marriages, prose, tree layout, leverage, ravens
 npm run tell -- 21 250 5   # read a realm as text: seed, years, minimum drama
 npm run build
 npx tsx scripts/stats.ts     # how often everything happens
@@ -14,6 +14,9 @@ npx tsx scripts/crowd.ts     # how crowded the tree gets, and what starts wars
 npx tsx scripts/blood.ts     # hidden children, and how the truth came out (add a seed to read them)
 npx tsx scripts/rivals.ts    # who fights whom, who holds the land (add a seed to read it)
 npx tsx scripts/lives.ts 7   # read some life stories
+npx tsx scripts/drama.ts 40  # is it any good: focus, rivalries, endings, surprise, causes
+npx tsx scripts/modes.ts     # the same moment meddled with in different ways, and what came of it
+npx tsx scripts/play.ts      # whole games, played by bots with different ideas
 ```
 
 The seed is in the URL (`/#mira`), so a link always replays the same realm.
@@ -22,10 +25,19 @@ The seed is in the URL (`/#mira`), so a link always replays the same realm.
 | --- | --- |
 | Space | pause |
 | 1 2 3 | speed |
+| R | write a letter |
 | D | director's view: what could have happened, and what was picked |
 | Esc | close a person |
 
 Drag and scroll to explore, click a person for their story so far, click a banner to see what a house is like, click **Follow** to keep them in shot, click a mark in the chronicle to see what led to it, click the strip along the bottom to visit a reign.
+
+## Your hand in it
+
+You are nobody in particular, with a purse and one raven. Everything in `meddle.ts` goes through the same rules the characters live by, so nothing you do is guaranteed.
+
+- **Ravens.** Tell one person one thing you have seen. Swap the face on the letter and it becomes a lie. Whether they believe it depends on who they love, and what they do about it depends on who they are. Then the bird is away for 16 months.
+- **Coin.** Back somebody for the next crown. The money makes them stronger, and it passes to their heir. If they are crowned, how much of it you see again depends on their honour.
+- **Odds** (`odds.ts`, run in `bookie.worker.ts`) are the simulation itself, played forward many times from what is common knowledge: no hidden plots, forgeries or fathers. If you have been paying attention, you know better.
 
 ## How the story is made
 
@@ -49,15 +61,21 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 - `land.ts`: the map, and the only source of a house's power. Regions differ in wealth and temper, remember old families, and slip away from lords who are cruel, distant or own too much. Neighbours take what is empty or badly held. A lord strong and distant enough can put on a second crown, and other houses choose who to kneel to.
 - `claims.ts`: anyone with a better case than the monarch can gather backers and say so. The monarch can back down, bargain or fight.
 - `vows.ts`: oaths, debts, betrothals and hostages, and what breaking them costs.
+- `aims.ts`: what somebody wants more than anything else, and who is in the way. Events give people aims, aims bend what they do next, and an aim can be inherited, given up or finished.
+- `right.ts`: how much the realm thinks a house deserves to rule. It is earned and lost by behaviour, and it is a different thing from power.
+- `sway.ts`: whose decisions the crown's decisions really are. Love, debt, friendship, childhood and secrets are all strings on a monarch, set against how much spine they have. With enough of them, somebody else judges, gives and forgives, and the crown takes the blame.
+- `paper.ts`: claims somebody made up. A forgery works as well as the real thing until it is held up to the light, and whoever finds out and says nothing has a string on whoever is wearing the crown. The one being crowned may not know.
+- `hearts.ts`: love that goes one way, or to somebody who is looking at somebody else.
 - `intrigue.ts`: sibling rivalry, favourites, rumours, kingmakers and peace talks that may not be meant.
+- `names.ts`: short names, one tongue per house. Children are called after the dead of their family, and most of all after its kings and queens, so numerals build up.
 - `relevance.ts`: who the story is about. People who stop mattering are drawn small, then retire to the country with their household. They still age and die there, and are sent for if the crown or their house comes down to them.
 - `blood.ts`: who somebody's parents are, and who knows it. A mother in trouble picks whatever suits her (name him, stay silent, marry fast, give the child away). Looks, odd kindness and gossip make people suspect, and what they do about it depends on who they are.
 - `biography.ts`: turns a life into a few short sentences, using only what has been shown.
 
 ## Where things are
 
-- `src/sim`: the realm. No DOM, plain JSON state with its own random stream, so `fork(realm)` runs a possible future without touching the real one. That is the piece betting odds would need.
-- `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes, `chart.ts` draws the map.
+- `src/sim`: the realm. No DOM, plain JSON state with its own random stream, so `fork(realm)` runs a possible future without touching the real one. The odds are made with it.
+- `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes (men are square cards and women are arched), `chart.ts` draws the map.
 - `src/player.ts`: holds back results and reveals them one beat at a time. Pace lives in `beat()`.
 - `src/ui`: everything around the tree.
 - `/lab.html` (dev only): contact sheet of portraits, crests and icons.

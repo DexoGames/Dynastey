@@ -33,6 +33,8 @@ export function claimOf(s: Realm, p: Person, k: Person, line: Id[]): Claim | nul
   if ((rank >= 0 && rank < 8 || royal.length) && (k.doubt > 0.25 || k.bastard)) add("blood", 0.24 + k.doubt * 0.6);
   const born = hiddenRoyal(s, p);
   if (born && grown && born.other !== k.id && p.trueMother !== k.id) add("hidden", 0.5);
+  if (p.paper && grown) add("paper", p.paper.str);
+  if (k.hollow !== undefined && grown && (rank >= 0 || royal.length || headOf(s, p.house)?.id === p.id && rightOf(s, p.house) > 0.12)) add("false", 0.62 - Math.max(0, rank) * 0.02);
   // The realm remembers who used to do this, and sometimes it remembers fondly.
   if (p.house !== k.house && rightOf(s, p.house) > 0.26 && grown && headOf(s, p.house)?.id === p.id) add("old", 0.2 + rightOf(s, p.house) * 0.75);
   const sp = spouseOf(s, p);
@@ -56,6 +58,8 @@ const WHY: Record<Ground, string[]> = {
   deposed: ["{0} was crowned once, and never agreed to stop.", "{0} still signs letters as monarch."],
   blood: ["{0} repeats the rumour: {1} is not of the blood.", "{0} says there is no royal blood in {1} at all."],
   hidden: ["{0} knows whose child {he0} really is, and what that is worth.", "{0} is of the old blood. Nobody else knows it yet."],
+  paper: ["{0} has a letter that says the crown is {his0}. It smells of new ink.", "{0} shows a few friends a very old letter, written recently."],
+  false: ["{1}'s crown rests on a forged letter. {0} is not going to let that go.", "If anybody can write themself a crown, {0} would like one too."],
   spouse: ["{0} claims the throne through marriage.", "{0} married a claim, and means to use it."],
 };
 

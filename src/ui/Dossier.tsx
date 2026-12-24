@@ -12,7 +12,7 @@ import s from "./Dossier.module.css";
 
 const WANTS: Record<AimKind, [IconName, string]> = {
   crown: ["crown", "Wants the crown"], avenge: ["dagger", "Wants revenge"], solve: ["question", "Wants the truth"], raise: ["crown", "Wants the crown for"], guard: ["shield", "Protects"],
-  ruin: ["flag", "Wants to ruin"], restore: ["tower", "Wants back"], wed: ["ring", "Wants to marry"],
+  ruin: ["flag", "Wants to ruin"], restore: ["tower", "Wants back"], wed: ["ring", "Wants to marry"], sway: ["strings", "Wants to rule through"],
 };
 
 /** Everything the audience knows about one person, including what the court does not. */
