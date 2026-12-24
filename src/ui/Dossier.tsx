@@ -1,12 +1,19 @@
 import type { CSSProperties } from "react";
 import type { Player } from "../player";
-import { DEATH_ICON, EVENT_ICON } from "../stage/icons";
+import { DEATH_ICON, EVENT_ICON, type IconName } from "../stage/icons";
 import { ageOf, called, H, headOf, P, spouseOf, traitsOf, yearOf } from "../sim/realm";
 import { biography, madeBy } from "../sim/biography";
 import { manner } from "../sim/nature";
-import type { Happening, Id } from "../sim/types";
+import { aimOf } from "../sim/aims";
+import { price, word } from "../sim/meddle";
+import type { AimKind, Happening, Id } from "../sim/types";
 import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Dossier.module.css";
+
+const WANTS: Record<AimKind, [IconName, string]> = {
+  crown: ["crown", "Wants the crown"], avenge: ["dagger", "Wants revenge"], solve: ["question", "Wants the truth"], raise: ["crown", "Wants the crown for"], guard: ["shield", "Protects"],
+  ruin: ["flag", "Wants to ruin"], restore: ["tower", "Wants back"], wed: ["ring", "Wants to marry"],
+};
 
 /** Everything the audience knows about one person, including what the court does not. */
 export function Dossier({ player, id, following, onFollow, onPick, onSee, onClose }: { player: Player; id: Id; following: boolean; onFollow: () => void; onPick: (id: Id) => void; onSee: (e: Happening) => void; onClose: () => void }) {
@@ -22,6 +29,11 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
   const dead = p.died !== null && !st?.undead.has(id);
   const real = r.secrets.find((x) => x.kind === "bastard" && x.subject === id && x.open && x.told);
   const imp = r.secrets.find((x) => x.kind === "impostor" && x.subject === id && x.open);
+  const aim = dead ? undefined : aimOf(r, id), alive = (x: Id | null): x is Id => x !== null && P(r, x).died === null;
+  // For most wants the person that matters is the one in the way. For some it is the one it is all for.
+  const goal = aim && aim.kind !== "restore" && aim.about !== null ? aim.about : null, foe = aim && alive(aim.foe) && aim.foe !== goal ? aim.foe : null;
+  const h = player.hand, bet = h.stakes.find((x) => x.who === id), odds = price(player.bookie.odds[id] ?? 0), coins = Math.min(h.purse, Math.max(10, Math.round(h.purse / 25) * 5));
+  const pays = (gold: number, o: number) => Math.round(gold * o * word(p));
   return (
     <section className={s.dossier} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={p.name}>
       <header>
@@ -40,6 +52,12 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
         return <span key={t.label} title={why ?? undefined}>{t.label}{from && ("who" in from ? <Portrait realm={r} id={from.who} size={20} expr="calm" onPick={onPick} title={false} /> : <Icon name={r.log[from.event].how ? DEATH_ICON[r.log[from.event].how!] : EVENT_ICON[r.log[from.event].type]} size={13} />)}</span>;
       })}{ageOf(r, p) >= 18 && (p.honour < 0.28 || p.honour > 0.85) && <span className={s.word}>{p.honour < 0.28 ? "Faithless" : "True to their word"}</span>}</div>}
       {(sp || kids.length > 0) && <div className={s.kin}>{sp && <><Portrait realm={r} id={sp.id} size={38} onPick={onPick} /><Icon name="ring" size={18} /></>}{kids.map((k) => <Portrait key={k.id} realm={r} id={k.id} size={30} onPick={onPick} />)}</div>}
+      {aim && aim.grip > 0.25 && <div className={cx(s.ties, s.aim)}>
+        <Icon name={WANTS[aim.kind][0]} size={20} /><span className={goal !== null || foe !== null || aim.kind === "restore" ? "sr" : undefined}>{WANTS[aim.kind][1]}</span>
+        {aim.kind === "restore" && <b>{r.regions[aim.about!].name}</b>}
+        {goal !== null && <Portrait realm={r} id={goal} size={38} onPick={onPick} />}
+        {foe !== null && <><Icon name="swords" size={15} /><Portrait realm={r} id={foe} size={38} expr="angry" onPick={onPick} /></>}
+      </div>}
       {ties.length > 0 && <div className={s.bonds}>{(["love", "friend", "grudge"] as const).map((k) => row(k).length > 0 && (
         <div key={k} className={cx(s.ties, s[k])}><Icon name={k === "love" ? "heart" : k === "friend" ? "hands" : "dagger"} size={17} /><span className="sr">{k === "love" ? "Loves" : k === "friend" ? "Trusts" : "Hates"}</span>{row(k).map((t) => <Portrait key={t.b} realm={r} id={t.b} size={34} onPick={onPick} />)}</div>
       ))}</div>}
@@ -47,7 +65,13 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
       {!real && !p.raised && !dead && p.doubt > 0.25 && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Father in doubt</span></div>}
       {imp && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Impostor</span></div>}
       {life.length > 0 && <ol className={s.life}>{life.map((e) => <li key={e.id}><button onClick={() => onSee(e)} aria-label={`Go to ${yearOf(r, e.t)}`}><Icon name={e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]} size={13} />{yearOf(r, e.t)}</button><p><Prose realm={r} text={e.text} onPick={onPick} /></p></li>)}</ol>}
-      {!dead && <button className={cx(s.follow, following && s.on)} onClick={onFollow} aria-pressed={following}>{following ? "Following" : "Follow"}</button>}
+      {!dead && <div className={s.do}>
+        <button className={cx(s.follow, following && s.on)} onClick={onFollow} aria-pressed={following}>{following ? "Following" : "Follow"}</button>
+        {r.monarch !== id && p.standing !== "cloister" && <button className={s.back} disabled={coins <= 0} onClick={() => player.back(id, coins, odds)} title={`Lend ${p.name} ${coins} coins. ${pays(coins, odds)} back if crowned.`}>
+          <span><Icon name="coin" size={15} />{coins}</span><svg width="14" height="10" viewBox="0 0 14 10" aria-label="pays"><path d="M0 5h11M8 1l4 4-4 4" stroke="currentColor" strokeWidth="2.2" fill="none" /></svg><span><Icon name="crown" size={15} />{pays(coins, odds)}</span>
+        </button>}
+      </div>}
+      {!dead && bet && <p className={s.bet}><Icon name="coin" size={15} />{bet.gold}<i>{pays(bet.gold, bet.odds)}</i></p>}
     </section>
   );
 }

@@ -119,3 +119,8 @@
 .joined { display: flex; }
 .joined canvas + canvas { margin-left: -14px; animation: join 0.6s cubic-bezier(0.3, 1.4, 0.4, 1) both; }
 @keyframes join { from { translate: 60px 0; opacity: 0; } }
+
+/* What the audience has just seen, it can pass on. */
+.quill { flex-shrink: 0; align-self: stretch; min-width: 50px; min-height: 42px; display: grid; place-items: center; background: var(--love); color: var(--ink); }
+.quill:hover { background: var(--bone); }
+.card + .quill { margin-left: -3px; border: 3px solid var(--ink); border-left: 0; box-shadow: 8px 8px 0 rgba(20, 19, 15, 0.3); animation: fade 0.3s 0.35s both; }

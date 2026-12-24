@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Player } from "../player";
-import { AWAY, price } from "../sim/meddle";
+import { AWAY } from "../sim/meddle";
 import { P } from "../sim/realm";
 import type { Id } from "../sim/types";
 import { ICONS } from "../stage/icons";
