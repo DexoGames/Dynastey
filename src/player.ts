@@ -1,7 +1,9 @@
 import { createRealm, step } from "./sim/sim";
 import { threadsOf } from "./sim/realm";
 import { schisms } from "./sim/land";
-import type { Happening, Id, Realm } from "./sim/types";
+import type { Happening, Id, Realm, Word } from "./sim/types";
+import { back, hand, hearers, tell, words } from "./sim/meddle";
+import { Bookie } from "./bookie";
 import type { Stage } from "./stage/stage";
 
 /**
@@ -36,6 +38,13 @@ export class Player {
   done = false;
   endless = false;
   version = 0;
+  bookie = new Bookie(() => this.changed());
+  /** What the audience could write to somebody about, and who would not know it already. */
+  news: { word: Word; to: Id[] }[] = [];
+  /** How much of each event is the audience's own fault, 0..1. */
+  blame = new Map<Id, number>();
+  private wishes: (() => void)[] = [];
+  private held = false;
   private queue: Happening[] = [];
   private left = 0;
   private month = 0;
@@ -45,10 +54,29 @@ export class Player {
 
   constructor(seed: number) {
     this.realm = createRealm(seed);
+    hand(this.realm);
     this.queue = [...this.realm.log];
     this.left = 1.8;
     this.redraw();
   }
+  get hand() { return hand(this.realm); }
+  get ready() { return this.realm.t >= this.hand.back && !this.wishes.length; }
+
+  /** Send a raven, or a purse. If there is still something to be said, it waits until that has been said. */
+  send(to: Id, w: Word) { this.wish(() => tell(this.realm, to, w)); }
+  back(who: Id, gold: number, odds: number) { this.wish(() => back(this.realm, who, gold, odds)); }
+  private wish(f: () => void) { this.wishes.push(f); if (!this.queue.length && !this.now) this.grant(); this.changed(); }
+  private grant() {
+    const from = this.realm.log.length;
+    for (const f of this.wishes.splice(0)) f();
+    this.stageUp(this.realm.log.slice(from));
+  }
+  /** Stop for a moment, without forgetting whether it was stopped already. */
+  hold(on: boolean) {
+    if (on && !this.paused) { this.paused = this.held = true; this.changed(); }
+    else if (!on && this.held) { this.paused = this.held = false; this.last = performance.now(); this.changed(); }
+  }
+  private read() { this.news = words(this.realm).map((word) => ({ word, to: hearers(this.realm, word) })); }
   private redraw() { this.land = this.realm.regions.map((r) => r.holder); this.recrown(); }
   private recrown() {
     this.crowns = schisms(this.realm).map((t) => ({ king: t.king, houses: [...t.houses] }));
@@ -64,8 +92,13 @@ export class Player {
 
   reseed(seed: number) {
     this.realm = createRealm(seed);
+    hand(this.realm);
     this.queue = [...this.realm.log];
     this.told = [];
+    this.news = [];
+    this.wishes = [];
+    this.blame.clear();
+    this.bookie.reset();
     this.redraw();
     this.now = null;
     this.left = 1.8;
@@ -74,8 +107,8 @@ export class Player {
     this.stage?.load(this.realm);
     this.changed();
   }
-  setSpeed(n: number) { this.speed = n; this.paused = false; this.changed(); }
-  toggle() { this.paused = !this.paused; this.changed(); }
+  setSpeed(n: number) { this.speed = n; this.paused = this.held = false; this.changed(); }
+  toggle() { this.paused = !this.paused; this.held = false; this.changed(); }
   skip() { this.left = 0; if (this.paused) this.toggle(); }
   goOn() { this.endless = true; this.done = false; this.paused = false; this.changed(); }
 
@@ -89,6 +122,7 @@ export class Player {
       if (this.left > 0) return;
       if (!this.queue.length && this.now) { this.now = null; this.stage.covered = 0; this.settle(); this.changed(); }
     }
+    if (!this.queue.length && this.wishes.length) this.grant();
     if (this.queue.length) { this.tell(this.queue.shift()!); return; }
     this.month += dt * this.speed;
     if (this.month < MONTH) return;
@@ -99,7 +133,17 @@ export class Player {
   private advance() {
     const s = this.realm, st = this.stage!;
     if (s.t >= SPAN && !this.endless) { this.done = true; this.changed(); return; }
-    const all = step(s), es = all.filter((e) => !e.quiet);
+    const all = step(s);
+    this.stageUp(all);
+    if (!this.queue.length) { this.redraw(); this.read(); }
+    if (this.queue.length || s.t % 6 === 0) st.sync();
+    if (this.queue.length || s.t % 3 === 0) this.changed();
+    if (!this.queue.length && this.bookie.stale(s, false)) this.bookie.ask(s);
+  }
+
+  /** It has happened. Nobody has been told yet. */
+  private stageUp(all: Happening[]) {
+    const s = this.realm, st = this.stage!, es = all.filter((e) => !e.quiet);
     if (es.length) {
       for (const e of es) {
         if ((e.type === "birth" || e.type === "lovechild") && !e.secret) st.unborn.add(e.who[0]);
@@ -109,17 +153,18 @@ export class Player {
       for (const p of s.people) if (p.died === s.t && !all.some((e) => e.quiet && e.who[0] === p.id)) st.undead.add(p.id);
       const fresh = new Set(es.map((e) => e.id));
       for (const t of s.threads) if (fresh.has(t.cause) && t.kind !== "pregnancy") st.hiddenThreads.add(t.id);
-      this.queue = es;
+      this.queue.push(...es);
       st.behind = true;
-    } else this.redraw();
-    if (es.length || s.t % 6 === 0) st.sync();
-    if (es.length || s.t % 3 === 0) this.changed();
+    }
   }
 
   private tell(e: Happening) {
     const st = this.stage!, s = this.realm;
     this.now = e;
     this.told.push(e);
+    const b = e.type === "raven" || e.type === "coin" ? 1 : Math.max(0, ...e.causes.map((c) => this.blame.get(c) ?? 0)) * (e.type === "saga" ? 1 : 0.78);
+    if (b > 0.25) this.blame.set(e.id, b);
+    if (e.heat >= 5) this.loud = true;
     if (e.type === "birth" || e.type === "lovechild") st.unborn.delete(e.who[0]);
     // The branch lets go of one family and grows from another.
     if (e.was) { st.before.delete(e.was.child); st.grown.set(e.was.child, 0); }
@@ -147,7 +192,10 @@ export class Player {
     st.hiddenThreads.clear();
     if (s.monarch !== null && st.crown.mode !== "fly") { st.crown.mode = "on"; st.crown.holder = s.monarch; }
     st.sync();
+    this.read();
+    if (this.bookie.stale(s, this.loud)) { this.bookie.ask(s); this.loud = false; }
   }
+  private loud = false;
   get contested(): boolean { return this.realm.monarch === null && threadsOf(this.realm, "war").length > 0; }
   byWho(id: Id) { return this.told.filter((e) => e.who.includes(id)); }
 }
