@@ -15,3 +15,9 @@
 .go .main { background: var(--accent); border-color: var(--accent); color: #fff; }
 .go button:hover { background: var(--bone); border-color: var(--bone); color: var(--ink); }
 @keyframes in { from { opacity: 0; } }
+
+/* The audience's own part in it. */
+.yours { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 30px; }
+.yours p { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-family: var(--font-display); font-size: 1.05rem; }
+.yours p:first-child svg { color: var(--love); }
+.yours .gold { color: var(--gold); }

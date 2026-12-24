@@ -1,7 +1,7 @@
 import type { Player } from "../player";
 import { H, P, yearOf } from "../sim/realm";
 import type { Id } from "../sim/types";
-import { colourOf, Portrait, Shield } from "./bits";
+import { colourOf, Icon, Portrait, Shield } from "./bits";
 import s from "./Epilogue.module.css";
 
 /** The curtain: every head that wore it, and the stories nobody planned. */
@@ -17,6 +17,8 @@ export function Epilogue({ player, onNew, onPick }: { player: Player; onNew: () 
     titles.add(g.title);
     return true;
   }).slice(0, 8);
+  // What the audience did to them all.
+  const h = player.hand, dead = [...new Set(player.told.filter((e) => e.how && player.blame.has(e.id)).map((e) => e.who[0]))];
   return (
     <section className={s.end} aria-label="Epilogue">
       <h2>{r.name}, {r.startYear}-{yearOf(r)}</h2>
@@ -28,6 +30,11 @@ export function Epilogue({ player, onNew, onPick }: { player: Player; onNew: () 
       <ul className={s.sagas}>
         {top.map((g) => <li key={g.id}><div>{!g.who.length && g.houses.slice(0, 2).map((h) => <Shield key={h} house={H(r, h)} size={28} />)}{g.who.slice(0, 3).map((id) => <Portrait key={id} realm={r} id={id} size={30} />)}</div><b>{g.title}</b><span>{yearOf(r, g.t)}</span></li>)}
       </ul>
+      {(h.sent > 0 || h.won > 0 || h.stakes.length > 0) && <div className={s.yours}>
+        {h.sent > 0 && <p title="Letters sent"><Icon name="raven" size={24} />{h.sent}</p>}
+        {dead.length > 0 && <p title="Dead because of you"><Icon name="skull" size={22} />{dead.slice(0, 8).map((id) => <Portrait key={id} realm={r} id={id} size={34} onPick={onPick} />)}{dead.length > 8 && <span>+{dead.length - 8}</span>}</p>}
+        <p title="Your coins" className={s.gold}><Icon name="coin" size={22} />{h.purse}</p>
+      </div>}
       <div className={s.go}><button className={s.main} onClick={onNew}>New realm</button><button onClick={() => player.goOn()}>Keep watching</button></div>
     </section>
   );
