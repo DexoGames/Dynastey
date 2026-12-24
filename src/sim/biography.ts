@@ -47,6 +47,11 @@ const MEANT: Partial<Record<EventType, (Line | null)[]>> = {
   owned: [({ x }) => x && [5.4, `Stood up for ${p$(x)}`]],
   favourite: [null, ({ x }) => x && [4.8, `Became ${p$(x)}'s favourite`]],
   friends: [({ x }) => x && [2.2, `Found a friend in ${p$(x)}`], ({ x }) => x && [2.2, `Found a friend in ${p$(x)}`]],
+  confront: [({ x }) => x && [3.4, `Stood up to ${p$(x)}`], null],
+  amends: [({ x }) => x && [4.2, `Made peace with ${p$(x)}`], ({ x }) => x && [4.2, `Made peace with ${p$(x)}`]],
+  mend: [({ x }) => x && [4.6, `Forgave ${p$(x)}`], ({ x }) => x && [4.2, `Was forgiven by ${p$(x)}`]],
+  suspect: [({ x, y }) => x && y && [5, `Blamed ${p$(x)} for ${p$(y)}, wrongly`], ({ y }) => y && [4.6, `Blamed for ${p$(y)}'s death, wrongly`]],
+  takeup: [({ x }) => x && [4.8, `Took up ${p$(x)}'s fight`], null],
   tourney: [() => [2.6, "Won a tourney"]],
   recover: [() => [2.4, "Nearly died of a fever"]],
 };

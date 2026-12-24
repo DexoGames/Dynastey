@@ -221,6 +221,27 @@ export function perform(st: Stage, e: Happening, secs: number) {
     case "accord": st.emote(a, "calm", 4); st.emote(b, "glad", 4); if (d !== undefined) st.emote(d, "angry", 6); fx.slam("scroll", A.x, A.y - 60, 48, CREAM, () => undefined, { hold: 1.4 }); break;
     case "betrothal": fx.fly("ring", A, () => st.pos(b), 0.8, { size: 22, fill: CREAM, arc: 46 }); break;
     case "oathbreak": case "slighted": case "default": st.emote(a, e.type === "slighted" ? "angry" : "sly", 5); st.emote(b, "angry", 5); fx.slam("broken", (A.x + B.x) / 2, (A.y + B.y) / 2, 34, "#8d867a", () => undefined); break;
+    case "raven": {
+      // The first of the pair is somebody opening it. The second is what they made of it.
+      if (d === undefined) { st.emote(a, "calm", 4); if (b !== undefined) st.emote(b, "fear", 4); fx.emit("smoke", A.x, A.y - 30, 7, { colours: ["#55504a", INK], speed: 30, up: 60, life: 1.2, size: 8 }); break; }
+      raven(st, a, Math.min(1.5, secs * 0.6), () => { st.pop(a, 4); st.emote(a, a === d ? "fear" : "sly", 4); fx.emit("feather", st.pos(a).x, st.pos(a).y - 30, 6, { colours: [INK, "#3a3530"], speed: 70, up: 20, g: 60, life: 1.6, size: 7 }); st.flash(a, LOVE, 0.6); });
+      break;
+    }
+    case "coin": for (let i = 0; i < 6; i++) fx.fly("coin", { x: A.x + 260 - i * 14, y: A.y + 220 }, () => st.pos(a), 0.7, { size: 16, fill: GOLD, arc: 90 + i * 8, spin: 6, delay: i * 0.08, hit: i === 5 ? () => { st.pop(a, 4); st.emote(a, "glad", 4); } : undefined }); break;
+    case "paid": case "snub": {
+      const n = e.type === "paid" ? 12 : 3;
+      st.emote(a, e.type === "paid" ? "glad" : "sly", 4);
+      for (let i = 0; i < n; i++) fx.fly("coin", A, () => ({ x: A.x + 260 - i * 10, y: A.y + 240 }), 0.8, { size: 16, fill: GOLD, arc: 80 + i * 8, spin: 6, delay: i * 0.06 });
+      break;
+    }
+    case "found": st.emote(a, "angry", 5); if (b !== undefined) st.emote(b, "fear", 5); fx.slam("letter", b !== undefined ? B.x : A.x, (b !== undefined ? B.y : A.y) - 60, 42, CREAM, () => fx.bump(4), { hold: 1 }); break;
+    case "aim": case "takeup": st.emote(a, "angry", 5); st.pop(a, 3); if (b !== undefined && e.type === "aim") st.flash(b, "#ffffff", 0.6); if (e.type === "takeup") fx.fly("flag", B, () => st.pos(a), 0.8, { size: 26, fill: col(b).main, arc: 60 }); break;
+    case "ally": st.emote(a, "sly", 4); if (b !== undefined) { st.emote(b, "sly", 4); lunge(a, B, 150); lunge(b, A, 150); fx.slam("hands", (A.x + B.x) / 2, (A.y + B.y) / 2, 34, "#4fc98a", () => undefined, { dy: -50 }); } break;
+    case "confront": st.emote(a, "angry", 6); st.emote(b, "fear", 4); lunge(a, B, 220); speech(A, "YOU!", "#e0202e", CREAM); fx.bump(3); break;
+    case "amends": case "mend": st.emote(a, "calm", 5); if (b !== undefined) { st.emote(b, "glad", 4); lunge(a, B, 110); lunge(b, A, 110); } fx.emit("petal", (A.x + B.x) / 2, (A.y + B.y) / 2 - 20, 10, { colours: [CREAM, "#4fc98a"], speed: 50, up: 40, life: 1.8, size: 6 }); break;
+    case "renounce": case "sated": st.emote(a, e.type === "sated" ? "grief" : "calm", 5); fx.emit("petal", A.x, A.y - 24, 6, { colours: [CREAM], speed: 40, up: 30, life: 1.6, size: 6 }); break;
+    case "inquire": st.emote(a, "sly", 4); speech(A, "?", INK, CREAM); break;
+    case "suspect": st.emote(a, "angry", 5); st.emote(b, "fear", 5); speech(A, "?!", "#e0202e", CREAM); break;
     case "loan": case "repaid": case "reward": for (let i = 0; i < 5; i++) fx.fly("coin", e.type === "loan" ? B : A, () => st.pos(e.type === "loan" ? a : b), 0.6, { size: 15, fill: GOLD, arc: 50 + i * 6, spin: 6, delay: i * 0.08 }); st.emote(e.type === "loan" ? a : b, "glad", 3); break;
     case "favourite": st.emote(a, "love", 4); st.emote(b, "glad", 5); st.pop(b, 4); break;
     case "ward": st.emote(a, "grief", 5); st.emote(b, "calm", 3); st.kick(a, ...toward(A, B, 200), 2); break;
@@ -297,6 +318,20 @@ function death(st: Stage, e: Happening, secs: number) {
   }
 }
 
+/** In from the corner the letter was written in, and away again. */
+function raven(st: Stage, to: Id, secs: number, land: () => void) {
+  let done = false;
+  st.fx.act(secs * 1.9, (c, k, age) => {
+    const z = st.cam.z, n = st.pos(to), tx = (n.x - st.cam.x) * z + st.w / 2 + 26, ty = (n.y - st.cam.y) * z + st.h / 2 - 46 * z, sx = st.w + 30, sy = st.h + 20;
+    const q = Math.min(1, k * 1.9), out = Math.max(0, (k - 0.6) / 0.4), e = easeOut(q), g = out * out;
+    const x = sx + (tx - sx) * e - g * (tx + 80), y = sy + (ty - sy) * e - Math.sin(q * Math.PI) * 60 - g * (st.h * 0.35);
+    if (q >= 1 && !done) { done = true; land(); }
+    const flap = q >= 1 && out <= 0 ? 1 : 0.72 + Math.sin(age * 17) * 0.3;
+    c.translate(x, y); c.scale(-1, 1); c.rotate(q < 1 ? -0.25 : 0.12);
+    c.save(); c.scale(1, flap); st.fx.icon(c, "raven", 0, 0, 46, INK, 0, CREAM); c.restore();
+    if (!done) { c.fillStyle = LOVE; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.rect(12, -2, 13, 9); c.fill(); c.stroke(); }
+  }, { screen: true });
+}
 function slash(st: Stage, p: Pt) {
   st.fx.act(0.5, (c, k) => { c.lineCap = "round"; for (const [w, col] of [[15, INK], [9, "#fff"]] as [number, string][]) { c.lineWidth = w * (1 - k); c.strokeStyle = col; const q = easeOut(Math.min(1, k * 2.4)); c.beginPath(); c.moveTo(p.x - 48, p.y - 44); c.lineTo(p.x - 48 + 96 * q, p.y - 44 + 88 * q); c.stroke(); } });
 }
