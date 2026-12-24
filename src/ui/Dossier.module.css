@@ -54,3 +54,4 @@
 .back:disabled { opacity: 0.35; cursor: default; }
 .bet { flex-shrink: 0; display: flex; align-items: center; gap: 6px; margin: -4px 0 0; font-size: 0.76rem; font-weight: 700; color: var(--gold); }
 .bet i { margin-left: auto; font-style: normal; }
+@media (max-width: 700px) { .do { position: sticky; bottom: 0; z-index: 1; min-height: 44px; background: var(--black); box-shadow: 0 0 0 8px var(--black); } }

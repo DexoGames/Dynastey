@@ -28,14 +28,14 @@ export function Epilogue({ player, onNew, onPick }: { player: Player; onNew: () 
           <li key={i}><Portrait realm={r} id={x.who} size={64} crown expr="calm" onPick={onPick} /><b style={{ color: colourOf(r, x.who).light }}>{P(r, x.who).name}</b><span>{x.epithet ?? ""}</span></li>
         ))}
       </ol>
-      <ul className={s.sagas}>
-        {top.map((g) => <li key={g.id}><div>{!g.who.length && g.houses.slice(0, 2).map((h) => <Shield key={h} house={H(r, h)} size={28} />)}{g.who.slice(0, 3).map((id) => <Portrait key={id} realm={r} id={id} size={30} />)}</div><b>{g.title}</b><span>{yearOf(r, g.t)}</span></li>)}
-      </ul>
       {(h.sent > 0 || h.purse !== PURSE) && <div className={s.yours}>
         {h.sent > 0 && <p title="Letters sent"><Icon name="raven" size={24} />{h.sent}</p>}
         {dead.length > 0 && <p title="Dead because of you"><Icon name="skull" size={22} />{dead.slice(0, 8).map((id) => <Portrait key={id} realm={r} id={id} size={34} onPick={onPick} />)}{dead.length > 8 && <span>+{dead.length - 8}</span>}</p>}
         <p title="Your coins" className={s.gold}><Icon name="coin" size={22} />{h.purse}</p>
       </div>}
+      <ul className={s.sagas}>
+        {top.map((g) => <li key={g.id}><div>{!g.who.length && g.houses.slice(0, 2).map((h) => <Shield key={h} house={H(r, h)} size={28} />)}{g.who.slice(0, 3).map((id) => <Portrait key={id} realm={r} id={id} size={30} />)}</div><b>{g.title}</b><span>{yearOf(r, g.t)}</span></li>)}
+      </ul>
       <div className={s.go}><button className={s.main} onClick={onNew}>New realm</button><button onClick={() => player.goOn()}>Keep watching</button></div>
     </section>
   );
