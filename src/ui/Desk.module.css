@@ -1,5 +1,6 @@
 .desk { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; z-index: 16; width: min(820px, calc(100% - 36px)); display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.05fr); background: var(--black); border: 3px solid var(--ink); box-shadow: 8px 8px 0 rgba(20, 19, 15, 0.3); animation: rise 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-.none { display: flex; align-items: center; gap: 14px; width: auto; padding: 16px 52px 16px 20px; font-size: 0.86rem; font-weight: 500; }
+.desk:not(:has(.shelf)) { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); width: min(690px, calc(100% - 36px)); }
+.desk.none { display: flex; align-items: center; gap: 14px; width: auto; padding: 16px 52px 16px 20px; font-size: 0.86rem; font-weight: 500; }
 
 .shelf { list-style: none; display: grid; align-content: start; gap: 2px; max-height: 268px; overflow-y: auto; padding: 8px; border-right: 2px solid var(--line-on-black); scrollbar-width: none; }
 .shelf button { display: flex; align-items: center; gap: 8px; padding: 6px 7px; color: var(--bone-dim); }
@@ -35,8 +36,8 @@
 @keyframes rise { from { opacity: 0; transform: translateY(40px); } }
 
 @media (max-width: 700px) {
-    .desk { bottom: 8px; width: calc(100% - 16px); max-height: calc(100% - 16px); overflow-y: auto; grid-template-columns: minmax(0, 1fr); }
-    .none { width: calc(100% - 16px); }
+    .desk, .desk:not(:has(.shelf)) { bottom: 8px; width: calc(100% - 16px); max-height: calc(100% - 16px); overflow-y: auto; grid-template-columns: minmax(0, 1fr); }
+    .desk.none { width: calc(100% - 16px); }
     .shelf { display: flex; max-height: none; overflow-x: auto; border-right: 0; padding: 6px 40px 6px 6px; }
     .shelf canvas { pointer-events: none; }
     .letter { padding: 14px 12px 12px; gap: 11px; }

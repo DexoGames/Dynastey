@@ -30,12 +30,12 @@ export function Desk({ player, start, onClose }: { player: Player; start: Word |
   const [w, setW] = useState<Word | null>(start ?? all[0] ?? null);
   const [to, setTo] = useState<Id | null>(null);
   const [swap, setSwap] = useState(false);
-  const st = player.stage, here = (id: Id) => !st?.unborn.has(id);
+  const st = player.stage, here = (id: Id) => !st?.unborn.has(id), king = st ? st.crown.holder : r.monarch;
   if (!w) return <section className={cx(s.desk, s.none)} aria-label="Letter"><Icon name="raven" size={30} /><p>No secrets to tell. Yet.</p><Shut onClose={onClose} /></section>;
 
   const b = other(r, w), A = P(r, w.about), B = P(r, b);
   const feels = (p: Id, q: Id): "love" | "hate" | null => { const v = opinion(r, P(r, p), P(r, q)); return p === q ? null : v > 34 ? "love" : v < -22 ? "hate" : null; };
-  const care = (id: Id) => { const p = P(r, id); return (id === b ? 6 : 0) + (closeKin(r, p, B) ? 3 : 0) + (spouseOf(r, p)?.id === w.about ? 3 : 0) + (id === r.monarch ? 2.5 : 0) + (headOf(r, p.house)?.id === id ? 1.5 : 0) + p.fame * 0.22; };
+  const care = (id: Id) => { const p = P(r, id); return (id === b ? 6 : 0) + (closeKin(r, p, B) ? 3 : 0) + (spouseOf(r, p)?.id === w.about ? 3 : 0) + (id === king ? 2.5 : 0) + (headOf(r, p.house)?.id === id ? 1.5 : 0) + p.fame * 0.22; };
   const readers = hearers(r, w).filter(here).sort((x, y) => care(y) - care(x)).slice(0, 10);
   const look = (id: Id): Expr => (believes(r, P(r, id), w) ? LOOK[deeds(r, P(r, id), w)[0].deed] : "glad");
   // Any murder can be blamed on somebody else.
@@ -65,7 +65,7 @@ export function Desk({ player, start, onClose }: { player: Player; start: Word |
       </div>
       <div className={s.to}>
         <div className={s.faces} role="group" aria-label="Send it to">
-          {readers.map((id) => { const f = feels(id, w.about); return <span key={id} className={cx(s.reader, to === id && s.on)}><Portrait realm={r} id={id} size={46} expr={look(id)} crown={id === r.monarch} onPick={setTo} />{f && <i className={s[f]}><Icon name={f === "love" ? "heart" : "dagger"} size={12} /></i>}</span>; })}
+          {readers.map((id) => { const f = feels(id, w.about); return <span key={id} className={cx(s.reader, to === id && s.on)}><Portrait realm={r} id={id} size={46} expr={look(id)} crown={id === king && P(r, id).died === null} onPick={setTo} />{f && <i className={s[f]}><Icon name={f === "love" ? "heart" : "dagger"} size={12} /></i>}</span>; })}
         </div>
         {R && <div className={s.about}>
           <b>{R.name}</b>
