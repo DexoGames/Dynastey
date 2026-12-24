@@ -50,7 +50,10 @@ export function want(s: Realm, p: Person, kind: AimKind, about: Id | null, foe: 
     const who = kind === "solve" ? [p, y!] : [p, ...(x ? [x] : []), ...(y ? [y] : [])];
     const lines = SAYS[kind].filter((t) => y || !t.includes("{2}"));
     if (lines.length && (x || kind === "solve")) {
-      const e = emit(s, "aim", { who, houses: [p.house], causes, heat: 3.5, text: say(s, lines) });
+      // Most of it nobody hears about. It shows in what they do.
+      const loud = a.grip > 0.5 && (stake(s, p.id) > 0.5 || p.fame > 4.5 || (x !== null && x.id === s.monarch)) && kind !== "guard" && !lately(s, 16, (q) => q.type === "aim" && !q.quiet);
+      const e = emit(s, "aim", { who, houses: [p.house], causes, heat: loud ? 3.5 : 0.4, text: say(s, lines) });
+      if (!loud) e.quiet = true;
       a.cause = e.id;
     }
   }

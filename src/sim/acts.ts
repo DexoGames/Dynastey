@@ -1,13 +1,13 @@
 import {
-  addBond, addPerson, addThread, adult, ageOf, alive, bond, childrenOf, closeKin, dropThread, emit, H, headOf, isParent,
+  addBond, addThread, adult, ageOf, alive, bond, childrenOf, closeKin, dropThread, emit, H, headOf, isParent,
   living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unionOf,
 } from "./realm";
 import { chance, clamp, hash, pick, range } from "./rng";
 import { lineOfSuccession } from "./succession";
 import { startWar, claimantFell } from "./war";
-import { nameRight, passOn } from "./houses";
+import { nameRight, passOn, takeName } from "./houses";
 import { bequeath, betrothed, forswear, jilt, sworn } from "./vows";
-import { crownOver, endSchism, schisms, take } from "./land";
+import { crownOver, endSchism, inheritLand, schisms, take } from "./land";
 import { claimOf } from "./claims";
 import { gather } from "./intrigue";
 import { bequeathAim } from "./aims";
@@ -254,6 +254,10 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   const prev = s.reigns[s.reigns.length - 1];
   endReign(s);
   const oldHouse = prev ? prev.house : null;
+  // A child, brother or grandchild of the throne does not found a new dynasty by sitting on it.
+  const kin = prev && oldHouse !== p.house && H(s, oldHouse!).fallen === null && (how === "heir" || how === "elected") && (isParent(P(s, prev.who), p) || siblings(P(s, prev.who), p) || H(s, p.house).parent === oldHouse || p.birthHouse === oldHouse);
+  const left = p.house;
+  if (kin) takeName(s, p, oldHouse!, null);
   s.monarch = p.id;
   p.standing = "free";
   p.bastard = false;
@@ -283,6 +287,9 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
       : say(s, [`{0} is crowned at ${age}.`, `At ${age}, {0} takes the throne.`, `{0}, ${age}, is crowned in the rain.`, `{0} is crowned at ${age}. Not everyone kneels quickly.`]);
   const e = emit(s, "coronation", { who: [p], houses: [p.house], causes, heat: newDynasty ? 8.5 : 6.5, text, title: newDynasty ? `House ${h.name} takes the throne` : undefined });
   take(s, s.regions[s.capital], p.house, e);
+  if (kin && H(s, left).joined === p.house) inheritLand(s, left, p.house, e, true);
+  // The children are royal now too.
+  for (const c of childrenOf(s, p.id)) if (alive(c) && c.house !== p.house && !c.bastard && !unionOf(s, c) && headOf(s, c.house)?.id !== c.id) c.house = p.house;
   if (kid) {
     const r = chooseRegent(s, p);
     if (r) {

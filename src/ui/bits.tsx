@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, type CSSProperties } from "react";
 import { ICONS, type IconName } from "../stage/icons";
 import { drawFace, drawCrown, type Expr } from "../stage/portrait";
 import { drawArms } from "../stage/heraldry";
-import { CREAM, HOUSE_COLOURS, INK, mix } from "../stage/palette";
+import { HOUSE_COLOURS, INK, mix } from "../stage/palette";
 import { ageOf, H, P } from "../sim/realm";
 import type { House, Id, Realm } from "../sim/types";
 import s from "./bits.module.css";

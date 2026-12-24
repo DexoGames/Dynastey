@@ -148,6 +148,22 @@ export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person
   return e;
 }
 
+/** Blood of the crown answers to the name of the crown, whatever they were calling themselves until then. */
+export function takeName(s: Realm, p: Person, to: Id, e: Happening | null) {
+  const from = p.house;
+  if (from === to || H(s, to).fallen !== null) return;
+  const led = headOf(s, from)?.id === p.id;
+  p.house = to;
+  for (const c of childrenOf(s, p.id)) if (alive(c) && c.house === from && (!adult(s, c) || !unionOf(s, c)) && headOf(s, from)?.id !== c.id) c.house = to;
+  const h = H(s, from), left = membersOf(s, from).filter((q) => q.standing !== "cloister");
+  if (left.length) { if (led) h.head = nearest(s, p.id, (q) => alive(q) && q.house === from && q.standing !== "cloister")?.id ?? left[0].id; return; }
+  if (h.fallen !== null) return;
+  for (const q of membersOf(s, from)) q.house = to;
+  h.fallen = s.t;
+  h.joined = to;
+  if (e) inheritLand(s, from, to, e, true);
+}
+
 /** Who gives a couple their name: the throne first, then an heiress with a name to save, then the husband. */
 export function nameRight(s: Realm, p: Person, line: Id[]): number {
   if (p.id === s.monarch) return 1000;

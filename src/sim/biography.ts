@@ -136,7 +136,7 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
     if (me.standing === "jail") drop(best, "jail"); else if (me.standing === "exile" && now === "Now in exile") drop(best, "exile");
     if (reg && now.startsWith("Now ruling")) { const i = best.findIndex((q) => q.key === "regent" && q.text.includes(p$(P(s, reg.child)))); if (i >= 0) best.splice(i, 1); }
   }
-  return [from, ...best.map((b) => b.text), dead ? end : now].filter(Boolean).map((x) => `${x}.`).join(" ").replaceAll("{his}", his);
+  return [from, ...best.map((b) => b.text), dead ? end : now].filter(Boolean).map((x) => `${x}.`).join(" ").replace(/\{his\}/g, his);
 }
 /** The closing line already says it, unless who did it is worth keeping. */
 function drop(b: Beat[], key: string) { const i = b.findIndex((q) => q.key === key && !q.text.includes("[p")); if (i >= 0) b.splice(i, 1); }

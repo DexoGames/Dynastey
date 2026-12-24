@@ -192,7 +192,7 @@ export function tickLand(s: Realm) {
     let to: number;
     if (r.holder === null) to = 0.5 + r.wild * 0.4;
     else {
-      const head = headOf(s, r.holder), n = holdings(s, r.holder).length, seat = seatOf(s, r.holder), royal = head?.id === s.monarch;
+      const head = headOf(s, r.holder), n = holdings(s, r.holder).length, seat = seatOf(s, r.holder);
       to = r.wild * 0.5 + Math.max(0, n - 4) * 0.09 + (seat ? Math.max(0, hops(s, seat, r) - 1) * 0.06 : 0)
         + (r.heart !== null && r.heart !== r.holder ? 0.2 * clamp(1 - (s.t - r.since) / 500) : 0)
         + (head ? (0.5 - head.drives.mercy) * 0.3 + (0.5 - head.drives.charm) * 0.12 + (adult(s, head) ? 0 : 0.12) : 0.2) + (war ? 0.05 : 0) - (r.id === s.capital ? 0.15 : 0);
