@@ -2,6 +2,8 @@
 
 A royal family tree that grows, schemes and murders itself while you watch. 250 years per realm, a different story every time. Watch it, back somebody, or send a raven and see what they do with it.
 
+Play it at [dynastey.dexo.games](https://dynastey.dexo.games). Every push to `main` publishes it.
+
 ```bash
 npm install
 npm run dev        # play it
