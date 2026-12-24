@@ -186,9 +186,10 @@ export function back(s: Realm, who: Id, gold: number, odds: number): Stake | nul
   const f = H(s, p.house);
   f.power = clamp(f.power + gold * 0.22, 0, 100);
   h.letters[who] = (h.letters[who] ?? 0) + 0.5;
+  const e = old ? null : emit(s, "coin", { who: [p], houses: [p.house], heat: 3.4, secret: true, text: say(s, ["A purse comes for {0}. There is no name on it.", "Somebody has paid {0}'s debts. {0} asks who, and nobody knows.", "{0} has new horses, and no idea who sent them."]) });
   const a = aimOf(s, who);
   if (a?.kind === "crown") a.grip = clamp(a.grip + gold * 0.004);
-  else if (adult(s, p) && s.monarch !== null) want(s, p, "crown", null, s.monarch, p.drives.ambition * 0.62 + gold * 0.004, [s.log.length - 1]);
+  else if (adult(s, p) && s.monarch !== null) want(s, p, "crown", null, s.monarch, p.drives.ambition * 0.62 + gold * 0.004, [e?.id ?? s.log.filter((q) => q.type === "coin" && q.who[0] === who).pop()?.id]);
   return x;
 }
 

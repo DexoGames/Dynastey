@@ -243,7 +243,7 @@ export type EventType =
   | "betrothal" | "oath" | "oathbreak" | "loan" | "repaid" | "default" | "reward" | "slighted" | "favourite"
   | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned"
   | "raid" | "seize" | "revolt" | "grant" | "decree" | "secede" | "kneel" | "defect"
-  | "raven" | "found" | "paid" | "snub"
+  | "raven" | "coin" | "found" | "paid" | "snub"
   | "aim" | "ally" | "confront" | "amends" | "mend" | "renounce" | "inquire" | "suspect" | "takeup" | "sated";
 
 export interface Happening {
@@ -397,6 +397,8 @@ export interface Realm {
   chosenHeir: Id | null;
   director: Director;
   lastPlague: number;
+  /** How much of the log has been taken in by the people in it. */
+  heard: number;
   /** When each phrasing was last used, so the chronicler does not repeat himself. */
   said: Record<string, number>;
 }

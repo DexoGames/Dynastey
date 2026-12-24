@@ -14,13 +14,14 @@ import { realmName } from "./names";
 import { appraise, tickAims } from "./aims";
 import { esteem, tickRight } from "./right";
 import { lineOfSuccession } from "./succession";
+import { tickHand } from "./meddle";
 import { upstart } from "./storylets";
 import type { Happening, Realm } from "./types";
 
 export function createRealm(seed: number): Realm {
   const s: Realm = {
     seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], regions: [], capital: 0, houses: [], unions: [], bonds: [], secrets: [], threads: [], vows: [], aims: [], weary: 0, feast: null, owed: null,
-    log: [], reigns: [], sagas: [], pulse: [], rel: {}, monarch: null, law: "eldest", chosenHeir: null,
+    log: [], reigns: [], heard: 0, sagas: [], pulse: [], rel: {}, monarch: null, law: "eldest", chosenHeir: null,
     director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100, said: {},
   };
   s.name = realmName(s);
@@ -50,12 +51,15 @@ export function createRealm(seed: number): Realm {
   king.crowned = 0;
   for (const p of s.people.slice(0, 5)) p.fame = 2.5;
   emit(s, "founding", { who: [king], houses: [royal.id], heat: 5, title: s.name, text: `{0} of {h0} rules ${s.name}.` });
+  s.heard = s.log.length;
   return s;
 }
 
 /** Advance one month. Returns only what happened during it. */
 export function step(s: Realm): Happening[] {
   const from = s.log.length;
+  // Anything done from outside since last month has not sunk in yet.
+  const since = Math.min(s.heard, from);
   s.t++;
   tickLife(s);
   tickThreads(s);
@@ -77,12 +81,14 @@ export function step(s: Realm): Happening[] {
     if (p) crown(s, p, "elected", []);
   }
   direct(s);
-  for (const e of s.log.slice(from)) { feel(s, e); esteem(s, e); appraise(s, e); }
+  tickHand(s, from);
+  for (const e of s.log.slice(since)) { feel(s, e); esteem(s, e); appraise(s, e); }
   tickAims(s, lineOfSuccession(s));
   upbringing(s);
   comeOfAge(s);
   tickProphecy(s, from);
-  sift(s, from);
+  sift(s, since);
+  s.heard = s.log.length;
   // Bonds fade, except the ones worth keeping.
   if (s.t % 12 === 0) {
     s.pulse.push(s.director.tension);
