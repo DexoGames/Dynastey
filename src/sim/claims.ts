@@ -68,6 +68,17 @@ export function press(s: Realm, p: Person, k: Person, c: Claim, maker: Person | 
   addThread(s, { kind: "claim", by: p.id, against: k.id, maker: maker?.id ?? null, ground: c.ground, str: c.str, backers, pace: 0.022 + p.drives.ambition * 0.02 + (maker ? 0.014 : 0), cause: e.id });
 }
 
+/** Whoever is wearing the crown hears that somebody else has been trying it on. */
+export function foilClaim(s: Realm, t: ThreadOf<"claim">, cause: Id | null = null) {
+  const p = P(s, t.by), k = P(s, t.against);
+  dropThread(s, t);
+  const e = emit(s, "foiled", { who: [p, k], causes: [cause, t.cause], heat: 6, text: say(s, ["{1} learns that {0} has been counting supporters.", "A list of {0}'s friends reaches {1}."]) });
+  addBond(s, k.id, p.id, "grudge", 0.6, e.id);
+  // The quick ones are already on a boat.
+  if (p.drives.guile > 0.55 && chance(s, 0.6) && p.standing === "free") { p.standing = "exile"; emit(s, "exile", { who: [p, k], houses: [p.house], causes: [e.id], heat: 4.6, text: "{0} is over the sea before {1}'s men arrive." }); addBond(s, p.id, k.id, "grudge", 0.6, e.id); }
+  else sentence(s, p, e.id, 0.5, `for claiming ${k.name}'s crown`);
+}
+
 export function tickClaim(s: Realm, t: ThreadOf<"claim">) {
   const p = P(s, t.by), k = P(s, t.against);
   if (!alive(p) || !alive(k) || s.monarch !== k.id || p.standing === "cloister" || p.standing === "jail" || threadsOf(s, "war").length) return dropThread(s, t);
@@ -76,12 +87,7 @@ export function tickClaim(s: Realm, t: ThreadOf<"claim">) {
   const regent = threadsOf(s, "regency")[0];
   const wits = regent ? P(s, regent.regent).drives.guile : k.drives.guile;
   if (t.progress > 0.2 && chance(s, 0.003 + wits * 0.011 + t.backers.length * 0.0025 - p.drives.guile * 0.004)) {
-    dropThread(s, t);
-    const e = emit(s, "foiled", { who: [p, k], causes: [t.cause], heat: 6, text: say(s, ["{1} learns that {0} has been counting supporters.", "A list of {0}'s friends reaches {1}."]) });
-    addBond(s, k.id, p.id, "grudge", 0.6, e.id);
-    // The quick ones are already on a boat.
-    if (p.drives.guile > 0.55 && chance(s, 0.6) && p.standing === "free") { p.standing = "exile"; emit(s, "exile", { who: [p, k], houses: [p.house], causes: [e.id], heat: 4.6, text: "{0} is over the sea before {1}'s men arrive." }); addBond(s, p.id, k.id, "grudge", 0.6, e.id); }
-    else sentence(s, p, e.id, 0.5, `for claiming ${k.name}'s crown`);
+    foilClaim(s, t);
     return;
   }
   if (chance(s, 0.085)) recruit(s, t, p, k);
@@ -89,7 +95,7 @@ export function tickClaim(s: Realm, t: ThreadOf<"claim">) {
 }
 
 /** A lord listens to a claim. Affection, resentment, honour and arithmetic all get a vote. */
-function lean(s: Realm, h: Id, p: Person, k: Person, str: number): number {
+export function lean(s: Realm, h: Id, p: Person, k: Person, str: number): number {
   const q = headOf(s, h);
   if (!q || !adult(s, q)) return -99;
   const word = sworn(s, q.id, k.id);

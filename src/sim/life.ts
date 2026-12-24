@@ -142,6 +142,18 @@ function tickAffair(s: Realm, t: ThreadOf<"affair">) {
 
 const METHODS = ["poison", "dagger", "fall", "hunt"] as const;
 
+/** The victim hears about it first. */
+export function foil(s: Realm, t: ThreadOf<"plot">, snitch: Person | null, cause: number | null = null) {
+  const by = P(s, t.by), v = P(s, t.victim);
+  dropThread(s, t);
+  const e = emit(s, "foiled", {
+    who: [by, v, ...(snitch ? [snitch] : [])], causes: [cause, t.cause], heat: 6,
+    text: snitch ? "{2} warns {1} that {0} wants {him1} dead." : say(s, ["{0}'s plot against {1} is found out.", "{1} reads a letter: {0} wants {him1} dead."]),
+  });
+  addBond(s, v.id, by.id, "grudge", 0.8, e.id);
+  if (by.id !== s.monarch) sentence(s, by, e.id, 0.52, `for plotting against ${v.name}`);
+}
+
 function tickPlot(s: Realm, t: ThreadOf<"plot">) {
   const by = P(s, t.by);
   const v = P(s, t.victim);
@@ -149,14 +161,7 @@ function tickPlot(s: Realm, t: ThreadOf<"plot">) {
   t.progress = clamp(t.progress + t.pace * range(s, 0.4, 1.6));
   const leak = 0.006 + t.allies.length * 0.009 + v.drives.guile * 0.014 - by.drives.guile * 0.008 + (v.id === s.monarch ? 0.012 : 0) + guardsOf(s, v.id).reduce((n, g) => n + (g.id === by.id ? 0 : 0.008 + g.drives.guile * 0.016), 0);
   if (t.progress > 0.2 && chance(s, leak)) {
-    dropThread(s, t);
-    const snitch = t.allies.length ? P(s, pick(s, t.allies)) : null;
-    const e = emit(s, "foiled", {
-      who: [by, v, ...(snitch ? [snitch] : [])], causes: [t.cause], heat: 6,
-      text: snitch ? "{2} warns {1} that {0} wants {him1} dead." : say(s, ["{0}'s plot against {1} is found out.", "{1} reads a letter: {0} wants {him1} dead."]),
-    });
-    addBond(s, v.id, by.id, "grudge", 0.8, e.id);
-    if (by.id !== s.monarch) sentence(s, by, e.id, 0.52, `for plotting against ${v.name}`);
+    foil(s, t, t.allies.length ? P(s, pick(s, t.allies)) : null);
     return;
   }
   if (t.progress < 1) return;
