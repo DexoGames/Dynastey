@@ -216,6 +216,9 @@ export function unlike(s: Realm, p: Person): number {
 /** Coin from somewhere, as long as it lasts. It buys friends, guards and spears. */
 export const chest = (s: Realm, id: Id) => s.hand?.stakes.find((x) => x.who === id)?.gold ?? 0;
 
+/** The purse that started it, for anything that would not have happened without one. */
+export const coinOf = (s: Realm, id: Id) => (chest(s, id) ? s.log.filter((e) => e.type === "coin" && e.who[0] === id).pop()?.id : undefined);
+
 // ---- the record ----------------------------------------------------------
 
 export interface Emit {

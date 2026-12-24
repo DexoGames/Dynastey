@@ -16,7 +16,7 @@ import type { Hand, Happening, Id, Person, Realm, Secret, Stake, ThreadOf, Word 
  */
 export const AWAY = 16;
 export const PURSE = 100;
-export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, stakes: [], minds: [], back: 0, letters: {}, heat: 0, won: 0, sent: 0 });
+export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, stakes: [], minds: [], lies: [], back: 0, letters: {}, heat: 0, won: 0, sent: 0 });
 
 // ---- ravens ------------------------------------------------------------------
 
@@ -48,7 +48,7 @@ export function hearers(s: Realm, w: Word): Id[] {
 /** Nobody believes the worst of somebody they love, and it takes less to believe it of an enemy. */
 export const believes = (s: Realm, to: Person, w: Word) => {
   const v = opinion(s, to, P(s, w.about)) / 100;
-  return w.kind === "lie" ? v < 0.12 - to.drives.guile * 0.2 + to.drives.temper * 0.15 : v < 0.62 - (w.kind === "murder" || w.kind === "plot" ? 0 : 0.1);
+  return w.kind === "lie" ? v < 0.12 - to.drives.guile * 0.2 + to.drives.temper * 0.15 : v < 0.4 + to.drives.guile * 0.12 || to.id === thirdOf(w, secretOf(s, w), "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined);
 };
 
 const LINE: Record<Word["kind"], string[]> = {
@@ -79,6 +79,7 @@ export function tell(s: Realm, to: Id, w: Word): Happening | null {
     return e;
   }
   sink(s, p, about, z, w, x, e);
+  if (w.kind === "lie") h.lies.push({ to, about: about.id, dead: w.dead, event: e.id });
   h.minds.push({ who: to, word: w, cause: e.id, t: s.t + 1 + Math.round(p.drives.guile * 2) });
   return e;
 }
@@ -224,10 +225,15 @@ export function back(s: Realm, who: Id, gold: number, odds: number): Stake | nul
   x.gold += gold;
   if (!old) h.stakes.push(x);
   // Coin turns into men, roofs and friends. It does not turn into wanting it.
-  const f = H(s, p.house);
-  f.power = clamp(f.power + gold * 0.22, 0, 100);
+  const f = H(s, p.house), d = p.drives, saint = d.ambition < 0.42 && d.mercy + d.faith > 0.95;
+  if (saint) { f.right = clamp(f.right + gold * 0.0012); p.honour = clamp(p.honour + 0.04); }
+  else f.power = clamp(f.power + gold * 0.22, 0, 100);
   h.letters[who] = (h.letters[who] ?? 0) + 0.5;
-  const e = old ? null : emit(s, "coin", { who: [p], houses: [p.house], heat: 3.4, secret: true, text: say(s, ["A purse comes for {0}. There is no name on it.", "Somebody has paid {0}'s debts. {0} asks who, and nobody knows.", "{0} has new horses, and no idea who sent them."]) });
+  const e = old ? null : emit(s, "coin", { who: [p], houses: [p.house], heat: 3.4, secret: true, text: !adult(s, p) ? say(s, ["A purse comes for {0}, to be opened when {he0} is grown. It is opened."])
+    : saint ? say(s, ["A purse comes for {0}, who gives it to the poor. The poor remember.", "{0} spends a stranger's money on a roof for the orphans."])
+    : d.ambition > 0.58 ? say(s, ["A purse comes for {0}, with no name on it. {0} buys spears.", "{0} has new horses, new friends, and no idea who paid."])
+    : d.guile > 0.58 ? say(s, ["A purse comes for {0}, who hires two guards and a cook.", "Somebody has paid {0}'s debts. {0} finds out what else can be paid for."])
+    : say(s, ["A purse comes for {0}. There is no name on it.", "Somebody has paid {0}'s debts. {0} asks who, and nobody knows."]) });
   const a = aimOf(s, who);
   if (a?.kind === "crown") a.grip = clamp(a.grip + gold * 0.004);
   else if (adult(s, p) && s.monarch !== null) want(s, p, "crown", null, s.monarch, p.drives.ambition * 0.62 + gold * 0.004, [e?.id ?? s.log.filter((q) => q.type === "coin" && q.who[0] === who).pop()?.id]);
@@ -266,6 +272,18 @@ export function tickHand(s: Realm, from: number) {
       h.stakes = h.stakes.filter((y) => y !== x);
       // Half of it goes missing at the funeral.
       if (q && q.id !== s.monarch && Math.floor(x.gold / 2) > 0) { const y = h.stakes.find((r) => r.who === q.id); if (y) { y.odds = (y.odds * y.gold + x.odds * x.gold / 2) / (y.gold + x.gold / 2); y.gold += Math.floor(x.gold / 2); } else h.stakes.push({ ...x, who: q.id, gold: Math.floor(x.gold / 2), was: [...x.was, gone.id] }); }
+    }
+    // The truth comes out, and it is not what the letter said.
+    if (["reveal", "confess"].includes(e.type)) for (const l of [...h.lies]) {
+      const to = P(s, l.to), dead = P(s, l.dead);
+      if (!e.who.includes(l.dead) || dead.killer === undefined || !e.who.includes(dead.killer) || dead.killer === l.about) continue;
+      h.lies = h.lies.filter((q) => q !== l);
+      if (!alive(to)) continue;
+      h.heat = clamp(h.heat + 0.3);
+      s.aims = s.aims.filter((a) => !(a.who === l.to && a.about === l.dead && a.foe === l.about));
+      const g = bond(s, l.to, l.about, "grudge");
+      if (g) g.str *= 0.3;
+      emit(s, "found", { who: [to, P(s, l.about), dead], causes: [e.id, l.event], heat: 5, text: alive(P(s, l.about)) ? say(s, ["{0} learns that {1} never touched {2}. So who sent the letter?"]) : say(s, ["{0} learns that {1} never touched {2}. It is a little late for {1}."]) });
     }
     // Rooms get searched.
     const held = ["foiled", "jail", "execute", "exile"].includes(e.type) || gone ? e.who[0] : undefined, king = s.monarch !== null ? P(s, s.monarch) : null;

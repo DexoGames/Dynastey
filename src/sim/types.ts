@@ -359,6 +359,8 @@ export interface Hand {
   stakes: Stake[];
   /** Letters that have been read, and not yet acted on. */
   minds: { who: Id; word: Word; cause: Id; t: number }[];
+  /** Letters that said something untrue, and might yet be found out. */
+  lies: { to: Id; about: Id; dead: Id; event: Id }[];
   /** When the raven is home again. */
   back: number;
   /** Who is holding a letter that could be found. */
