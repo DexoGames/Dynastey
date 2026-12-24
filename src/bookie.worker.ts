@@ -17,5 +17,6 @@ self.onmessage = (m: MessageEvent<Ask>) => {
     if (n >= 8) self.postMessage({ id, into, n } satisfies Tell);
     setTimeout(go);
   };
-  go();
+  // If a newer question is already waiting, this one is not worth starting.
+  setTimeout(go);
 };
