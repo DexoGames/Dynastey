@@ -39,6 +39,7 @@ export const ICONS = {
   leaf: "M21 2c1 9-1 16-9 17-2 .3-4 0-5.500-.8L4 22l-2-1.500 3-4C2 9 8 3 21 2zM8 15c3-1 6-4 8-8-4 2-7 5-8 8z",
   thread: "M4 2h12v3h-2v3h2v2h-2v3h2v2h-2v3h2v3H4v-3h2V5H4zm14 11c3 0 4.500 1.500 4.500 4S21 22 18 22v-2c1.700 0 2.500-1 2.500-3S19.700 15 18 15z",
   sun: "M12 7a5 5 0 110 10 5 5 0 010-10zM10.700 1h2.600v4h-2.600zM10.700 19h2.600v4h-2.600zM1 10.700h4v2.600H1zM19 10.700h4v2.600h-4zM3.300 5.100l1.800-1.800L8 6.200 6.200 8zM16 17.800l1.800-1.800 2.900 2.900-1.800 1.800zM3.300 18.900L6.200 16 8 17.800l-2.900 2.900zM16 6.200l2.900-2.900 1.800 1.800L17.800 8z",
+  raven: "M23 6.600l-3.500-.7C18.700 4.300 17.100 3.600 15.500 4.200c-1.300.5-2 1.600-2.200 3L1 4.200c.8 1.700 2 2.800 3.500 3.400l-2.400.1c1.300 1.600 3 2.500 4.900 2.700l-1.900.6c1.500 1.300 3.200 1.700 5 1.500L2 21l6-1.800L9.500 21l1.800-3.200C15.600 17.500 19 14 19.200 9.200zM16.300 6a.9.9 0 110 1.800.9.9 0 010-1.800z",
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -61,6 +62,7 @@ export const EVENT_ICON: Record<EventType, IconName> = {
   betrothal: "ring", oath: "hands", oathbreak: "broken", loan: "coin", repaid: "coin", default: "coin", reward: "coin", slighted: "shout", favourite: "sun",
   ward: "tower", homecoming: "boat", rumour: "letter", parley: "goblet", ambush: "dagger", changed: "mask", grown: "sun", hint: "eye", owned: "hands",
   raid: "swords", seize: "flag", revolt: "flag", grant: "scroll", decree: "scroll", secede: "crown", kneel: "hands", defect: "flag",
+  raven: "raven", coin: "coin", found: "letter", paid: "coin", snub: "coin",
   aim: "eye", ally: "hands", confront: "shout", amends: "hands", mend: "leaf", renounce: "leaf", inquire: "question", suspect: "question", takeup: "flag", sated: "candle",
 };
 
