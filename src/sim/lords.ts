@@ -74,13 +74,13 @@ function settle(s: Realm, f: Feud, cause: Id, how: "wed" | "talk" | "time" | "go
     const [lost, left] = H(s, a).fallen !== null ? [a, b] : [b, a], q = headOf(s, left);
     if (H(s, left).fallen !== null || !q) return;
     emit(s, "peace", { who: [q], houses: [left, lost], causes: [f.cause, cause], heat: years > 25 ? 6.2 : 4.6, title: years > 25 ? `The ${H(s, a).name} and ${H(s, b).name} feud` : undefined,
-      text: say(s, [`{h1} is gone. After ${years} years, {0} has nobody left to hate.`, `{h0} has outlived {h1}. It took ${years} years.`]) });
+      text: say(s, [`{h1} is gone. After ${years} ${years === 1 ? "year" : "years"}, {0} has nobody left to hate.`, `{h0} has outlived {h1}. It took ${years} ${years === 1 ? "year" : "years"}.`]) });
     return;
   }
   if (houseRel(s, a, b) < 0) shiftRel(s, a, b, -houseRel(s, a, b) + (how === "time" ? 0 : 0.2));
   const [p, q] = [headOf(s, a), headOf(s, b)];
   if (!p || !q) return;
-  const long = n > 1 ? `, after ${years} years and ${dead ? `${dead} ${dead === 1 ? "death" : "deaths"}` : "no winner"}` : `, after ${years} years`;
+  const long = n > 1 ? `, after ${years} ${years === 1 ? "year" : "years"} and ${dead ? `${dead} ${dead === 1 ? "death" : "deaths"}` : "no winner"}` : `, after ${years} ${years === 1 ? "year" : "years"}`;
   emit(s, "peace", { who: [p, q], houses: [a, b], causes: [f.cause, cause], heat: years > 25 ? 6 : 4.4, title: years > 25 ? `The ${H(s, a).name} and ${H(s, b).name} feud` : undefined, text: how === "wed" ? `The wedding ends the feud between {h0} and {h1}${long}.`
     : how === "talk" ? say(s, [`{0} and {1} shake hands. The feud is over${long}.`, `{h0} and {h1} make peace${long}.`])
     : say(s, ["Nobody at {h0} can remember what {h1} did. The feud is over.", `{h0} and {h1} forget to hate each other${long}.`]) });

@@ -105,7 +105,7 @@ export function App() {
         {desk && <Desk key={desk === true ? "new" : JSON.stringify(desk)} player={player} start={desk === true ? null : desk} onClose={() => write(null)} />}
         <Scene onWrite={player.ready && !desk ? write : undefined} beside={picked !== null || house !== null} realm={r} holder={holder} event={desk ? null : player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />
         {big && <Map player={player} house={house} onHouse={lordOf} big onBig={() => setBig(false)} />}
-        {player.done && <Epilogue player={player} onNew={() => fresh()} onPick={() => undefined} />}
+        {player.done && <Epilogue player={player} onNew={() => fresh()} />}
       </main>
       <Side player={player} onPick={show} onSee={see} onWrite={write} map={<Map player={player} house={house} onHouse={lordOf} onBig={() => setBig(!big)} />} />
       <Ribbon player={player} onGo={(t, id) => stage?.gotoMonth(t, id)} />

@@ -29,8 +29,11 @@ The seed is in the URL (`/#mira`), so a link always replays the same realm.
 | R | write a letter |
 | D | director's view: what could have happened, and what was picked |
 | Esc | close a person |
+| ← → | next monarch, on the end screen |
 
 Drag and scroll to explore, click a person for their story so far, click a banner to see what a house is like, click **Follow** to keep them in shot, click a mark in the chronicle to see what led to it, click the strip along the bottom to visit a reign.
+
+When the 250 years are up, the end screen has the records, the best stories of the realm, and every monarch. Click any face to read their life and the stories they were part of. The left and right arrows move between monarchs.
 
 ## Your hand in it
 
@@ -72,7 +75,8 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 - `names.ts`: short names, one tongue per house. Children are called after the dead of their family, and most of all after its kings and queens, so numerals build up.
 - `relevance.ts`: who the story is about. People who stop mattering are drawn small, then retire to the country with their household. They still age and die there, and are sent for if the crown or their house comes down to them.
 - `blood.ts`: who somebody's parents are, and who knows it. A mother in trouble picks whatever suits her (name him, stay silent, marry fast, give the child away). Looks, odd kindness and gossip make people suspect, and what they do about it depends on who they are.
-- `biography.ts`: turns a life into a few short sentences, using only what has been shown.
+- `biography.ts`: turns a life into a few short sentences, using only what has been shown: where they came from, up to six turning points, who they could not let go of, how it ended and what came of it.
+- `legend.ts`: looks back when it is over. It follows causes backwards from the biggest events to find the stories that led to them, for the whole realm or for one person, and keeps the records.
 
 ## Where things are
 

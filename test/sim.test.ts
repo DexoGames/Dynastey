@@ -6,6 +6,7 @@ import { biography } from "../src/sim/biography";
 import { appraise } from "../src/sim/aims";
 import { back, believes, hand, hearers, lies, price, tell, words } from "../src/sim/meddle";
 import { believed, tally } from "../src/sim/odds";
+import { kin, moments, records, stories } from "../src/sim/legend";
 import { feuds } from "../src/sim/lords";
 import { sees, strings } from "../src/sim/sway";
 import { computeLayout, SPOUSE } from "../src/stage/layout";
@@ -68,7 +69,7 @@ describe("two and a half centuries, many times over", () => {
     for (const r of realms.slice(0, 8)) for (const p of r.people) {
       const t = plain(biography(r, p.id, r.log));
       expect(t).not.toMatch(/undefined|NaN|null|[{}]|\.\./);
-      expect(t.length, t).toBeLessThan(230);
+      expect(t.length, t).toBeLessThan(400);
     }
   });
 
@@ -316,6 +317,40 @@ describe("the player", () => {
     const q = tally(a, 6);
     expect(Object.values(q).reduce((x, y) => x + y, 0)).toBe(6);
     expect(a.secrets.length).toBeGreaterThan(0);
+  });
+});
+
+describe("looking back", () => {
+  const realms = [101, 202, 303, 404].map((n) => run(n, 3000));
+
+  it("tells true stories, in order, and never the same one twice", () => {
+    for (const r of realms) for (const id of [null, ...r.reigns.map((x) => x.who)]) {
+      const list = stories(r, id, 5);
+      expect(new Set(list.map((g) => g.title)).size).toBe(list.length);
+      const seen = new Map<number, number>();
+      for (const g of list) {
+        expect(g.beats.length).toBeGreaterThan(1);
+        expect(g.beats.length).toBeLessThan(7);
+        g.beats.forEach((e, i) => { expect(e.quiet).toBeFalsy(); if (i) expect(e.id).toBeGreaterThan(g.beats[i - 1].id); seen.set(e.id, (seen.get(e.id) ?? 0) + 1); });
+        if (id !== null) expect(g.beats.filter((e) => e.who.includes(id)).length).toBeGreaterThan(1);
+      }
+      if (id === null) expect(list.length).toBe(5);
+    }
+  });
+
+  it("has something to say about nearly every monarch", () => {
+    const all = realms.flatMap((r) => r.reigns.map((x) => stories(r, x.who).length));
+    expect(all.filter((n) => n > 0).length / all.length).toBeGreaterThan(0.9);
+  });
+
+  it("keeps a life between its own two ends", () => {
+    for (const r of realms) for (const x of r.reigns) {
+      const p = P(r, x.who), ms = moments(r, x.who);
+      for (const m of ms) { expect(m.e.t).toBeGreaterThanOrEqual(p.born); if (p.died !== null) expect(m.e.t).toBeLessThanOrEqual(p.died); }
+      expect(ms.some((m) => m.e.type === "coronation" || m.e.type === "founding")).toBe(true);
+      expect(kin(r, x.who).children.every((c) => isParent(p, P(r, c)))).toBe(true);
+    }
+    for (const r of realms) expect(records(r).length).toBeGreaterThan(3);
   });
 });
 

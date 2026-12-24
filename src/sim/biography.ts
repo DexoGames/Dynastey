@@ -1,9 +1,9 @@
-import { adult, childrenOf, H, P, threadsOf } from "./realm";
-import type { Drive, EventType, Happening, Id, Person, Realm } from "./types";
+import { adult, childrenOf, closeKin, H, P, threadsOf } from "./realm";
+import type { DeathHow, Drive, EventType, Happening, Id, Person, Realm } from "./types";
 
 /**
- * A life in a few short sentences: where they came from, the two or three things
- * that mattered most, and where they are now. It is worked out from what has been
+ * A life in a few short sentences: where they came from, the things that mattered
+ * most, who they could never let go of, and how it ended or where they are now. It is worked out from what has been
  * shown so far, so it never gives anything away.
  */
 interface Beat { t: number; w: number; key: string; text: string }
@@ -64,6 +64,7 @@ const MEANT: Partial<Record<EventType, (Line | null)[]>> = {
   duke: [({ me }) => [4.4, `Became a ${me.sex === "f" ? "duchess" : "duke"}`]],
   feud: [({ s, e }) => [5.2, `Began a feud with ${h$(s, e.houses[1])}`], ({ s, e }) => [5.2, `Began a feud with ${h$(s, e.houses[0])}`]],
   peace: [({ s, e }) => [5.8, e.who.length > 1 ? `Ended the feud with ${h$(s, e.houses[1])}` : `Outlived ${h$(s, e.houses[1])}`], ({ s, e }) => [5.8, `Ended the feud with ${h$(s, e.houses[0])}`]],
+  affair: [({ x }) => x && [4.7, `Loved ${p$(x)} in secret`], ({ x }) => x && [4.7, `Loved ${p$(x)} in secret`]],
   tourney: [() => [2.6, "Won a tourney"]],
   recover: [() => [2.4, "Nearly died of a fever"]],
 };
@@ -72,13 +73,23 @@ const TURN: Record<Drive, [string, string]> = {
   mercy: ["Turned cruel", "Grew gentle"], temper: ["Found peace", "Turned angry"], passion: ["Went cold", "Fell in love with life"], faith: ["Lost {his} faith", "Found God"], vigour: ["Fell ill", "Grew strong"],
 };
 
+/** How it ended, when somebody did it and when nobody did. */
+const ENDED: Partial<Record<DeathHow, [string, string]>> = {
+  axe: ["Executed by", "Executed"], battle: ["Killed in battle by", "Killed in battle"], duel: ["Killed in a duel by", "Killed in a duel"], tourney: ["Killed at a tourney by", "Killed at a tourney"], poison: ["Poisoned by", "Poisoned"],
+  age: ["Killed by", "Died of old age"], illness: ["Killed by", "Died of a fever"], plague: ["Killed by", "Died of the plague"], childbirth: ["Killed by", "Died in childbirth"], hunt: ["Shot on a hunt by", "Killed on a hunt"],
+  fall: ["Pushed to {his} death by", "Fell to {his} death"], drown: ["Drowned by", "Drowned"], vanished: ["Killed by", "Vanished"], pie: ["Killed by", "Killed by a pie"], goose: ["Killed by", "Killed by a goose"], bath: ["Killed by", "Died in the bath"],
+};
+const AGAINST = new Set<EventType>(["insult", "plot", "foiled", "survived", "duel", "battle", "exile", "jail", "reveal", "betray", "exposed", "rebel", "blackmail", "ambush", "challenge", "deposed", "oathbreak", "rumour", "slighted", "confront", "suspect", "squabble", "war", "claim", "cadet"]);
+const MOST = 6;
+
 export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?: Set<Id>; undead?: Set<Id>; threads?: Set<Id> } = {}): string {
   const me = P(s, id), dead = me.died !== null && !hidden.undead?.has(id);
   const his = me.sex === "f" ? "her" : "his";
   const beats: Beat[] = [];
   const add = (e: Happening, w: number, key: string, text: string) => beats.push({ t: e.id, w, key, text });
   const killed: { e: Happening; v: Person }[] = [], wed: { e: Happening; x: Person }[] = [];
-  let away: { text: string; e: Happening } | null = null, end = "";
+  const foes = new Map<Id, Happening[]>();
+  let away: { text: string; e: Happening } | null = null, end = "", after = "";
 
   for (const e of told) {
     const at = e.who.indexOf(id);
@@ -86,10 +97,11 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
     const other = e.who.filter((q) => q !== id), x = other.length ? P(s, other[0]) : null, y = other.length > 1 ? P(s, other[1]) : null;
     const gone = e.how && e.who.length ? P(s, e.who[0]) : null;
     if (gone && gone.died === e.t) {
-      if (gone.id === id) { if (me.killer !== undefined && me.killer !== id) end = `Killed by ${p$(P(s, me.killer))}`; }
+      if (gone.id === id) { const how = ENDED[e.how!] ?? ["Killed by", "Died"]; end = `${me.killer !== undefined && me.killer !== id ? `${how[0]} ${p$(P(s, me.killer))}` : how[1]} at ${Math.floor((e.t - me.born) / 12)}`; }
       else if (gone.killer === id) killed.push({ e, v: gone });
       continue;
     }
+    if (at < 2 && x && AGAINST.has(e.type) && e.who.indexOf(x.id) < 2) foes.set(x.id, [...(foes.get(x.id) ?? []), e]);
     if (e.type === "coronation" || e.type === "founding") {
       const how = e.causes.map((c) => s.log[c]?.type), age = Math.floor((e.t - me.born) / 12);
       add(e, 9, "crown", how.includes("warend") ? "Won the crown in a war" : age < 16 ? `Crowned at ${age}` : "Took the crown");
@@ -125,6 +137,21 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
   if (wed.length > 1) add(wed[wed.length - 1].e, 4.6, "wed", `Married ${wed.length === 2 ? "twice" : `${wed.length} times`}`);
   else if (wed.length) add(wed[0].e, wed[0].x.crowned !== null ? 5 : 3, "wed", `Married ${p$(wed[0].x)}`);
 
+  // Somebody they never got away from.
+  const foe = [...foes].map(([q, es]) => ({ q: P(s, q), es, years: Math.floor((es[es.length - 1].t - es[0].t) / 12) })).filter((f) => f.es.length > 3 && f.years > 4).sort((a, b) => b.es.length - a.es.length || a.q.id - b.q.id)[0];
+  if (foe) add(foe.es[foe.es.length - 1], 7.1, "foe", `Fought ${p$(foe.q)} for ${foe.years} years`);
+
+  // ---- what they left behind
+  if (dead) {
+    const mine = s.reigns.filter((q) => q.who === id && q.end !== null), last = mine[mine.length - 1], then = last && s.reigns[s.reigns.indexOf(last) + 1];
+    if (then && then.who !== id && last.end === me.died && told.some((e) => e.type === "coronation" && e.t === then.start && e.who[0] === then.who)) {
+      const q = P(s, then.who), mineToo = q.father === id || q.mother === id;
+      after = `${mineToo ? `${me.sex === "f" ? "Her" : "His"} ${q.sex === "f" ? "daughter" : "son"} ${p$(q)}` : p$(q)} took the crown next`;
+    }
+    const k = me.killer !== undefined && me.killer !== id ? P(s, me.killer) : null, done = k && k.killer !== undefined && k.killer !== k.id ? told.find((e) => e.how && e.who[0] === k.id && e.t === k.died) : undefined;
+    if (k && done && !hidden.undead?.has(k.id) && (closeKin(s, P(s, k.killer!), me) || done.causes.some((c) => s.log[c].who.includes(id)))) after = `Avenged by ${p$(P(s, k.killer!))}${after ? `. ${after}` : ""}`;
+  }
+
   // ---- where they came from
   const parents = [me.father, me.mother].filter((q): q is Id => q !== null).map((q) => P(s, q)).sort((a, b) => Number(b.crowned !== null) - Number(a.crowned !== null) || Number(b.birthHouse === me.birthHouse) - Number(a.birthHouse === me.birthHouse));
   let from = "";
@@ -139,7 +166,12 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
 
   // ---- what mattered: the strongest few, one of each kind, in the order they happened
   const best: Beat[] = [];
-  for (const b of beats.sort((a, b) => b.w - a.w || b.t - a.t)) if (best.length < 3 && !best.some((q) => q.key === b.key || q.text === b.text)) best.push(b);
+  for (const b of beats.sort((a, b) => b.w - a.w || b.t - a.t)) if (best.length < MOST && (best.length < 3 || b.w >= 4) && !best.some((q) => q.key === b.key || q.text === b.text)) best.push(b);
+  // Ruling for a child and ruling through them is the same job.
+  const puppet = best.find((q) => q.key === "sway" && q.text.startsWith("Ruled through")), ward = best.find((q) => q.key === "regent");
+  if (puppet && ward && puppet.text.slice(14) === ward.text.slice(10)) best.splice(best.indexOf(ward), 1);
+  // Saying who the enemy was twice in a row says it once too often.
+  if (foe && best.some((q) => q.key === "war" && q.text.includes(p$(foe.q)))) drop(best, "war", true);
   best.sort((a, b) => a.t - b.t);
 
   // ---- where they are now
@@ -151,12 +183,30 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
     now = plot ? `Now plotting to kill ${p$(P(s, plot.victim))}` : claim ? `Now after ${p$(P(s, claim.against))}'s crown` : me.standing === "jail" ? "Now in the tower" : me.standing === "exile" ? "Now in exile" : me.standing === "away" ? "Now living quietly in the country" : ill ? "Now very ill"
       : reg ? `Now ruling for ${p$(P(s, reg.child))}` : aff ? `Now in love with ${p$(P(s, aff.a === id ? aff.b : aff.a))}, in secret` : oath ? `Promised to ${p$(P(s, oath.a === id ? oath.b : oath.a))}` : "";
     if (me.standing === "jail") drop(best, "jail"); else if (me.standing === "exile" && now === "Now in exile") drop(best, "exile");
+    if (aff && now.startsWith("Now in love")) { const i = best.findIndex((q) => q.key === "affair"); if (i >= 0) best.splice(i, 1); }
     if (reg && now.startsWith("Now ruling")) { const i = best.findIndex((q) => q.key === "regent" && q.text.includes(p$(P(s, reg.child)))); if (i >= 0) best.splice(i, 1); }
   }
-  return [from, ...best.map((b) => b.text), dead ? end : now].filter(Boolean).map((x) => `${x}.`).join(" ").replace(/\{his\}/g, his);
+  // An age here and there, where a good few years have gone by.
+  let seen = 0;
+  const lines = best.map((b, i) => {
+    const age = Math.floor((s.log[b.t].t - me.born) / 12), say = age >= 5 && (i === 0 || age - seen >= 6) && !/\bat \d|for \d+ years|^Never|twice|times/.test(b.text);
+    if (say || / at \d/.test(b.text)) seen = age;
+    return say ? `At ${age}, ${low(b.text)}` : b.text;
+  });
+  // Where one thing really did lead to the next, say so.
+  const joined: string[] = [];
+  best.forEach((b, i) => {
+    const last = joined.length - 1, text = lines[i];
+    if (i === 0 || text !== b.text || joined[last].includes(", then ") || joined[last].length + text.length > 150 || !ledTo(s, best[i - 1].t, b.t)) return void joined.push(text);
+    const name = text.match(/ (\[p(\d+)\|[^\]]+\])$/), them = name && joined[last].includes(name[1]) ? (P(s, +name[2]).sex === "f" ? "her" : "him") : null;
+    joined[last] += `, then ${low(them ? text.slice(0, -name![1].length) + them : text)}`;
+  });
+  return [from, ...joined, dead ? end : now, dead ? after : ""].filter(Boolean).map((x) => `${x}.`).join(" ").replace(/\{his\}/g, his);
 }
+const low = (t: string) => t[0].toLowerCase() + t.slice(1);
+const ledTo = (s: Realm, a: Id, b: Id, depth = 5): boolean => depth > 0 && b > a && s.log[b].causes.some((c) => c === a || ledTo(s, a, c, depth - 1));
 /** The closing line already says it, unless who did it is worth keeping. */
-function drop(b: Beat[], key: string) { const i = b.findIndex((q) => q.key === key && !q.text.includes("[p")); if (i >= 0) b.splice(i, 1); }
+function drop(b: Beat[], key: string, any = false) { const i = b.findIndex((q) => q.key === key && (any || !q.text.includes("[p"))); if (i >= 0) b.splice(i, 1); }
 
 /** Who or what made them like this: a parent's blood, somebody's example, or one bad day. */
 export function madeBy(s: Realm, p: Person, drive: Drive, high: boolean): { who: Id; how: "blood" | "taught" } | { event: Id; how: "life" } | null {

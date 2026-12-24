@@ -48,6 +48,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
         </div>
         <button className={s.close} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
       </header>
+      <div className={s.body} key={id}>
       {story && <p className={s.story}><Prose realm={r} text={story} onPick={onPick} /></p>}
       {ageOf(r, p) >= 3 && <div className={s.traits}>{traitsOf(p, 4).map((t) => {
         const from = madeBy(r, p, t.drive, t.high);
@@ -68,6 +69,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
       {!real && !p.raised && !dead && p.doubt > 0.25 && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Father in doubt</span></div>}
       {imp && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Impostor</span></div>}
       {life.length > 0 && <ol className={s.life}>{life.map((e) => <li key={e.id}><button onClick={() => onSee(e)} aria-label={`Go to ${yearOf(r, e.t)}`}><Icon name={e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]} size={13} />{yearOf(r, e.t)}</button><p><Prose realm={r} text={e.text} onPick={onPick} /></p></li>)}</ol>}
+      </div>
       {!dead && <div className={s.do}>
         <button className={cx(s.follow, following && s.on)} onClick={onFollow} aria-pressed={following}>{following ? "Following" : "Follow"}</button>
         {r.monarch !== id && p.standing !== "cloister" && <button className={s.back} disabled={coins <= 0} onClick={() => player.back(id, coins, odds)} title={`Lend ${p.name} ${coins} coins. ${pays(coins, odds)} back if crowned.`}>

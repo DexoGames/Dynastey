@@ -7,6 +7,8 @@
 .span { display: flex; align-items: center; gap: 7px; font-size: 0.76rem; font-weight: 500; }
 .close { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; color: #fff; }
 .close:hover { background: var(--cd); }
+/* Who they are stays put, and so does what can be done about it. The rest scrolls between them. */
+.body { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin: 0 -16px; padding: 2px 16px; scrollbar-width: thin; scrollbar-color: #45413a transparent; }
 .traits { display: flex; flex-wrap: wrap; gap: 6px; }
 .story { font-size: 0.8rem; line-height: 1.5; color: var(--bone); text-wrap: pretty; }
 .traits > span { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 9px; border: 1.5px solid var(--cl); color: var(--cl); font-size: 0.7rem; font-weight: 700; }
@@ -23,7 +25,7 @@
 .friend svg { color: #4fc98a; }
 .grudge > svg { color: #ff4552; }
 .secret { color: var(--love); font-style: italic; }
-.life { list-style: none; min-height: 60px; overflow-y: auto; display: grid; gap: 8px; border-top: 2px solid var(--line-on-black); padding-top: 11px; scrollbar-width: thin; scrollbar-color: #45413a transparent; }
+.life { list-style: none; display: grid; gap: 8px; border-top: 2px solid var(--line-on-black); padding-top: 11px; }
 .life li { display: grid; grid-template-columns: 58px 1fr; gap: 8px; }
 .life button:first-child { display: flex; align-items: center; gap: 5px; align-self: start; font-size: 0.7rem; font-weight: 700; color: var(--bone-dim); padding-top: 1px; }
 .life button:first-child:hover { color: var(--bone); }
@@ -33,8 +35,9 @@
 @keyframes up { from { opacity: 0; transform: translateY(40px); } }
 /* On a phone the tree stays in view: the file shrinks to who they are and who they mind about. */
 @media (max-width: 700px) {
-    .dossier { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 60%; gap: 9px; padding: 0 12px 12px; }
+    .dossier { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 74%; gap: 9px; padding: 0 12px 12px; }
     .dossier header { margin: 0 -12px; padding: 14px 12px 11px; }
+    .body { margin: 0 -12px; padding: 2px 12px; gap: 10px; }
     .dossier header > span { zoom: 0.62; margin-top: 18px; }
     .dossier h2 { font-size: 1.1rem; }
     .life { display: none; }
@@ -54,7 +57,7 @@
 .back:disabled { opacity: 0.35; cursor: default; }
 .bet { flex-shrink: 0; display: flex; align-items: center; gap: 6px; margin: -4px 0 0; font-size: 0.76rem; font-weight: 700; color: var(--gold); }
 .bet i { margin-left: auto; font-style: normal; }
-@media (max-width: 700px) { .do { position: sticky; bottom: 0; z-index: 1; min-height: 44px; background: var(--black); box-shadow: 0 0 0 8px var(--black); } }
+@media (max-width: 700px) { .do { min-height: 44px; } }
 
 .land { font-size: 0.8rem; font-weight: 700; color: var(--bone); }
 .foe { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
