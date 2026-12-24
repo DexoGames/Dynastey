@@ -1,6 +1,10 @@
 import { closeKin, emit, H, isParent, P } from "./realm";
 import { siblings } from "./realm";
+import { nemesis } from "./aims";
 import type { EventType, Happening, Id, Realm, Saga } from "./types";
+
+/** Two people, and everything they have done to each other. */
+const between = (s: Realm, a: Id, b: Id, types: EventType[]) => s.log.filter((x) => types.includes(x.type) && x.who.length > 1 && (x.who[0] === a && x.who[1] === b || x.who[0] === b && x.who[1] === a));
 
 /**
  * The story sifter. It reads the log after the fact, looking for shapes that
@@ -70,14 +74,26 @@ export function sift(s: Realm, from: number) {
       const dead = P(s, e.who[0]);
       const k = P(s, killer);
       // Blood for blood: the killer's kin were killed by the one now dead.
-      const old = s.people.find((v) => v.killer === dead.id && v.id !== k.id && closeKin(s, v, k) && s.t - v.died! > 24);
-      if (old) {
+      const wrong = chainHas(s, e, (x) => x.type === "suspect" && x.who[0] === k.id && x.who[1] === dead.id, 4);
+      const olds = s.people.filter((v) => v.killer === dead.id && v.id !== k.id && closeKin(s, v, k) && s.t - v.died! > 24);
+      const old = olds.find((v) => chainHas(s, e, (x) => x.how !== undefined && x.who[0] === v.id)) ?? olds[0];
+      const real = wrong ? P(s, wrong.who[2]).killer : undefined;
+      if (wrong && real !== undefined && real !== k.id) {
+        const z = P(s, wrong.who[2]), first = s.log.find((x) => x.how && x.who[0] === z.id);
+        note(s, `wrong-${dead.id}`, `The wrong ${dead.sex === "f" ? "woman" : "man"}`, [k.id, dead.id, z.id, real], [k.house], [...(first ? [first.id] : []), wrong.id, e.id], 1, "{0} killed {1} for {2}. It was {3} all along.");
+      } else if (old) {
         const first = s.log.find((x) => x.who[0] === old.id && x.t === old.died);
         note(s, `blood-${old.id}-${dead.id}`, "Blood for blood", [k.id, old.id, dead.id], [k.house], [...(first ? [first.id] : []), e.id], 1,
           `{2} killed {1}. ${Math.max(1, Math.round((s.t - old.died!) / 12))} years later, {0} has killed {2}.`);
       }
-      if (closeKin(s, k, dead) && e.type !== "execute" && dead.fame > 2) note(s, `kin-${k.id}`, "Kinslayer", [k.id, dead.id], [k.house], [e.id], 1, "{0} has killed {1}, {his0} own family.");
-      if (k.kills >= 4) note(s, `kills-${k.id}`, `The many funerals of ${k.name}`, [k.id], [k.house], s.log.filter((x) => x.who[1] === k.id && P(s, x.who[0]).killer === k.id).map((x) => x.id), k.kills, `{0} has now killed ${k.kills} people.`);
+      if (closeKin(s, k, dead) && e.type !== "execute" && dead.fame > 2 && !e.title) e.title = "Kinslayer";
+      if (k.kills === 4 && !e.title) e.title = `The many funerals of ${k.name}`;
+    }
+
+    // It ends, and nobody is dead.
+    if ((e.type === "mend" || e.type === "amends") && e.who.length > 1) {
+      const run = between(s, e.who[0], e.who[1], [...HOSTILE, "confront", "suspect"]);
+      if (run.length >= 4) note(s, `peace-${Math.min(e.who[0], e.who[1])}-${Math.max(e.who[0], e.who[1])}`, "Enough", [e.who[0], e.who[1]], [], [...run.slice(-3).map((x) => x.id), e.id], 1, `{0} and {1} have stopped, after ${Math.max(1, Math.round((s.t - run[0].t) / 12))} years.`);
     }
 
     if (e.was) {
@@ -117,6 +133,14 @@ export function sift(s: Realm, from: number) {
       const lost = root?.who.map((w) => P(s, w)).find((q) => isParent(q, by) && q.died !== null);
       if (root && lost && lost.id !== e.who[1] && s.t - root.t > 60) note(s, `vow-${by.id}`, "A long memory", [by.id, e.who[1], lost.id], [by.house], [root.id, e.id], 1, `{0} lost {2} ${Math.round((s.t - root.t) / 12)} years ago, and has come for {1}.`);
     }
+  }
+
+  // Each of them is what the other one has to get past.
+  if (s.t % 6 === 0) for (const a of s.aims) {
+    if (a.foe === null || a.foe < a.who || !nemesis(s, a.who, a.foe)) continue;
+    const [x, y] = [P(s, a.who), P(s, a.foe)], run = between(s, x.id, y.id, [...HOSTILE, "confront", "suspect"]);
+    if (run.length < 3 || s.t - run[0].t < 24 || Math.max(x.fame, y.fame) < 3.5) continue;
+    note(s, `foes-${x.id}-${y.id}`, `${x.name} and ${y.name}`, [x.id, y.id], [], run.map((q) => q.id), 1, "{0} will not stop while {1} is alive. {1} feels the same.");
   }
 
   const r = s.reigns[s.reigns.length - 1];
