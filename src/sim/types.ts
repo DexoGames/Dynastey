@@ -243,6 +243,7 @@ export type EventType =
   | "betrothal" | "oath" | "oathbreak" | "loan" | "repaid" | "default" | "reward" | "slighted" | "favourite"
   | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned"
   | "raid" | "seize" | "revolt" | "grant" | "decree" | "secede" | "kneel" | "defect"
+  | "raven" | "found" | "paid" | "snub"
   | "aim" | "ally" | "confront" | "amends" | "mend" | "renounce" | "inquire" | "suspect" | "takeup" | "sated";
 
 export interface Happening {
@@ -336,7 +337,33 @@ export interface Region {
 
 export type Law = "eldest" | "sons" | "youngest" | "chosen";
 
+/** Coin put behind somebody, and what it pays if they are crowned. */
+export interface Stake {
+  who: Id;
+  gold: number;
+  /** Paid out for each coin. */
+  odds: number;
+  t: number;
+  /** Everybody it has been handed down from. */
+  was: Id[];
+}
+/** Somebody outside the story, with a purse and a raven. Nobody at court has met them. */
+export interface Hand {
+  purse: number;
+  stakes: Stake[];
+  /** When the raven is home again. */
+  back: number;
+  /** Who is holding a letter that could be found. */
+  letters: Record<Id, number>;
+  /** How sure the crown is that somebody is out there, 0..1. */
+  heat: number;
+  won: number;
+  sent: number;
+}
+
 export interface Realm {
+  /** Only there once somebody has started to meddle. */
+  hand?: Hand;
   seed: number;
   rng: number;
   t: number;

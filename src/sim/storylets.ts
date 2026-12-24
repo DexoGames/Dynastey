@@ -13,7 +13,7 @@ import { gather, intrigues } from "./intrigue";
 import { bend, pursuits } from "./aims";
 import { rightOf } from "./right";
 import { betrothed, held } from "./vows";
-import type { PlotMotive } from "./types";
+import type { PlotMotive, ThreadOf } from "./types";
 import { lineOfSuccession } from "./succession";
 import type { EventType, Id, Law, Person, Prophecy, Realm, Region } from "./types";
 
@@ -154,23 +154,7 @@ export function candidates(s: Realm): Candidate[] {
       const sp = spouseOf(s, x);
       if (!sp) continue;
       add("exposed", [sp, x, y], 0.25 + t.progress * 0.5 + sp.drives.guile * 0.3, 6.4, [t.cause], () => {
-        dropThread(s, t);
-        const e = emit(s, "exposed", {
-          who: [sp, x, y], houses: [sp.house, y.house], causes: [t.cause], heat: 6.4 + stake(s, x.id, line),
-          text: say(s, ["{0} catches {1} with {2}.", "{0} finds a love letter from {2} to {1}.", "The whole court knows about {1} and {2}. Now {0} does too.", "{0} comes home early. {1} is with {2}.", "{2} talks in {his2} sleep about {1}. {0} is awake."]),
-        });
-        // Everyone starts doing sums.
-        for (const q of s.secrets) {
-          const c = P(s, q.subject);
-          if (!isBlood(q) || ![x.id, y.id].includes(q.other!) || ![x.id, y.id].includes((c.trueMother ?? c.mother)!)) continue;
-          q.clue = clamp((q.clue ?? 0) + 0.45);
-          (q.hunch ??= {})[sp.id] = clamp((q.hunch[sp.id] ?? 0) + 0.4);
-        }
-        unionOf(s, x)!.love = 0.05;
-        addBond(s, sp.id, y.id, "grudge", 0.75, e.id);
-        addBond(s, sp.id, x.id, "grudge", 0.45, e.id);
-        if (sp === king) sentence(s, y, e.id, 0.5, `for loving ${x.name}`);
-        else if (x === king && chance(s, 0.4)) annul(s, x, sp, e.id);
+        catchOut(s, t, sp, x, y);
       });
       if (canMarry(s, y, { ...x, union: null }) && x.sex !== y.sex && x.drives.mercy < 0.45 && !has(s, (q) => q.kind === "plot" && q.by === x.id))
         add("plot", [x, sp], (1 - x.drives.mercy) * 0.5 + x.drives.guile * 0.3, 5.4, [t.cause], () => schemeAgainst(s, x, sp, "love", [t.cause]));
@@ -503,6 +487,27 @@ export function schemeAgainst(s: Realm, by: Person, v: Person, motive: PlotMotiv
       : say(s, ["{0} has not forgotten what {1} did, and plots revenge.", "{0} plots to kill {1}.", "{0} smiles at {1} for the first time in years.", "{0} has a list. The only name on it is {1}."]),
   });
   addThread(s, { kind: "plot", by: by.id, victim: v.id, allies: [], motive, pace: 0.02 + by.drives.guile * 0.03 + by.drives.temper * 0.02, cause: e.id });
+}
+
+/** Somebody comes home early, or is told to. */
+export function catchOut(s: Realm, t: ThreadOf<"affair">, sp: Person, x: Person, y: Person, cause: Id | null = null) {
+  dropThread(s, t);
+  const e = emit(s, "exposed", {
+    who: [sp, x, y], houses: [sp.house, y.house], causes: [cause, t.cause], heat: 6.4 + stake(s, x.id),
+    text: say(s, ["{0} catches {1} with {2}.", "{0} finds a love letter from {2} to {1}.", "The whole court knows about {1} and {2}. Now {0} does too.", "{0} comes home early. {1} is with {2}.", "{2} talks in {his2} sleep about {1}. {0} is awake."]),
+  });
+  // Everyone starts doing sums.
+  for (const q of s.secrets) {
+    const c = P(s, q.subject);
+    if (!isBlood(q) || ![x.id, y.id].includes(q.other!) || ![x.id, y.id].includes((c.trueMother ?? c.mother)!)) continue;
+    q.clue = clamp((q.clue ?? 0) + 0.45);
+    (q.hunch ??= {})[sp.id] = clamp((q.hunch[sp.id] ?? 0) + 0.4);
+  }
+  unionOf(s, x)!.love = 0.05;
+  addBond(s, sp.id, y.id, "grudge", 0.75, e.id);
+  addBond(s, sp.id, x.id, "grudge", 0.45, e.id);
+  if (sp.id === s.monarch) sentence(s, y, e.id, 0.5, `for loving ${x.name}`);
+  else if (x.id === s.monarch && chance(s, 0.4)) annul(s, x, sp, e.id);
 }
 
 function annul(s: Realm, x: Person, sp: Person, cause: Id | null) {
