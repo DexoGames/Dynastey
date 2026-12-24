@@ -48,9 +48,9 @@ export function want(s: Realm, p: Person, kind: AimKind, about: Id | null, foe: 
   if (from === undefined && matters(s, p) && (kind !== "crown" || !lately(s, 96, (e) => e.type === "aim" && e.who[0] === p.id)) && !lately(s, 20, (e) => e.type === "aim" && e.who[0] === p.id)) {
     const x = foe !== null ? P(s, foe) : null, y = kind !== "restore" && about !== null ? P(s, about) : null;
     const who = kind === "solve" ? [p, y!] : [p, ...(x ? [x] : []), ...(y ? [y] : [])];
-    const lines = SAYS[kind].filter((t) => (x || !t.includes("{1}") || kind === "solve") && (y || !t.includes("{2}")));
-    if (lines.length && (x || kind !== "raise") && (x || kind !== "guard")) {
-      const e = emit(s, "aim", { who: kind === "raise" && !x ? [p, y!] : who, houses: [p.house], causes, heat: 3.5, text: say(s, lines) });
+    const lines = SAYS[kind].filter((t) => y || !t.includes("{2}"));
+    if (lines.length && (x || kind === "solve")) {
+      const e = emit(s, "aim", { who, houses: [p.house], causes, heat: 3.5, text: say(s, lines) });
       a.cause = e.id;
     }
   }
@@ -236,7 +236,7 @@ export function pursuits(s: Realm, add: Add) {
 
     // Nobody does this alone if they can help it.
     if (a.grip > 0.4 && a.kind !== "solve" && a.kind !== "wed" && y && !lately(s, 54, (e) => e.type === "ally" && e.who[1] === x.id)) {
-      const q = living(s).filter((p) => here(p) && p.id !== x.id && p.id !== y.id && p.id !== king && !closeKin(s, p, y) && (!aimOf(s, p.id) || aimOf(s, p.id)!.foe === y.id || aimOf(s, p.id)!.grip < 0.36) && !(bond(s, p.id, x.id, "friend")?.str ?? 0 > 0.7))
+      const q = living(s).filter((p) => here(p) && p.id !== x.id && p.id !== y.id && p.id !== king && !closeKin(s, p, y) && (!aimOf(s, p.id) || aimOf(s, p.id)!.foe === y.id || aimOf(s, p.id)!.grip < 0.36) && (bond(s, p.id, x.id, "friend")?.str ?? 0) < 0.7)
         .map((p) => ({ p, v: fond(s, p, x) - fond(s, p, y) * 0.8 + (aimOf(s, p.id)?.foe === y.id ? 0.35 : 0) })).sort((p, r) => r.v - p.v)[0];
       if (q && q.v > 0.34) add("ally", [q.p, x, y], 0.14 + q.v * 0.35 + x.drives.charm * 0.15, 3.6, [a.cause, aimOf(s, q.p.id)?.cause], () => {
         mark();
