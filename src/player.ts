@@ -64,7 +64,7 @@ export class Player {
   /** Send a raven, or a purse. If there is still something to be said, it waits until that has been said. */
   send(to: Id, w: Word) { this.wish(() => tell(this.realm, to, w)); }
   back(who: Id, gold: number, odds: number) { this.wish(() => back(this.realm, who, gold, odds)); }
-  private wish(f: () => void) { this.wishes.push(f); if (!this.queue.length && !this.now) this.grant(); this.changed(); }
+  private wish(f: () => void) { this.wishes.push(f); if (!this.queue.length) this.grant(); this.changed(); }
   private grant() {
     const from = this.realm.log.length;
     for (const f of this.wishes.splice(0)) f();
