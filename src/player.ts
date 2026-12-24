@@ -1,8 +1,8 @@
 import { createRealm, step } from "./sim/sim";
-import { threadsOf } from "./sim/realm";
+import { P, threadsOf } from "./sim/realm";
 import { schisms } from "./sim/land";
 import type { Happening, Id, Realm, Word } from "./sim/types";
-import { back, hand, hearers, tell, words } from "./sim/meddle";
+import { back, hand, tell, words } from "./sim/meddle";
 import { Bookie } from "./bookie";
 import type { Stage } from "./stage/stage";
 
@@ -39,10 +39,9 @@ export class Player {
   endless = false;
   version = 0;
   bookie = new Bookie(() => this.changed());
-  /** What the audience could write to somebody about, and who would not know it already. */
-  news: { word: Word; to: Id[] }[] = [];
   /** How much of each event is the audience's own fault, 0..1. */
   blame = new Map<Id, number>();
+  private heard = new Set<Id>();
   private wishes: (() => void)[] = [];
   private held = false;
   private queue: Happening[] = [];
@@ -76,7 +75,11 @@ export class Player {
     if (on && !this.paused) { this.paused = this.held = true; this.changed(); }
     else if (!on && this.held) { this.paused = this.held = false; this.last = performance.now(); this.changed(); }
   }
-  private read() { this.news = words(this.realm).map((word) => ({ word, to: hearers(this.realm, word) })); }
+  /** What the audience has been shown, and could write to somebody about. The juiciest first. */
+  known(): Word[] {
+    const r = this.realm, w = (x: Word) => (x.kind === "blood" ? 1.2 : x.kind === "murder" ? 2 : 3) - (r.t - r.log[x.event].t) / 240 + (x.about === r.monarch ? 1.5 : 0) + P(r, x.about).fame * 0.1;
+    return words(r).filter((x) => this.heard.has(x.event)).sort((a, b) => w(b) - w(a)).slice(0, 7);
+  }
   private redraw() { this.land = this.realm.regions.map((r) => r.holder); this.recrown(); }
   private recrown() {
     this.crowns = schisms(this.realm).map((t) => ({ king: t.king, houses: [...t.houses] }));
@@ -95,7 +98,7 @@ export class Player {
     hand(this.realm);
     this.queue = [...this.realm.log];
     this.told = [];
-    this.news = [];
+    this.heard.clear();
     this.wishes = [];
     this.blame.clear();
     this.bookie.reset();
@@ -135,7 +138,7 @@ export class Player {
     if (s.t >= SPAN && !this.endless) { this.done = true; this.changed(); return; }
     const all = step(s);
     this.stageUp(all);
-    if (!this.queue.length) { this.redraw(); this.read(); }
+    if (!this.queue.length) this.redraw();
     if (this.queue.length || s.t % 6 === 0) st.sync();
     if (this.queue.length || s.t % 3 === 0) this.changed();
     if (!this.queue.length && this.bookie.stale(s, false)) this.bookie.ask(s);
@@ -162,6 +165,7 @@ export class Player {
     const st = this.stage!, s = this.realm;
     this.now = e;
     this.told.push(e);
+    this.heard.add(e.id);
     const b = e.type === "raven" || e.type === "coin" ? 1 : Math.max(0, ...e.causes.map((c) => this.blame.get(c) ?? 0)) * (e.type === "saga" ? 1 : 0.78);
     if (b > 0.25) this.blame.set(e.id, b);
     if (e.heat >= 5) this.loud = true;
@@ -192,7 +196,6 @@ export class Player {
     st.hiddenThreads.clear();
     if (s.monarch !== null && st.crown.mode !== "fly") { st.crown.mode = "on"; st.crown.holder = s.monarch; }
     st.sync();
-    this.read();
     if (this.bookie.stale(s, this.loud)) { this.bookie.ask(s); this.loud = false; }
   }
   private loud = false;

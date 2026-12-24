@@ -1,16 +1,19 @@
 import type { CSSProperties } from "react";
 import { DEATH_ICON, EVENT_ICON, type IconName } from "../stage/icons";
 import { H, P, called, threadsOf, yearOf } from "../sim/realm";
-import type { Happening, Id, Realm } from "../sim/types";
+import { words } from "../sim/meddle";
+import type { Happening, Id, Realm, Word } from "../sim/types";
 import { isScene } from "../player";
 import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Scene.module.css";
 
-interface Props { realm: Realm; holder: Id | null; event: Happening | null; secs: number; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean }
+interface Props { realm: Realm; holder: Id | null; event: Happening | null; secs: number; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean; onWrite?: (w: Word) => void }
 
 /** Small beats get a subtitle. Large ones get a title card cut for the occasion. */
-export function Scene({ realm, holder, event: e, secs, onPick, onSkip, beside }: Props) {
+export function Scene({ realm, holder, event: e, secs, onPick, onSkip, beside, onWrite }: Props) {
   if (!e) return null;
+  const w = onWrite && e.secret ? words(realm).find((x) => x.event === e.id) : undefined;
+  const quill = w && <button className={s.quill} onClick={(q) => { q.stopPropagation(); onWrite!(w); }} aria-label="Tell somebody" title="Tell somebody"><Icon name="raven" size={24} /></button>;
   const style = { "--secs": `${Math.max(0.6, secs)}s` } as CSSProperties;
   if (!isScene(e)) {
     const icon: IconName = e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type];
@@ -19,11 +22,12 @@ export function Scene({ realm, holder, event: e, secs, onPick, onSkip, beside }:
         <div className={cx(s.sub, e.secret && s.secret)} style={style}>
           <span className={s.chip}><Icon name={e.secret ? "mask" : icon} size={17} /></span>
           <p><Prose realm={realm} text={e.text} onPick={onPick} /></p>
+          {quill}
         </div>
       </div>
     );
   }
-  return <div className={cx(s.dock, beside && s.beside)} key={e.id} style={style} onClick={onSkip}><Card realm={realm} holder={holder} e={e} onPick={onPick} /></div>;
+  return <div className={cx(s.dock, beside && s.beside)} key={e.id} style={style} onClick={onSkip}><Card realm={realm} holder={holder} e={e} onPick={onPick} />{quill}</div>;
 }
 
 const COLD: Partial<Record<Happening["type"], string>> = {
