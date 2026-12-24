@@ -1,5 +1,5 @@
 import {
-  addBond, addThread, adult, ageOf, alive, bond, childrenOf, closeKin, dropThread, emit, H, headOf, isParent,
+  addBond, addThread, adult, ageOf, alive, bond, chest, childrenOf, closeKin, dropThread, emit, H, headOf, isParent,
   living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unionOf,
 } from "./realm";
 import { chance, clamp, hash, pick, range } from "./rng";
@@ -190,6 +190,7 @@ function appetite(s: Realm, p: Person, heir: Person, rank: number, line: Id[]): 
   // A claim is not only a place in the queue. It is a reason.
   v += (claimOf(s, p, heir, line)?.str ?? 0) * 0.34;
   if (sworn(s, p.id, heir.id)) v -= p.honour * 0.34;
+  v += Math.min(0.3, chest(s, p.id) * 0.003);
   return v;
 }
 

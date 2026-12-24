@@ -347,10 +347,18 @@ export interface Stake {
   /** Everybody it has been handed down from. */
   was: Id[];
 }
+/** Something that can be written down and sent. `about` is whoever it would hurt. */
+export type Word =
+  | { kind: "murder" | "blood"; secret: Id; about: Id; event: Id }
+  | { kind: "plot" | "claim" | "affair"; thread: Id; about: Id; event: Id }
+  /** Not true. */
+  | { kind: "lie"; about: Id; dead: Id; event: Id };
 /** Somebody outside the story, with a purse and a raven. Nobody at court has met them. */
 export interface Hand {
   purse: number;
   stakes: Stake[];
+  /** Letters that have been read, and not yet acted on. */
+  minds: { who: Id; word: Word; cause: Id; t: number }[];
   /** When the raven is home again. */
   back: number;
   /** Who is holding a letter that could be found. */

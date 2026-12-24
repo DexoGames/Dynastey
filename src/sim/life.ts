@@ -1,5 +1,5 @@
 import {
-  addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, living, opinion, P, related, spouseOf, threadsOf,
+  addBond, addThread, adult, ageOf, alive, chest, bond, dropThread, emit, living, opinion, P, related, spouseOf, threadsOf,
 } from "./realm";
 import { chance, clamp, pick, range } from "./rng";
 import { expect, stray, tickBlood, tickPregnancy, unmask } from "./blood";
@@ -160,7 +160,7 @@ function tickPlot(s: Realm, t: ThreadOf<"plot">) {
   if (by.standing === "cloister" || v.standing === "cloister" || (v.standing === "exile" && t.motive === "throne")) return dropThread(s, t);
   t.progress = clamp(t.progress + t.pace * range(s, 0.4, 1.6));
   const leak = 0.006 + t.allies.length * 0.009 + v.drives.guile * 0.014 - by.drives.guile * 0.008 + (v.id === s.monarch ? 0.012 : 0) + guardsOf(s, v.id).reduce((n, g) => n + (g.id === by.id ? 0 : 0.008 + g.drives.guile * 0.016), 0);
-  if (t.progress > 0.2 && chance(s, leak)) {
+  if (t.progress > 0.2 && chance(s, leak + Math.min(0.02, chest(s, v.id) * 0.0003))) {
     foil(s, t, t.allies.length ? P(s, pick(s, t.allies)) : null);
     return;
   }

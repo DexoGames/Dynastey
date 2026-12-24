@@ -1,5 +1,5 @@
 import {
-  addBond, addThread, adult, ageOf, alive, dropThread, emit, H, headOf, houseRel, living, livingHouses, opinion, P, shiftRel, threadsOf,
+  addBond, addThread, adult, ageOf, alive, chest, dropThread, emit, H, headOf, houseRel, living, livingHouses, opinion, P, shiftRel, threadsOf,
 } from "./realm";
 import { chance, clamp, int, pick, range } from "./rng";
 import { placeName } from "./names";
@@ -38,7 +38,7 @@ export function startWar(s: Realm, reason: WarReason, claimants: Person[], cause
   }
   sides.forEach((x, i) => {
     const c = claimants[i];
-    x.str = x.start = 22 + x.houses.reduce((n, h) => n + H(s, h).power * (h === c.house ? 0.9 : 0.55), 0) + c.drives.valour * 14 + c.drives.charm * 8 + (i === 0 ? 8 : 0) - (adult(s, c) ? 0 : 6);
+    x.str = x.start = 22 + x.houses.reduce((n, h) => n + H(s, h).power * (h === c.house ? 0.9 : 0.55), 0) + Math.min(36, chest(s, c.id) * 0.3) + c.drives.valour * 14 + c.drives.charm * 8 + (i === 0 ? 8 : 0) - (adult(s, c) ? 0 : 6);
     // A family at war with itself brings half its men to each side.
     if (i > 0 && claimants[0].house === c.house) { const half = H(s, c.house).power * 0.5; x.str = x.start = x.str + half; if (i === 1) sides[0].str = sides[0].start = Math.max(14, sides[0].str - half * 0.8); }
   });

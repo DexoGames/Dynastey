@@ -1,5 +1,5 @@
 import {
-  addBond, adult, ageOf, alive, bond, childrenOf, closeKin, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unlike, unionOf,
+  addBond, adult, ageOf, alive, bond, chest, childrenOf, closeKin, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unlike, unionOf,
 } from "./realm";
 import { chance, clamp, int, range } from "./rng";
 import { canMarry, kill, marry, say, stake } from "./acts";
@@ -151,7 +151,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     for (const { p, c } of list) {
       if (!adult(s, p) || crownOver(s, p.house) || p.standing === "jail" || since("claim", 60, (e) => e.who[0] === p.id)) continue;
       const word = sworn(s, p.id, king.id);
-      add("claim", [p, king], p.drives.ambition * 0.75 + c.str * 0.62 + grudgeStr(s, p.id, king.id) * 0.2 - opinion(s, p, king) / 300 - (word ? p.honour * 0.3 : 0) - (held(s, p, king.house) ? 0.2 : 0) - (boy ? 0.36 : 0.5) - (rightOf(s, king.house) - 0.35) * 0.45 - s.weary * 0.15, 5.8 + (boy ? 0.5 : 0),
+      add("claim", [p, king], p.drives.ambition * 0.75 + c.str * 0.62 + grudgeStr(s, p.id, king.id) * 0.2 - opinion(s, p, king) / 300 - (word ? p.honour * 0.3 : 0) - (held(s, p, king.house) ? 0.2 : 0) - (boy ? 0.36 : 0.5) - (rightOf(s, king.house) - 0.35) * 0.45 - s.weary * 0.15 + Math.min(0.4, chest(s, p.id) * 0.005), 5.8 + (boy ? 0.5 : 0),
         [g(p, king)?.cause, s.log.filter((e) => e.type === "coronation" && e.who[0] === king.id).pop()?.id], () => press(s, p, king, c, null, [g(p, king)?.cause, s.log.filter((e) => e.type === "coronation" && e.who[0] === king.id).pop()?.id]));
     }
     // Some would rather own a monarch than be one.

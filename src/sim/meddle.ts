@@ -2,11 +2,11 @@ import { addBond, adult, alive, bond, childrenOf, closeKin, emit, H, headOf, hou
 import { chance, clamp } from "./rng";
 import { say, sentence } from "./acts";
 import { aimOf, want } from "./aims";
-import { foilClaim, lean } from "./claims";
+import { claimOf, foilClaim, lean, press } from "./claims";
 import { foil } from "./life";
-import { catchOut } from "./storylets";
+import { catchOut, denounce, duel, schemeAgainst, squeeze } from "./storylets";
 import { lineOfSuccession } from "./succession";
-import type { Hand, Happening, Id, Person, Realm, Secret, Stake, ThreadOf } from "./types";
+import type { Hand, Happening, Id, Person, Realm, Secret, Stake, ThreadOf, Word } from "./types";
 
 /**
  * What somebody outside the story can do about it. There are two verbs. A raven
@@ -16,16 +16,10 @@ import type { Hand, Happening, Id, Person, Realm, Secret, Stake, ThreadOf } from
  */
 export const AWAY = 16;
 export const PURSE = 100;
-export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, stakes: [], back: 0, letters: {}, heat: 0, won: 0, sent: 0 });
+export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, stakes: [], minds: [], back: 0, letters: {}, heat: 0, won: 0, sent: 0 });
 
 // ---- ravens ------------------------------------------------------------------
 
-/** Something that can be written down and sent. `about` is whoever it would hurt. */
-export type Word =
-  | { kind: "murder" | "blood"; secret: Id; about: Id; event: Id }
-  | { kind: "plot" | "claim" | "affair"; thread: Id; about: Id; event: Id }
-  /** Not true. */
-  | { kind: "lie"; about: Id; dead: Id; event: Id };
 
 /** Everything the audience has been shown that somebody at court would like to know. */
 export function words(s: Realm): Word[] {
@@ -70,8 +64,7 @@ const LINE: Record<Word["kind"], string[]> = {
 export function tell(s: Realm, to: Id, w: Word): Happening | null {
   const h = hand(s), p = P(s, to), about = P(s, w.about), x = secretOf(s, w), t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined;
   if (s.t < h.back || !hearers(s, w).includes(to) || (("secret" in w) && !x) || (("thread" in w) && !t)) return null;
-  const third = w.kind === "lie" ? w.dead : x ? x.other! : t!.kind === "plot" ? t!.victim : t!.kind === "claim" ? t!.against : t!.kind === "affair" ? (t!.a === w.about ? t!.b : t!.a) : w.about;
-  const z = P(s, third);
+  const third = thirdOf(w, x, t), z = P(s, third);
   h.back = s.t + AWAY;
   h.sent++;
   h.letters[to] = (h.letters[to] ?? 0) + 1;
@@ -85,78 +78,126 @@ export function tell(s: Realm, to: Id, w: Word): Happening | null {
     h.heat = clamp(h.heat + 0.16);
     return e;
   }
-  react(s, p, about, z, w, x, t, e);
+  sink(s, p, about, z, w, x, e);
+  h.minds.push({ who: to, word: w, cause: e.id, t: s.t + 1 + Math.round(p.drives.guile * 2) });
   return e;
 }
 
-function react(s: Realm, p: Person, about: Person, z: Person, w: Word, x: Secret | undefined, t: Realm["threads"][number] | undefined, e: Happening) {
-  const like = (q: Person) => opinion(s, p, q) / 100;
-  switch (w.kind) {
-    case "murder": {
-      x!.known.push(p.id);
-      if (x!.hunch) delete x!.hunch[p.id];
-      if (closeKin(s, p, z) || (bond(s, p.id, z.id, "friend")?.str ?? 0) > 0.4 || (bond(s, p.id, z.id, "love")?.str ?? 0) > 0.4) {
-        addBond(s, p.id, about.id, "grudge", 0.95, e.id);
-        want(s, p, "avenge", z.id, about.id, 0.62 + p.drives.temper * 0.2 - p.drives.mercy * 0.12, [e.id]);
-      } else addBond(s, p.id, about.id, "grudge", 0.2 + p.honour * 0.25, e.id);
-      return;
+// ---- what they do with it --------------------------------------------------------
+
+export type Deed = "tell" | "scheme" | "duel" | "squeeze" | "claim" | "join" | "warn" | "back" | "bury";
+
+/**
+ * What this person would do with that. Everybody gets the same choices; which
+ * one they take is a matter of temper, honour, guile, and who they are fond of.
+ * Best first. Close calls can go either way.
+ */
+export function deeds(s: Realm, p: Person, w: Word): { deed: Deed; v: number }[] {
+  const about = P(s, w.about), like = (q: Person) => opinion(s, p, q) / 100, d = p.drives, king = s.monarch === about.id;
+  const x = secretOf(s, w), t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined, z = P(s, thirdOf(w, x, t));
+  const out: { deed: Deed; v: number }[] = [], add = (deed: Deed, v: number) => out.push({ deed, v });
+  const bury = d.mercy * 0.42 + like(about) * 0.5 - d.temper * 0.12;
+  if (w.kind === "murder" || w.kind === "lie") {
+    const near = closeKin(s, p, z) || (bond(s, p.id, z.id, "friend")?.str ?? 0) > 0.4 || (bond(s, p.id, z.id, "love")?.str ?? 0) > 0.4;
+    add("tell", p.honour * 0.5 + d.temper * 0.3 + d.faith * 0.15 - d.guile * 0.42 + (near ? 0.12 : 0) - (king ? 0.3 * (1.3 - d.valour) : 0) - like(about) * 0.2 + 0.1);
+    add("scheme", (near ? 0.3 : -0.15) + d.guile * 0.4 + d.temper * 0.25 - d.mercy * 0.5 - p.honour * 0.25 - like(about) * 0.3 + (king ? 0.12 : 0));
+    if (near && !king && adult(s, about) && about.standing === "free" && p.standing === "free") add("duel", d.valour * 0.6 + d.temper * 0.3 - d.guile * 0.35 - 0.08);
+    if (!near && w.kind === "murder") add("squeeze", d.guile * 0.62 + d.ambition * 0.25 - p.honour * 0.4 - d.mercy * 0.15);
+    add("bury", bury - (near ? 0.3 : 0));
+  } else if (w.kind === "blood") {
+    const line = lineOfSuccession(s), a = line.indexOf(about.id), b = line.indexOf(p.id);
+    if (p.id === about.id) add("claim", z.crowned !== null || (about.trueMother !== null && P(s, about.trueMother).crowned !== null) ? 0.2 + d.ambition * 0.7 : -1);
+    else {
+      add("tell", (a >= 0 && b > a ? 0.34 : king && b >= 0 ? 0.3 : 0) - like(about) * 0.4 + d.temper * 0.2 + p.honour * 0.08 - d.mercy * 0.35 + (p.id === about.father ? 0.15 : 0));
+      add("squeeze", d.guile * 0.62 + d.ambition * 0.2 - p.honour * 0.35 - d.mercy * 0.2 - like(about) * 0.2);
     }
-    case "lie": {
-      addBond(s, p.id, about.id, "grudge", 0.6, e.id);
-      const old = aimOf(s, p.id);
-      if (old?.kind === "solve" && old.about === z.id) s.aims = s.aims.filter((a) => a !== old);
-      const a = want(s, p, "avenge", z.id, about.id, 0.46 + p.drives.temper * 0.25 + (closeKin(s, p, z) ? 0.14 : -0.1), [e.id], p.id);
-      if (a) { delete a.from; a.wrong = true; }
+    add("bury", bury + (p.id === z.id ? 0.4 : 0));
+  } else if (w.kind === "plot") {
+    if (z.id === p.id) return [{ deed: "warn", v: 9 }];
+    add("warn", like(z) * 0.7 + p.honour * 0.35 + (p.id === s.monarch ? 0.25 : 0) - like(about) * 0.3);
+    add("join", -like(z) * 0.8 + d.guile * 0.35 - d.mercy * 0.3 + like(about) * 0.2 - 0.05);
+    add("bury", 0.16 + d.guile * 0.1);
+  } else if (w.kind === "claim") {
+    if (z.id === p.id) return [{ deed: "warn", v: 9 }];
+    const v = (headOf(s, p.house)?.id === p.id ? lean(s, p.house, about, z, (t as ThreadOf<"claim">).str) : like(about) * 60 - like(z) * 60) / 60;
+    add("back", p.house !== about.house && p.house !== z.house ? v : -1);
+    add("warn", -v - 0.1);
+    add("bury", 0.06);
+  } else {
+    const q = t as ThreadOf<"affair">, sp = [q.a, q.b].map((y) => spouseOf(s, P(s, y))).find((y) => y && y.id !== p.id && alive(y) && y.standing === "free");
+    if ([q.a, q.b].some((y) => spouseOf(s, P(s, y))?.id === p.id)) return [{ deed: "tell", v: 9 }];
+    add("tell", sp ? 0.2 - like(about) * 0.5 + d.temper * 0.2 + d.faith * 0.2 - d.mercy * 0.2 : -1);
+    add("squeeze", d.guile * 0.62 + d.ambition * 0.2 - p.honour * 0.35 - d.mercy * 0.2 - like(about) * 0.2);
+    add("bury", bury);
+  }
+  return out.sort((a, b) => b.v - a.v);
+}
+
+const thirdOf = (w: Word, x: Secret | undefined, t: Realm["threads"][number] | undefined): Id =>
+  w.kind === "lie" ? w.dead : x ? x.other! : t?.kind === "plot" ? t.victim : t?.kind === "claim" ? t.against : t?.kind === "affair" ? (t.a === w.about ? t.b : t.a) : w.about;
+
+function act(s: Realm, p: Person, w: Word, cause: Id) {
+  const about = P(s, w.about), x = secretOf(s, w), t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined;
+  if (!alive(p) || !alive(about) || ("secret" in w && !x) || ("thread" in w && !t)) return;
+  const z = P(s, thirdOf(w, x, t)), causes = [cause, w.event];
+  const all = deeds(s, p, w), pick = all.length > 1 && all[0].v - all[1].v < 0.12 && chance(s, 0.35) ? all[1] : all[0];
+  switch (pick.deed) {
+    case "tell":
+      if (w.kind === "affair") {
+        const q = t as ThreadOf<"affair">, a = P(s, q.a), b = P(s, q.b), sp = spouseOf(s, a) ? a : b, wronged = [a, b].find((y) => spouseOf(s, y)?.id === p.id) ?? sp, o = spouseOf(s, wronged);
+        if (o) catchOut(s, q, o, wronged, wronged === a ? b : a, cause);
+      } else if (w.kind === "lie") {
+        const e = emit(s, "reveal", { who: [p, about, z], houses: [about.house], causes, heat: 7.2, title: "False witness", text: say(s, ["{0} tells the whole court that {1} killed {2}. It is not true.", "{0} accuses {1} of killing {2}, and believes it."]) });
+        addBond(s, about.id, p.id, "grudge", 0.85, e.id);
+        if (about.id !== s.monarch) sentence(s, about, e.id, 0.46, `for a murder ${about.sex === "f" ? "she" : "he"} did not do`);
+      } else denounce(s, x!, p, causes);
       return;
-    }
-    case "blood": {
-      x!.known.push(p.id);
-      x!.told = true;
-      x!.clue = clamp((x!.clue ?? 0) + 0.12);
-      if (x!.hunch) delete x!.hunch[p.id];
-      const m = about.trueMother ?? about.mother;
-      // A husband counts back nine months. A child counts back a good deal further.
-      if (p.id === about.father) { addBond(s, p.id, z.id, "grudge", 0.4 + p.drives.temper * 0.4, e.id); if (m !== null) addBond(s, p.id, m, "grudge", 0.3 + p.drives.temper * 0.3, e.id); if (like(about) < 0.2) addBond(s, p.id, about.id, "grudge", 0.3, e.id); }
-      else if (p.id === about.id && z.crowned !== null) want(s, p, "crown", null, s.monarch === p.id ? null : s.monarch, 0.4 + p.drives.ambition * 0.45, [e.id]);
-      return;
-    }
-    case "plot": {
-      const q = t as ThreadOf<"plot">;
-      if (z.id === p.id || (p.id === s.monarch && like(z) > -0.3) || like(z) > 0.3) return foil(s, q, p.id === z.id ? null : p, e.id);
-      // The enemy of their enemy has just been handed an invitation.
-      if (like(z) < -0.1 && p.drives.mercy < 0.7) {
-        q.allies.push(p.id);
-        q.progress = clamp(q.progress + 0.15);
-        const f = emit(s, "ally", { who: [p, about, z], houses: [p.house], causes: [e.id, q.cause], heat: 4.6, secret: true, text: say(s, ["{0} burns the letter, and goes to see if {1} needs any help.", "{0} tells {1} that {he0} knows, and that {he0} would like to help."]) });
-        addBond(s, about.id, p.id, "friend", 0.4, f.id);
-        addBond(s, p.id, about.id, "friend", 0.4, f.id);
-      } else addBond(s, p.id, about.id, "grudge", 0.15 + p.honour * 0.2, e.id);
-      return;
-    }
+    case "scheme": schemeAgainst(s, p, about, "grudge", causes); return;
+    case "duel": duel(s, p, about, cause, `over ${z.name}`, null); return;
+    case "squeeze": squeeze(s, p, about, causes); return;
     case "claim": {
+      const king = s.monarch !== null ? P(s, s.monarch) : null, c = king && king.id !== p.id ? claimOf(s, p, king, lineOfSuccession(s)) : null;
+      if (king && c && !s.threads.some((q) => q.kind === "claim")) press(s, p, king, c, null, causes);
+      return;
+    }
+    case "warn": return t!.kind === "plot" ? foil(s, t as ThreadOf<"plot">, p.id === z.id ? null : p, cause) : foilClaim(s, t as ThreadOf<"claim">, cause);
+    case "join": {
+      const q = t as ThreadOf<"plot">;
+      q.allies.push(p.id);
+      q.progress = clamp(q.progress + 0.2);
+      const f = emit(s, "ally", { who: [p, about, z], houses: [p.house], causes: [cause, q.cause], heat: 4.6, secret: true, text: say(s, ["{0} burns the letter, and goes to see if {1} needs any help.", "{0} tells {1} that {he0} knows, and that {he0} would like to help."]) });
+      addBond(s, about.id, p.id, "friend", 0.4, f.id);
+      addBond(s, p.id, about.id, "friend", 0.4, f.id);
+      return;
+    }
+    case "back": {
       const q = t as ThreadOf<"claim">;
-      if (z.id === p.id) return foilClaim(s, q, e.id);
-      const v = headOf(s, p.house)?.id === p.id ? lean(s, p.house, about, z, q.str) : like(about) * 60 - like(z) * 60;
-      if (v > 6 && p.house !== about.house && p.house !== z.house && !q.backers.includes(p.house)) {
-        q.backers.push(p.house);
-        q.progress = clamp(q.progress + 0.12, 0, 0.98);
-        const f = emit(s, "backing", { who: [p, about, z], houses: [p.house], causes: [e.id, q.cause], heat: 4.6, secret: true, text: say(s, ["{0} folds the letter away, and rides to {1} with an offer.", "{0} was hoping somebody would ask. {1} has another house."]) });
-        addBond(s, about.id, p.id, "friend", 0.35, f.id);
-      } else if (v < -14) foilClaim(s, q, e.id);
+      if (!q.backers.includes(p.house)) q.backers.push(p.house);
+      q.progress = clamp(q.progress + 0.12, 0, 0.98);
+      const f = emit(s, "backing", { who: [p, about, z], houses: [p.house], causes: [cause, q.cause], heat: 4.6, secret: true, text: say(s, ["{0} folds the letter away, and rides to {1} with an offer.", "{0} was hoping somebody would ask. {1} has another house."]) });
+      addBond(s, about.id, p.id, "friend", 0.35, f.id);
       return;
     }
-    case "affair": {
-      const q = t as ThreadOf<"affair">, a = P(s, q.a), b = P(s, q.b);
-      const wronged = [a, b].find((y) => spouseOf(s, y)?.id === p.id);
-      if (wronged) return catchOut(s, q, p, wronged, wronged === a ? b : a, e.id);
-      if (like(about) < 0.1) {
-        // Not their business. That has never stopped anybody.
-        const sp = spouseOf(s, about);
-        if (sp && alive(sp) && sp.standing === "free" && p.drives.mercy < 0.65) return catchOut(s, q, sp, about, z, e.id);
-      }
-      addBond(s, p.id, about.id, "grudge", 0.15, e.id);
-      return;
-    }
+    case "bury": emit(s, "raven", { who: [p, about], causes, heat: 3.4, secret: true, text: say(s, ["{0} burns the letter, and says nothing.", "{0} looks at {1} for a long time, and says nothing.", "{0} puts the letter in the fire. {1} will never know."]) });
+  }
+}
+
+/** It sinks in straight away. What to do about it takes a month or two. */
+function sink(s: Realm, p: Person, about: Person, z: Person, w: Word, x: Secret | undefined, e: Happening) {
+  if (x) { x.known.push(p.id); if (x.hunch) delete x.hunch[p.id]; }
+  if (w.kind === "murder" || w.kind === "lie") {
+    const near = closeKin(s, p, z) || (bond(s, p.id, z.id, "friend")?.str ?? 0) > 0.4;
+    addBond(s, p.id, about.id, "grudge", near ? 0.9 : 0.25, e.id);
+    const old = aimOf(s, p.id);
+    if (old?.kind === "solve" && old.about === z.id) s.aims = s.aims.filter((a) => a !== old);
+    const a = near ? want(s, p, "avenge", z.id, about.id, 0.56 + p.drives.temper * 0.25 - p.drives.mercy * 0.12, [e.id], p.id) : null;
+    if (a) { delete a.from; if (w.kind === "lie") a.wrong = true; }
+  } else if (w.kind === "blood") {
+    x!.told = true;
+    x!.clue = clamp((x!.clue ?? 0) + 0.12);
+    const m = about.trueMother ?? about.mother;
+    if (p.id === about.father) { addBond(s, p.id, z.id, "grudge", 0.4 + p.drives.temper * 0.4, e.id); if (m !== null) addBond(s, p.id, m, "grudge", 0.3 + p.drives.temper * 0.3, e.id); }
+    if (p.id === z.id && p.drives.mercy > 0.4) addBond(s, p.id, about.id, "friend", p.drives.mercy * 0.6, e.id);
   }
 }
 
@@ -206,6 +247,7 @@ export function tickHand(s: Realm, from: number) {
   const h = s.hand;
   if (!h) return;
   h.heat *= 0.992;
+  for (const m of h.minds.filter((q) => q.t <= s.t)) { h.minds = h.minds.filter((q) => q !== m); act(s, P(s, m.who), m.word, m.cause); }
   if (s.t % 12 === 0 && h.purse < 30) h.purse += 2;
   for (const e of s.log.slice(from)) {
     if (e.type === "coronation") {

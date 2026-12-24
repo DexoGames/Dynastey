@@ -4,13 +4,12 @@ import { spawn } from "node:child_process";
 import { cpus } from "node:os";
 import { fileURLToPath } from "node:url";
 import { kill } from "../src/sim/acts";
-import { aimOf } from "../src/sim/aims";
-import { back, believes, hearers, lies, price, tell, word, words, type Word } from "../src/sim/meddle";
+import { back, believes, hearers, lies, price, tell, word, words } from "../src/sim/meddle";
 import { tally } from "../src/sim/odds";
-import { addThread, adult, ageOf, alive, dropThread, living, livingHouses, opinion, P } from "../src/sim/realm";
+import { alive, dropThread, living, P } from "../src/sim/realm";
 import { hash } from "../src/sim/rng";
 import { createRealm, fork, step } from "../src/sim/sim";
-import type { Id, Realm } from "../src/sim/types";
+import type { Id, Realm, Word } from "../src/sim/types";
 
 const YEARS = 10;
 interface Act { mode: string; kind: string; run: (s: Realm) => number | null; /** Who it was meant to help, or hurt. */ aim?: Id; sign?: 1 | -1 }

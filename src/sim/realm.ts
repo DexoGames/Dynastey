@@ -213,6 +213,9 @@ export function unlike(s: Realm, p: Person): number {
   return GENE_KEYS.reduce((n, k) => n + Math.max(0, Math.min(Math.abs(p.genes[k] - f[k]), Math.abs(p.genes[k] - m[k])) - 0.04), 0) / GENE_KEYS.length;
 }
 
+/** Coin from somewhere, as long as it lasts. It buys friends, guards and spears. */
+export const chest = (s: Realm, id: Id) => s.hand?.stakes.find((x) => x.who === id)?.gold ?? 0;
+
 // ---- the record ----------------------------------------------------------
 
 export interface Emit {
