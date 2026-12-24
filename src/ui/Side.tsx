@@ -1,31 +1,50 @@
 import { memo, useState, type CSSProperties, type ReactNode } from "react";
 import type { Player } from "../player";
 import { DEATH_ICON, EVENT_ICON } from "../stage/icons";
-import { crownOver } from "../sim/land";
-import { H, livingHouses, P, yearOf } from "../sim/realm";
+import { H, P, yearOf } from "../sim/realm";
 import type { Happening, Id, Realm, Thread, Word } from "../sim/types";
-import { colourOf, cx, Icon, Portrait, Prose, Shield } from "./bits";
+import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Side.module.css";
 
 interface Props { player: Player; onPick: (id: Id) => void; onSee: (e: Happening) => void; onWrite: (w: Word) => void; map: ReactNode }
 
 export function Side({ player, onPick, onSee, onWrite, map }: Props) {
   const r = player.realm, st = player.stage;
-  const order: Thread["kind"][] = ["war", "schism", "claim", "plot", "sway", "illness", "prophecy", "courtship", "affair", "regency", "betrothal"];
+  const order: Thread["kind"][] = ["war", "feud", "claim", "plot", "sway", "illness", "prophecy", "courtship", "affair", "regency", "betrothal"];
   const open = r.threads.filter((t) => order.includes(t.kind) && !(t.kind === "sway" && !t.shown) && !st?.hiddenThreads.has(t.id) && !(t.kind === "regency" && P(r, t.regent).standing !== "free") && !(t.kind === "schism" && (r.monarch === null || r.threads.some((w) => w.kind === "war" && w.sides.some((x) => x.claimant === t.king))))).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.progress - a.progress).slice(0, 5);
   const known = player.ready ? player.known() : [];
   return (
     <aside className={s.side} aria-label="Chronicle">
       {map}
-      {open.length > 0 && <ul className={s.open} aria-label="Unfolding">{open.map((t) => { const w = known.find((x) => "thread" in x && x.thread === t.id); return <Brewing key={t.id} realm={r} t={t} onPick={onPick} onWrite={w && (() => onWrite(w))} />; })}</ul>}
+      <Powers player={player} onPick={onPick} />
+      {open.length > 0 && <ul className={s.open} aria-label="Unfolding">{open.map((t) => { const w = known.find((x) => "thread" in x && x.thread === t.id); return <Brewing key={t.id} player={player} realm={r} t={t} onPick={onPick} onWrite={w && (() => onWrite(w))} />; })}</ul>}
       {/* What is on screen as a caption joins the record once it has been said. */}
       <Log realm={r} blame={player.blame} told={player.told} n={player.told.length - (player.now ? 1 : 0)} onPick={onPick} onSee={onSee} />
     </aside>
   );
 }
 
+/** Everybody who rules anything, side by side with whoever they answer to. A dashed line is a border. */
+function Powers({ player, onPick }: { player: Player; onPick: (id: Id) => void }) {
+  const r = player.realm, st = player.stage, king = st && st.crown.mode !== "float" && st.crown.mode !== "none" ? st.crown.holder : null;
+  if (king === null || !player.lords.length) return null;
+  const title = (id: Id) => st!.title(P(r, id)), land = (h: Id) => player.land.filter((x) => x === h).length;
+  const one = (id: Id, rank?: "duke" | "lord") => {
+    const h = P(r, id).house;
+    return <span key={id} className={s.power}><Portrait realm={r} id={id} size={rank ? 32 : 40} crown={!rank} rank={rank} label={title(id)} onPick={onPick} /><i style={{ "--c": houseColour(H(r, h)).main } as CSSProperties}>{Array.from({ length: Math.min(7, land(h)) }, (_, i) => <b key={i} />)}</i></span>;
+  };
+  const under = (k: Id) => player.lords.filter((l) => l.to === k).map((l) => one(l.who, l.rank));
+  return (
+    <div className={s.powers} role="group" aria-label="Who rules">
+      <span>{one(king)}{under(king)}</span>
+      {player.crowns.map((t) => <span key={t.king} title="A second crown">{one(t.king)}{under(t.king)}</span>)}
+      {player.lords.filter((l) => l.to === null).map((l) => <span key={l.who} title="Independent">{one(l.who, l.rank)}</span>)}
+    </div>
+  );
+}
+
 /** A plotline in progress: who, how far along, and at whom. */
-function Brewing({ realm, t, onPick, onWrite }: { realm: Realm; t: Thread; onPick: (id: Id) => void; onWrite?: () => void }) {
+function Brewing({ player, realm, t, onPick, onWrite }: { player: Player; realm: Realm; t: Thread; onPick: (id: Id) => void; onWrite?: () => void }) {
   const quill = onWrite && <button className={s.quill} onClick={onWrite} aria-label="Tell somebody" title="Tell somebody"><Icon name="raven" size={18} /></button>;
   const face = (id: Id, expr?: "sly" | "love" | "ill" | "angry") => <Portrait realm={realm} id={id} size={34} expr={expr} onPick={onPick} />;
   const pct = `${Math.round(Math.min(1, t.progress) * 100)}%`;
@@ -45,10 +64,14 @@ function Brewing({ realm, t, onPick, onWrite }: { realm: Realm; t: Thread; onPic
       const sum = t.sides.reduce((n, x) => n + x.str, 0);
       return <li className={cx(s.brew, s.war)} title="War">{t.sides.map((x) => <span key={x.claimant} className={s.host} style={{ flexGrow: x.str / sum + 0.25, "--c": colourOf(realm, x.claimant).main } as CSSProperties}>{face(x.claimant, "angry")}<span>{x.houses.filter((h) => h !== P(realm, x.claimant).house).map((h) => <Shield key={h} house={H(realm, h)} size={16} />)}</span></span>)}</li>;
     }
-    case "schism": {
-      const king = realm.monarch!, mine = livingHouses(realm).filter((h) => h.id !== P(realm, king).house && !crownOver(realm, h.id)).map((h) => h.id);
-      const camp = (id: Id, hs: Id[]) => <span key={id} className={s.host} style={{ flexGrow: hs.length + 1, "--c": colourOf(realm, id).main } as CSSProperties}><Portrait realm={realm} id={id} size={34} crown onPick={onPick} /><span>{hs.map((h) => <Shield key={h} house={H(realm, h)} size={16} />)}</span></span>;
-      return <li className={cx(s.brew, s.war, s.split)} title="Two crowns">{camp(king, mine)}{camp(t.king, t.houses.filter((h) => h !== P(realm, t.king).house))}</li>;
+    case "feud": {
+      // Whoever leads it now, in front of everybody who led it before them.
+      const st = player.stage, side = (i: 0 | 1) => {
+        const h = t.houses[i], now = player.lords.find((l) => l.house === h)?.who ?? player.crowns.find((c) => P(realm, c.king).house === h)?.king ?? (st && st.crown.holder !== null && P(realm, st.crown.holder).house === h ? st.crown.holder : null);
+        const past = t.heads[i].filter((x) => x !== now && P(realm, x).died !== null && !st?.undead.has(x)).slice(-3);
+        return <span className={s.clan}>{past.map((x) => <Portrait key={x} realm={realm} id={x} size={24} onPick={onPick} />)}{now !== null ? face(now, "angry") : <Shield house={H(realm, h)} size={28} />}</span>;
+      };
+      return <li className={cx(s.brew, s.feud)} title={`The ${H(realm, t.houses[0]).name} and ${H(realm, t.houses[1]).name} feud, since ${yearOf(realm, t.start)}`}>{side(0)}<span className={s.hate} style={{ "--k": Math.min(1, t.progress), "--c": houseColour(H(realm, t.houses[0])).main, "--c2": houseColour(H(realm, t.houses[1])).main } as CSSProperties}><Icon name="swords" size={20} /></span>{side(1)}</li>;
     }
     case "prophecy": return <li className={cx(s.brew, s.omen)}><Icon name="eye" size={20} /><p><Prose realm={realm} text={t.text} onPick={onPick} /></p></li>;
     default: return null;

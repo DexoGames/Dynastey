@@ -13,6 +13,7 @@ npx tsx scripts/people.ts    # how different people and houses are
 npx tsx scripts/crowd.ts     # how crowded the tree gets, and what starts wars
 npx tsx scripts/blood.ts     # hidden children, and how the truth came out (add a seed to read them)
 npx tsx scripts/rivals.ts    # who fights whom, who holds the land (add a seed to read it)
+npx tsx scripts/lords.ts     # how long feuds and independent lords last
 npx tsx scripts/lives.ts 7   # read some life stories
 npx tsx scripts/drama.ts 40  # is it any good: focus, rivalries, endings, surprise, causes
 npx tsx scripts/modes.ts     # the same moment meddled with in different ways, and what came of it
@@ -45,7 +46,7 @@ Nobody writes the plot. Three layers do, each in `src/sim`:
 
 1. **Overgenerate** (`storylets.ts`). People have inherited drives, loves, grudges and secrets. Every month, everything anyone might plausibly do is listed.
 2. **Curate** (`director.ts`). A drama manager scores the list on pacing, callbacks to earlier events, stakes, novelty and who we already know, then picks one. It only chooses between things the characters already wanted. It never invents or rigs.
-3. **Sift** (`sifter.ts`). Patterns are spotted after the fact (feuds, revenge, three crowns in five years), named, and fed back so the director can build on them.
+3. **Sift** (`sifter.ts`). Patterns are spotted after the fact (revenge, love across a feud, three crowns in five years), named, and fed back so the director can build on them.
 
 Every event stores the events that caused it.
 
@@ -58,7 +59,8 @@ Every event stores the events that caused it.
 None of these is a scripted plot. They are rules that anyone can end up caught in.
 
 - `houses.ts`: who inherits a house, and when houses split, join or die out.
-- `land.ts`: the map, and the only source of a house's power. Regions differ in wealth and temper, remember old families, and slip away from lords who are cruel, distant or own too much. Neighbours take what is empty or badly held. A lord strong and distant enough can put on a second crown, and other houses choose who to kneel to.
+- `land.ts`: the map, and the only source of a house's power. Regions differ in wealth and temper, remember old families, and slip away from lords who are cruel, distant or own too much. Neighbours take what is empty or badly held. A lord who has managed without a king for long enough can put on a second crown, and other houses choose who to kneel to.
+- `lords.ts`: everybody between the crown and the country. Whoever leads a house with land is a lord, and with three regions a duke. Under a weak crown they can stop answering to it: no taxes, no royal justice, no fighting in its wars, until they are beaten or won back. Houses also keep count of what has been done to them. Enough of it is a feud, which each new head inherits with the land, and which ends in a wedding, a handshake, forgetting, or one family left.
 - `claims.ts`: anyone with a better case than the monarch can gather backers and say so. The monarch can back down, bargain or fight.
 - `vows.ts`: oaths, debts, betrothals and hostages, and what breaking them costs.
 - `aims.ts`: what somebody wants more than anything else, and who is in the way. Events give people aims, aims bend what they do next, and an aim can be inherited, given up or finished.

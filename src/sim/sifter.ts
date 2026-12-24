@@ -1,6 +1,7 @@
-import { closeKin, emit, H, isParent, P } from "./realm";
+import { closeKin, emit, isParent, P } from "./realm";
 import { siblings } from "./realm";
 import { nemesis } from "./aims";
+import { feudOf } from "./lords";
 import type { EventType, Happening, Id, Realm, Saga } from "./types";
 
 /** Two people, and everything they have done to each other. */
@@ -44,21 +45,6 @@ export function sift(s: Realm, from: number) {
   const fresh = s.log.slice(from);
   for (const e of fresh) {
     if (e.type === "saga") continue;
-
-    // A feud: the same two houses, hurting each other, again and again.
-    if (HOSTILE.includes(e.type) && e.who.length > 1) {
-      const [a, b] = [P(s, e.who[0]).house, P(s, e.who[1]).house];
-      if (a !== b) {
-        const run = s.log.filter((x) => x.t > s.t - 12 * 45 && HOSTILE.includes(x.type) && x.who.length > 1 && x.heat > 3.5 &&
-          [P(s, x.who[0]).house, P(s, x.who[1]).house].sort().join() === [a, b].sort().join());
-        if (run.length >= 7) {
-          const [x, y] = [a, b].sort((p, q) => p - q);
-          const years = Math.round((s.t - run[0].t) / 12);
-          note(s, `feud-${x}-${y}`, `The ${H(s, x).name} and ${H(s, y).name} feud`, [], [x, y], run.map((r) => r.id), run.length,
-            `{h0} and {h1} have fought for ${Math.max(1, years)} years.`);
-        }
-      }
-    }
 
     // Brothers and sisters who never got over it.
     if ((HOSTILE.includes(e.type) || e.type === "squabble" || e.type === "cadet" || e.type === "war") && e.who.length > 1) {
@@ -132,8 +118,8 @@ export function sift(s: Realm, from: number) {
 
     if ((e.type === "wedding" || e.type === "elope") && e.who.length > 1) {
       const [a, b] = [P(s, e.who[0]), P(s, e.who[1])];
-      const feud = s.sagas.find((g) => g.key.startsWith("feud") && g.houses.includes(a.house) && g.houses.includes(b.house));
-      if (feud) note(s, `lovers-${a.id}-${b.id}`, "Across the feud", [a.id, b.id], [a.house, b.house], [...feud.events.slice(-2), e.id], 1, "{0} and {1} have married across the {h0} and {h1} feud.");
+      const feud = feudOf(s, P(s, e.who[0]).birthHouse, P(s, e.who[1]).birthHouse);
+      if (feud) note(s, `lovers-${a.id}-${b.id}`, "Across the feud", [a.id, b.id], [a.house, b.house], [feud.cause, ...(feud.last !== null ? [feud.last] : []), e.id], 1, "{0} and {1} have married across the {h0} and {h1} feud.");
       for (const x of [a, b]) {
         const n = s.unions.filter((u) => u.a === x.id || u.b === x.id).length;
         if (n >= 3) note(s, `wed-${x.id}`, `The ${["", "", "", "three", "four", "five", "six", "seven"][Math.min(7, n)]} marriages of ${x.name}`, [x.id], [x.house], s.log.filter((y) => (y.type === "wedding" || y.type === "elope") && y.who.includes(x.id)).map((y) => y.id), n, "{0} is married again.");

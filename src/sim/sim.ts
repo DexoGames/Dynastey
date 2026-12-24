@@ -16,13 +16,14 @@ import { esteem, tickRight } from "./right";
 import { lineOfSuccession } from "./succession";
 import { tickSway } from "./sway";
 import { tickHand } from "./meddle";
+import { dub, tally, tickLords } from "./lords";
 import { upstart } from "./storylets";
 import type { Happening, Realm } from "./types";
 
 export function createRealm(seed: number): Realm {
   const s: Realm = {
     seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], regions: [], capital: 0, houses: [], unions: [], bonds: [], secrets: [], threads: [], vows: [], aims: [], weary: 0, feast: null, owed: null,
-    log: [], reigns: [], heard: 0, sagas: [], pulse: [], rel: {}, monarch: null, law: "eldest", chosenHeir: null,
+    log: [], reigns: [], heard: 0, sagas: [], pulse: [], rel: {}, wrongs: {}, monarch: null, law: "eldest", chosenHeir: null,
     director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100, said: {},
   };
   s.name = realmName(s);
@@ -48,6 +49,7 @@ export function createRealm(seed: number): Realm {
   royal.head = king.id;
   other.head = consort.id;
   royal.right = range(s, 0.5, 0.72);
+  for (const h of s.houses) dub(s, h.id);
   crown(s, king, "founding", []);
   king.crowned = 0;
   for (const p of s.people.slice(0, 5)) p.fame = 2.5;
@@ -69,6 +71,7 @@ export function step(s: Realm): Happening[] {
   endParley(s);
   tickCourt(s);
   tickLand(s);
+  tickLords(s);
   tickRight(s);
   tickSway(s);
   for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
@@ -84,7 +87,7 @@ export function step(s: Realm): Happening[] {
   }
   direct(s);
   tickHand(s, from);
-  for (const e of s.log.slice(since)) { feel(s, e); esteem(s, e); appraise(s, e); }
+  for (const e of s.log.slice(since)) { feel(s, e); esteem(s, e); appraise(s, e); tally(s, e); }
   tickAims(s, lineOfSuccession(s));
   upbringing(s);
   comeOfAge(s);

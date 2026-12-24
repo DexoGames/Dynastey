@@ -163,6 +163,10 @@ export function perform(st: Stage, e: Happening, secs: number) {
       st.emote(a, "glad", 3); st.pop(a, 3); break;
     case "revolt": st.emote(a, e.land ? "grief" : "angry", 4); st.kick(a, 150, 0); if (b !== undefined) st.emote(b, "glad", 4); break;
     case "secede": fx.bump(8); fx.ring(A.x, A.y, col(a).main, 110, 0, 7); st.pop(a, 7); st.emote(a, "glad", 5); if (b !== undefined && s.people[b].died === null) st.emote(b, "angry", 5); break;
+    case "unbound": fx.bump(5); fx.ring(A.x, A.y, col(a).main, 90, 0, 6); fx.slam("broken", A.x, A.y - 56, 40, CREAM, () => fx.bump(2)); st.pop(a, 5); st.emote(a, "glad", 4); if (b !== undefined) st.emote(b, "angry", 4); break;
+    case "feud": st.emote(a, "angry", 5); if (b !== undefined) { st.emote(b, "angry", 5); fx.slam("swords", (A.x + B.x) / 2, (A.y + B.y) / 2, 52, CREAM, () => fx.bump(4), { delay: 0.2 }); } break;
+    case "peace": st.emote(a, "glad", 5); if (b !== undefined) { st.emote(b, "glad", 5); fx.slam("hands", (A.x + B.x) / 2, (A.y + B.y) / 2, 48, CREAM, () => fx.bump(2), { delay: 0.2 }); } break;
+    case "duke": fx.ring(A.x, A.y, GOLD, 70, 0, 5); st.pop(a, 4); st.emote(a, "glad", 4); break;
     case "kneel": st.kick(a, 0, 240); if (b !== undefined) st.emote(b, "glad", 4); break;
     case "defect": st.emote(a, "sly", 4); if (b !== undefined) st.emote(b, "glad", 4); if (d !== undefined) st.emote(d, "angry", 4); break;
     case "betray":

@@ -5,7 +5,7 @@ import type { EventType } from "../sim/types";
 import { cx, Icon } from "./bits";
 import s from "./Booth.module.css";
 
-const NAMES: Record<string, string> = { flatter: "Flatter", isolate: "Isolate", defy: "Say no", forge: "Forge a claim", longing: "Fall in love", jealous: "Grow jealous", choose: "Choose", ally: "Find an ally", confront: "Say it out loud", mend: "Forgive", renounce: "Let it go", inquire: "Ask questions", suspect: "Blame", newhouse: "New house", rival: "Rival suitor", return: "Exile returns", pretender: "Impostor", exposed: "Exposure", haunt: "Haunting", legitimise: "Make legal", cadet: "Split house", unite: "Join houses", favoured: "Favourite child", claim: "Rival claim", ward: "Hostage", ambush: "Betrayal at supper", parley: "Peace talks", hint: "Odd behaviour", owned: "Own a child" };
+const NAMES: Record<string, string> = { unbound: "Break away", kneel: "Kneel", peace: "Offer peace", flatter: "Flatter", isolate: "Isolate", defy: "Say no", forge: "Forge a claim", longing: "Fall in love", jealous: "Grow jealous", choose: "Choose", ally: "Find an ally", confront: "Say it out loud", mend: "Forgive", renounce: "Let it go", inquire: "Ask questions", suspect: "Blame", newhouse: "New house", rival: "Rival suitor", return: "Exile returns", pretender: "Impostor", exposed: "Exposure", haunt: "Haunting", legitimise: "Make legal", cadet: "Split house", unite: "Join houses", favoured: "Favourite child", claim: "Rival claim", ward: "Hostage", ambush: "Betrayal at supper", parley: "Peace talks", hint: "Odd behaviour", owned: "Own a child" };
 
 /** The control room: what the drama manager wanted, what it was offered, what it chose. */
 export function Booth({ player }: { player: Player }) {

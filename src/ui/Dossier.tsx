@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import type { Player } from "../player";
 import { DEATH_ICON, EVENT_ICON, type IconName } from "../stage/icons";
 import { ageOf, called, H, headOf, P, spouseOf, traitsOf, yearOf } from "../sim/realm";
+import { feuds, isFree, otherSide } from "../sim/lords";
 import { biography, madeBy } from "../sim/biography";
 import { manner } from "../sim/nature";
 import { aimOf } from "../sim/aims";
@@ -33,14 +34,16 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
   // For most wants the person that matters is the one in the way. For some it is the one it is all for.
   const goal = aim && aim.kind !== "restore" && aim.about !== null ? aim.about : null, foe = aim && alive(aim.foe) && aim.foe !== goal ? aim.foe : null;
   const h = player.hand, bet = h.stakes.find((x) => x.who === id), odds = price(player.bookie.odds[id] ?? 0), coins = Math.min(h.purse, Math.max(10, Math.round(h.purse / 25) * 5));
+  const lord = dead ? undefined : player.lords.find((l) => l.who === id);
   const pays = (gold: number, o: number) => Math.round(gold * o * word(p));
   return (
     <section className={s.dossier} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={p.name}>
       <header>
-        <Portrait realm={r} id={id} size={92} crown={r.monarch === id} />
+        <Portrait realm={r} id={id} size={92} crown={r.monarch === id || st?.rivals.has(id)} rank={lord?.rank} />
         <div>
           <h2>{st ? st.title(p) : called(p)}</h2>
           {p.epithet && <em>{p.epithet}</em>}
+          {lord && <em>{r.regions.filter((x) => player.land[x.id] === lord.house).map((x) => x.name).join(", ")}</em>}
           <p className={s.span}><span>{dead ? `${yearOf(r, p.born)}-${yearOf(r, p.died!)}` : Math.floor(ageOf(r, p))}</span>{dead && p.how && <Icon name={DEATH_ICON[p.how]} size={15} />}<Shield house={H(r, p.house)} size={20} /><b>{H(r, p.house).name}</b></p>
         </div>
         <button className={s.close} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
@@ -50,7 +53,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
         const from = madeBy(r, p, t.drive, t.high);
         const why = from && ("who" in from ? `${from.how === "blood" ? "Inherited from" : "Learned from"} ${P(r, from.who).name}` : "Life did this");
         return <span key={t.label} title={why ?? undefined}>{t.label}{from && ("who" in from ? <Portrait realm={r} id={from.who} size={20} expr="calm" onPick={onPick} title={false} /> : <Icon name={r.log[from.event].how ? DEATH_ICON[r.log[from.event].how!] : EVENT_ICON[r.log[from.event].type]} size={13} />)}</span>;
-      })}{ageOf(r, p) >= 18 && (p.honour < 0.28 || p.honour > 0.85) && <span className={s.word}>{p.honour < 0.28 ? "Faithless" : "True to their word"}</span>}</div>}
+      })}{lord?.to === null && <span className={s.word}>Independent</span>}{ageOf(r, p) >= 18 && (p.honour < 0.28 || p.honour > 0.85) && <span className={s.word}>{p.honour < 0.28 ? "Faithless" : "True to their word"}</span>}</div>}
       {(sp || kids.length > 0) && <div className={s.kin}>{sp && <><Portrait realm={r} id={sp.id} size={38} onPick={onPick} /><Icon name="ring" size={18} /></>}{kids.map((k) => <Portrait key={k.id} realm={r} id={k.id} size={30} onPick={onPick} />)}</div>}
       {aim && aim.grip > 0.25 && <div className={cx(s.ties, s.aim)}>
         <Icon name={WANTS[aim.kind][0]} size={20} /><span className={goal !== null || foe !== null || aim.kind === "restore" ? "sr" : undefined}>{WANTS[aim.kind][1]}</span>
@@ -80,6 +83,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
 export function HouseCard({ player, id, onPick, onClose }: { player: Player; id: Id; onPick: (id: Id) => void; onClose: () => void }) {
   const r = player.realm, st = player.stage, h = H(r, id), head = headOf(r, id), c = houseColour(h);
   const us = r.people.filter((p) => p.house === id && (p.died === null || st?.undead.has(p.id)) && !st?.unborn.has(p.id)).sort((a, b) => Number(b.id === head?.id) - Number(a.id === head?.id) || a.born - b.born);
+  const lord = player.lords.find((l) => l.house === id), land = r.regions.filter((x) => player.land[x.id] === id), foes = h.fallen === null ? feuds(r).filter((f) => f.houses.includes(id) && !st?.hiddenThreads.has(f.id)) : [];
   const seats = r.reigns.filter((x) => H(r, x.house).id === id).length;
   return (
     <section className={cx(s.dossier, s.house)} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={h.name}>
@@ -91,8 +95,10 @@ export function HouseCard({ player, id, onPick, onClose }: { player: Player; id:
         </div>
         <button className={s.close} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
       </header>
-      <div className={s.traits}>{manner(h, 3).map((t) => <span key={t.label}>{t.label}</span>)}</div>
-      {us.length > 0 && <div className={s.kin}>{us.slice(0, 12).map((p) => <Portrait key={p.id} realm={r} id={p.id} size={p.id === head?.id ? 46 : 32} crown={r.monarch === p.id || st?.rivals.has(p.id)} onPick={onPick} />)}</div>}
+      {land.length > 0 && <p className={s.land}>{land.map((x) => x.name).join(", ")}</p>}
+      <div className={s.traits}>{manner(h, 3).map((t) => <span key={t.label}>{t.label}</span>)}{isFree(r, id) && lord?.to === null && <span className={s.word}>Independent</span>}</div>
+      {foes.length > 0 && <div className={cx(s.ties, s.grudge)}><Icon name="swords" size={18} /><span className="sr">Feuds with</span>{foes.map((f) => { const o = H(r, otherSide(f, id)); return <span key={f.id} className={s.foe}><Shield house={o} size={28} />{o.name}</span>; })}</div>}
+      {us.length > 0 && <div className={s.kin}>{us.slice(0, 12).map((p) => <Portrait key={p.id} realm={r} id={p.id} size={p.id === head?.id ? 46 : 32} crown={r.monarch === p.id || st?.rivals.has(p.id)} rank={p.id === lord?.who ? lord.rank : undefined} onPick={onPick} />)}</div>}
     </section>
   );
 }

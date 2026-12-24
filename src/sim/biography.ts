@@ -59,6 +59,11 @@ const MEANT: Partial<Record<EventType, (Line | null)[]>> = {
   mend: [({ x }) => x && [4.6, `Forgave ${p$(x)}`], ({ x }) => x && [4.2, `Was forgiven by ${p$(x)}`]],
   suspect: [({ x, y }) => x && y && [5, `Blamed ${p$(x)} for ${p$(y)}, wrongly`], ({ y }) => y && [4.6, `Blamed for ${p$(y)}'s death, wrongly`]],
   takeup: [({ x }) => x && [4.8, `Took up ${p$(x)}'s fight`], null],
+  unbound: [({ x }) => x && [7, `Stopped kneeling to ${p$(x)}`], null],
+  kneel: [({ x }) => x && [4.8, `Knelt to ${p$(x)}`], null],
+  duke: [({ me }) => [4.4, `Became a ${me.sex === "f" ? "duchess" : "duke"}`]],
+  feud: [({ s, e }) => [5.2, `Began a feud with ${h$(s, e.houses[1])}`], ({ s, e }) => [5.2, `Began a feud with ${h$(s, e.houses[0])}`]],
+  peace: [({ s, e }) => [5.8, e.who.length > 1 ? `Ended the feud with ${h$(s, e.houses[1])}` : `Outlived ${h$(s, e.houses[1])}`], ({ s, e }) => [5.8, `Ended the feud with ${h$(s, e.houses[0])}`]],
   tourney: [() => [2.6, "Won a tourney"]],
   recover: [() => [2.4, "Nearly died of a fever"]],
 };

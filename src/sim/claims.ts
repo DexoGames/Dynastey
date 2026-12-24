@@ -168,7 +168,7 @@ export function dethrone(s: Realm, k: Person, by: Person, cause: Id) {
 
 /** Nobody hands over a crown for nothing. */
 export function thank(s: Realm, k: Person, houses: Id[], maker: Id | null, cause: Id) {
-  const best = houses.filter((h) => h !== k.house && H(s, h).fallen === null).sort((a, b) => H(s, b).power - H(s, a).power)[0];
+  const best = houses.filter((h) => { const q = headOf(s, h); return h !== k.house && H(s, h).fallen === null && q && !isParent(k, q); }).sort((a, b) => H(s, b).power - H(s, a).power)[0];
   const who = maker !== null && alive(P(s, maker)) ? P(s, maker) : best !== undefined ? headOf(s, best) : null;
   if (who && who.id !== k.id && who.house !== k.house) vow(s, "favour", k, who, cause, { size: 0.7, due: s.t + Math.round(range(s, 36, 90)) });
 }

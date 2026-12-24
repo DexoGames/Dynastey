@@ -1,6 +1,7 @@
 import { ageOf, alive, emit, headOf, living, livingHouses, P, spouseOf, threadCast } from "./realm";
 import { lineOfSuccession } from "./succession";
 import { say } from "./acts";
+import { heirOf } from "./houses";
 import type { Id, Person, Realm } from "./types";
 
 /**
@@ -17,9 +18,10 @@ export function importance(s: Realm, line = lineOfSuccession(s)): Map<Id, number
     up(spouseOf(s, p)?.id, kin + 0.1);
     for (const c of s.people) if (alive(c) && (c.father === p.id || c.mother === p.id)) up(c.id, kin);
   };
-  for (const p of living(s)) up(p.id, Math.min(1, p.fame / 5) + (p.standing === "jail" || p.standing === "exile" || p.ward !== null || p.former ? 0.35 : 0));
+  for (const p of living(s)) up(p.id, Math.min(1, p.fame / 6.5) + (p.standing === "jail" || p.standing === "exile" || p.ward !== null || p.former ? 0.35 : 0));
   line.forEach((id, i) => up(id, i < 4 ? 0.9 - i * 0.1 : 0.3));
-  for (const h of livingHouses(s)) near(headOf(s, h.id), 0.75, 0.42);
+  // A lord, whoever they married, and whoever comes next. The other children find something to do in the country.
+  for (const h of livingHouses(s)) { near(headOf(s, h.id), 0.75, 0.34); up(spouseOf(s, headOf(s, h.id) ?? { union: null } as Person)?.id, 0.5); up(heirOf(s, h.id)?.id, 0.6); }
   if (s.monarch !== null) near(P(s, s.monarch), 1, 0.7);
   for (const t of s.threads) for (const id of threadCast(t)) up(id, t.kind === "pregnancy" ? 0 : 0.7);
   for (const x of s.secrets) if (x.open) up(x.subject, 0.45);
@@ -41,7 +43,7 @@ export function tickCourt(s: Realm) {
   if (!yearly) return;
   const v = importance(s, line), dull = (p: Person) => (v.get(p.id) ?? 0) < MINOR;
   for (const p of living(s)) {
-    if (p.standing !== "free" || ageOf(s, p) < 23 || !dull(p)) continue;
+    if (p.standing !== "free" || ageOf(s, p) < 20 || !dull(p)) continue;
     const us = family(s, p);
     // Whole households leave together or not at all.
     if (us.every((q) => q.standing === "free" && dull(q))) for (const q of us) q.standing = "away";

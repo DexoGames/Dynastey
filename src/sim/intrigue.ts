@@ -47,7 +47,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
         addBond(s, a.id, b.id, "grudge", 0.22 + a.drives.temper * 0.2, e.id);
       });
       // Sharing a house gets harder once somebody owns it.
-      if (adult(s, a) && houses.length < 9 && headOf(s, a.house)?.id === b.id && a.house === b.house && H(s, a.house).power > 18 && !regency && !war && ageOf(s, a) < 58) {
+      if (adult(s, a) && houses.length < 7 && headOf(s, a.house)?.id === b.id && a.house === b.house && H(s, a.house).power > 18 && !regency && !war && ageOf(s, a) < 58) {
         const hurt = grudgeStr(s, a.id, b.id);
         if (hurt > 0.3) add("cadet", [a, b], hurt * 0.55 + a.drives.ambition * 0.35, 5.8, [g(a, b)?.cause], () => cadet(s, a, g(a, b)?.cause ?? null, b));
       }

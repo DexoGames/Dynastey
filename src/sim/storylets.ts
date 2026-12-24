@@ -16,6 +16,7 @@ import { betrothed, held } from "./vows";
 import { hearts } from "./hearts";
 import { discredit, papers } from "./paper";
 import { manners, sees, via, whisperers } from "./sway";
+import { barons } from "./lords";
 import type { PlotMotive, ThreadOf, Secret } from "./types";
 import { lineOfSuccession } from "./succession";
 import type { EventType, Id, Law, Person, Prophecy, Realm, Region } from "./types";
@@ -458,6 +459,7 @@ export function candidates(s: Realm): Candidate[] {
     }
   }
   intrigues(s, add, line);
+  barons(s, add);
   pursuits(s, add);
   add("quiet", [], 0.3, 0.6, [], () => {
     emit(s, "quiet", { heat: 0.6, text: say(s, ["A good harvest. Nobody is murdered.", "The bees do well this year.", "A new bridge opens.", "A comet is expected, and does not come.", "Taxes go up.", "It snows until April.", "The palace cat has kittens in the crown box.", "Actors put on a comedy about the royal family, and leave quickly."]) });

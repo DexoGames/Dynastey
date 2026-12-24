@@ -8,6 +8,7 @@ import { cadet } from "./houses";
 import { giveWard, spare, sworn } from "./vows";
 import { upstart } from "./storylets";
 import { sees } from "./sway";
+import { bow, feudOf, isFree, loyal } from "./lords";
 import type { Add } from "./storylets";
 import type { Happening, House, Id, Person, Realm, Region, Terrain, ThreadOf } from "./types";
 
@@ -136,8 +137,8 @@ export const crownOver = (s: Realm, h: Id): Schism | null => schisms(s).find((t)
 /** How far the monarch's word carries, 0..1. */
 export function authority(s: Realm): number {
   if (s.monarch === null) return 0;
-  const k = P(s, s.monarch), rest = livingHouses(s).filter((h) => h.id !== k.house && !crownOver(s, h.id)), top = Math.max(20, ...rest.map((h) => h.power));
-  return clamp(0.42 + (H(s, k.house).right - 0.4) * 0.4 + (H(s, k.house).power - top) / 90 + (k.honour - 0.5) * 0.25 + (k.drives.valour - 0.5) * 0.2 + (adult(s, k) ? 0 : -0.24) - (threadsOf(s, "war").length ? 0.3 : 0) - schisms(s).length * 0.14 - k.doubt * 0.12);
+  const k = P(s, s.monarch), rest = livingHouses(s).filter((h) => h.id !== k.house && loyal(s, h.id)), out = livingHouses(s).filter((h) => isFree(s, h.id)).length, top = Math.max(20, ...rest.map((h) => h.power));
+  return clamp(0.42 + (H(s, k.house).right - 0.4) * 0.4 + (H(s, k.house).power - top) / 90 + (k.honour - 0.5) * 0.25 + (k.drives.valour - 0.5) * 0.2 + (adult(s, k) ? 0 : -0.24) - (threadsOf(s, "war").length ? 0.3 : 0) - schisms(s).length * 0.14 - out * 0.05 - k.doubt * 0.12);
 }
 
 export function take(s: Realm, r: Region, h: Id | null, e: Happening | null) {
@@ -190,6 +191,8 @@ export function tickLand(s: Realm) {
   for (const r of s.regions) {
     // Whatever happened to a house, its land does not follow it into the ground.
     if (r.holder !== null && H(s, r.holder).fallen !== null) take(s, r, H(s, r.holder).joined !== null && H(s, H(s, r.holder).joined!).fallen === null ? H(s, r.holder).joined : null, null);
+    // A family with nobody left outside the church cannot hold anything.
+    if (r.holder !== null && r.id !== s.capital && !headOf(s, r.holder)) take(s, r, null, null);
     let to: number;
     if (r.holder === null) to = 0.5 + r.wild * 0.4;
     else {
@@ -213,6 +216,7 @@ export function raiseCrown(s: Realm, p: Person, houses: Id[], e: Happening) {
   p.rival = true;
   p.standing = "free";
   for (const t of schisms(s)) t.houses = t.houses.filter((h) => !houses.includes(h));
+  for (const h of [p.house, ...houses]) H(s, h).free = null;
   addThread(s, { kind: "schism", king: p.id, houses: [...new Set([p.house, ...houses])], cause: e.id });
 }
 export function endSchism(s: Realm, t: Schism) {
@@ -281,9 +285,10 @@ export function lands(s: Realm, add: Add) {
       if (r.holder === null || r.holder === a.house || r === cap || !(mine.length ? borders(s, r, a.house) : r.unrest > 0.4)) continue;
       const b = headOf(s, r.holder);
       if (!b || s.t - r.since < 24 || spouseOf(s, a)?.id === b.id || isParent(a, b) || isParent(b, a)) continue;
-      const cross = crownOver(s, r.holder) !== ca;
+      // The crown can only tell two lords to stop if both of them still listen to it.
+      const cross = crownOver(s, r.holder) !== ca || isFree(s, r.holder) !== isFree(s, a.house), feud = feudOf(s, a.house, r.holder);
       const v = a.drives.ambition * 0.4 + a.drives.valour * 0.15 + (bond(s, a.id, b.id, "grudge")?.str ?? 0) * 0.3 - houseRel(s, a.house, b.house) * 0.25 - opinion(s, a, b) / 400 + (H(s, a.house).power - H(s, b.house).power) / 150
-        + (r.heart === a.house ? 0.28 : 0) + r.unrest * 0.22 + (adult(s, b) ? 0 : 0.14) - Math.max(0, mine.length - 3) * 0.06 - (cross ? -0.12 : rule * 0.4) - (sworn(s, a.id, b.id) ? 0.3 : 0) - a.drives.mercy * 0.12 - (a === king ? 0.24 : 0) - s.weary * 0.25 + 0.04;
+        + (r.heart === a.house ? 0.28 : 0) + r.unrest * 0.22 + (adult(s, b) ? 0 : 0.14) - Math.max(0, mine.length - 3) * 0.06 - (cross ? -0.12 : rule * 0.4) - (sworn(s, a.id, b.id) ? 0.3 : 0) - a.drives.mercy * 0.12 - (a === king && !isFree(s, r.holder) ? 0.24 : 0) + (feud ? 0.06 + feud.progress * 0.14 : 0) - s.weary * 0.25 + 0.04;
       if (!best || v > best.v) best = { b, r, v };
     }
     if (!best) continue;
@@ -302,7 +307,9 @@ export function lands(s: Realm, add: Add) {
       if (!won) return;
       take(s, r, a.house, e);
       if (chance(s, 0.1) && able(s, l) && l !== king) kill(s, l, "battle", { killer: w, causes: [e.id], text: `{1} kills {0} at ${r$(r)}.` });
-      if (a === king || b === king || crownOver(s, a.house) || crownOver(s, r.holder!) || H(s, b.house).fallen !== null) return;
+      // Beaten by the crown, somebody who bowed to nobody has to think again.
+      if (a === king && isFree(s, b.house) && able(s, b) && chance(s, 0.75 - b.drives.valour * 0.4 - holdings(s, b.house).length * 0.06)) { bow(s, b, king, [e.id], true); return; }
+      if (a === king || b === king || !loyal(s, a.house) || !loyal(s, b.house) || H(s, b.house).fallen !== null) return;
       // The law, if anybody is strong enough to be it.
       if (chance(s, rule * 0.85 - 0.06 + (sees(s, king, b) - sees(s, king, a)) / 260)) {
         const x = emit(s, "decree", { who: [king, a, b], houses: [b.house], causes: [e.id], heat: 4, text: say(s, [`{0} makes {1} give ${r$(r)} back.`, `{0} sends {1} home from ${r$(r)} with a fine.`]) });
@@ -337,7 +344,7 @@ export function lands(s: Realm, add: Add) {
       const e = mark(emit(s, "revolt", { who: [lord], houses: [h], heat: 5, text: say(s, [`${r$(r)} throws out {0}'s men. Nobody rules it now.`, `{0} loses ${r$(r)} to a mob, a priest and a very angry goose.`, `${r$(r)} burns {0}'s tax office, and then the tax man's hat.`, `${r$(r)} stops answering {0}'s letters. The messengers stop coming back.`, `{h0} is driven out of ${r$(r)}. The keys go down a well.`]) }));
       take(s, r, null, e);
       // Somebody was at the front of the crowd.
-      if (houses.length < 9 && chance(s, 0.55)) upstart(s, false, r, e.id);
+      if (houses.length < 7 && chance(s, 0.55)) upstart(s, false, r, e.id);
     }
   });
 
@@ -346,11 +353,11 @@ export function lands(s: Realm, add: Add) {
     const own = holdings(s, king.house).filter((r) => r !== cap), spareLand = vacant(s)[0] ?? (own.length > 3 ? own.sort((a, b) => b.unrest - a.unrest)[0] : null);
     if (spareLand && !since(s, 40, (e) => e.type === "grant")) {
       const r = spareLand, kids = membersOf(s, king.house).filter((p) => p.id !== king.id && able(s, p) && spouseOf(s, king)?.id !== p.id).sort((a, b) => a.born - b.born).slice(1);
-      if (houses.length < 9) for (const p of kids) add("grant", [king, p], 0.2 + kids.length * 0.12 + opinion(s, king, p) / 220 + p.drives.ambition * 0.2, 4.6, [], () => {
+      if (houses.length < 7) for (const p of kids) add("grant", [king, p], 0.2 + kids.length * 0.12 + opinion(s, king, p) / 220 + p.drives.ambition * 0.2, 4.6, [], () => {
         const e = emit(s, "grant", { who: [king, p], houses: [king.house], heat: 3.4, text: say(s, [`{0} gives {1} ${r$(r)} to rule, and some peace at home.`, `{1} asks {0} for something to do, and is given ${r$(r)}.`]) });
         cadet(s, p, e.id, null, r);
       });
-      const pet = lords.filter((l) => l.house !== king.house && !crownOver(s, l.house) && holdings(s, l.house).length < 3).sort((a, b) => sees(s, king, b) - holdings(s, b.house).length * 20 - sees(s, king, a) + holdings(s, a.house).length * 20)[0];
+      const pet = lords.filter((l) => l.house !== king.house && loyal(s, l.house) && holdings(s, l.house).length < 3).sort((a, b) => sees(s, king, b) - holdings(s, b.house).length * 20 - sees(s, king, a) + holdings(s, a.house).length * 20)[0];
       if (pet) add("grant", [king, pet], 0.12 + sees(s, king, pet) / 160 + king.drives.guile * 0.15 + (holdings(s, pet.house).length ? 0 : 0.25), 3.6, [], () => {
         const e = emit(s, "grant", { who: [king, pet], houses: [pet.house], heat: 3.6, text: say(s, [`{0} gives ${r$(r)} to {1}, who had been hinting.`, `{1} is made lord of ${r$(r)}. {0} expects this to be remembered.`, `{0} pays {1} for years of loyalty with ${r$(r)}.`]) });
         take(s, r, pet.house, e);
@@ -363,12 +370,14 @@ export function lands(s: Realm, add: Add) {
   // Far enough away, and strong enough, a lord starts to wonder what the difference is.
   const rivals = schisms(s);
   if (!war && rivals.length < 2) for (const l of lords) {
-    if (l === king || l.house === king.house || crownOver(s, l.house) || since(s, 12 * 12, (e) => (e.type === "secede" || e.type === "kneel") && e.who.includes(l.id))) continue;
+    if (l === king || l.house === king.house || crownOver(s, l.house) || since(s, 12 * 12, (e) => e.type === "secede" && e.who.includes(l.id))) continue;
     const seat = seatOf(s, l.house), mine = holdings(s, l.house), word = sworn(s, l.id, king.id), g = bond(s, l.id, king.id, "grudge");
+    // Nobody goes from paying taxes to wearing a crown in one step. They have to have managed without one first.
+    if (!isFree(s, l.house) || s.t - s.log[H(s, l.house).free!].t < 12 * 9) continue;
     if (!seat || mine.length < 2 || membersOf(s, l.house).length < 2 || closeKin(s, l, king) && isParent(king, l)) continue;
     const v = l.drives.ambition * 0.55 + l.drives.valour * 0.18 + (g?.str ?? 0) * 0.25 - opinion(s, l, king) / 280 + (H(s, l.house).power - H(s, king.house).power) / 110 + hops(s, seat, cap) * 0.05 + stake(s, l.id) * 0.15 - s.weary * 0.2 - rule * 0.45 - (word ? l.honour * 0.35 : 0) - 0.16;
     add("secede", [l, king], v, 8, [g?.cause], () => {
-      const e = emit(s, "secede", { who: [l, king], houses: [l.house], causes: [g?.cause], heat: 8.2, title: rivals.length ? "Three crowns" : "Two crowns", text: say(s, [`{0} is crowned in ${r$(seat)}, and will not kneel to {1}.`, `{0} orders a crown in ${r$(seat)}. {1} already has one.`, `{0} stops sending taxes to {1}, and starts signing as monarch in ${r$(seat)}.`]) });
+      const e = emit(s, "secede", { who: [l, king], houses: [l.house], causes: [g?.cause, H(s, l.house).free], heat: 8.2, title: rivals.length ? "Three crowns" : "Two crowns", text: say(s, [`{0} is crowned in ${r$(seat)}, and will not kneel to {1}.`, `{0} orders a crown in ${r$(seat)}. {1} already has one.`, `{0} stops sending taxes to {1}, and starts signing as monarch in ${r$(seat)}.`]) });
       const lean = lords.filter((q) => q !== l && q !== king && q.house !== king.house && !crownOver(s, q.house) && opinion(s, q, l) + houseRel(s, q.house, l.house) * 40 + (holdings(s, q.house).some((r) => borders(s, r, l.house)) ? 14 : -12) - opinion(s, q, king) - (sworn(s, q.id, king.id) ? q.honour * 60 : 0) - rule * 30 > 0).slice(0, 2);
       e.at = seat.id + 1;
       raiseCrown(s, l, lean.map((q) => q.house), e);

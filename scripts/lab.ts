@@ -1,7 +1,7 @@
 // Contact sheet for the art: npm run dev, then /lab.html
 import { createRealm } from "../src/sim/sim";
 import { freshGenes, mixGenes } from "../src/sim/realm";
-import { card, drawFace, drawCrown, type Expr, type Face } from "../src/stage/portrait";
+import { card, drawCoronet, drawFace, drawCrown, type Expr, type Face } from "../src/stage/portrait";
 import { HOUSE_COLOURS, INK, CREAM } from "../src/stage/palette";
 import { drawSigil, SIGILS } from "../src/stage/sigils";
 import { ICONS, iconPath, type IconName } from "../src/stage/icons";
@@ -18,5 +18,5 @@ for (let i = 0; i < 5; i++) frame(14 + i * 116, 710, 100, face(i, { genes: mixGe
 (["royal", "heir", "cloister", "stranger"] as const).forEach((k, i) => frame(14 + (i + 5) * 116, 710, 100, face(i + 7, { dress: k, age: 35, scar: i === 0 })));
 frame(14 + 9 * 116, 710, 100, face(12, { dress: "cloister", age: 35 }));
 SIGILS.forEach((_, i) => { const k = HOUSE_COLOURS[i % 11]; x.fillStyle = k.main; x.fillRect(14 + i * 82, 830, 74, 86); at(20 + i * 82, 842, 62, () => drawSigil(x, i, CREAM, k.main)); });
-x.save(); x.translate(80, 1000); drawCrown(x, 120, "#d6333f"); x.restore(); x.save(); x.translate(200, 1000); drawCrown(x, 50, "#d6333f"); x.restore();
+x.save(); x.translate(80, 1000); drawCrown(x, 120, "#d6333f"); x.restore(); x.save(); x.translate(200, 1000); drawCrown(x, 50, "#d6333f"); x.restore(); (["duke", "lord"] as const).forEach((k, i) => { x.save(); x.translate(80, 1070 + i * 60); drawCoronet(x, 120, k, "#2c6fd1"); x.restore(); x.save(); x.translate(200, 1070 + i * 60); drawCoronet(x, 34, k, "#2c6fd1"); x.restore(); });
 (Object.keys(ICONS) as IconName[]).forEach((n, i) => { x.save(); x.translate(270 + (i % 18) * 50, 940 + Math.floor(i / 18) * 60); x.scale(1.6, 1.6); x.fillStyle = INK; x.fill(iconPath(n)); x.restore(); });

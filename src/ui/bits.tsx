@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, type CSSProperties } from "react";
 import { ICONS, type IconName } from "../stage/icons";
-import { card, drawFace, drawCrown, type Expr } from "../stage/portrait";
+import { card, drawCoronet, drawFace, drawCrown, type Expr } from "../stage/portrait";
 import { drawArms } from "../stage/heraldry";
 import { HOUSE_COLOURS, INK, mix } from "../stage/palette";
 import { ageOf, H, P } from "../sim/realm";
@@ -29,7 +29,7 @@ function useCanvas(size: number, h: number, key: string, draw: (c: CanvasRenderi
   return ref;
 }
 
-export function Portrait({ realm, id, size = 40, expr, crown, onPick, title = true }: { realm: Realm; id: Id; size?: number; expr?: Expr; crown?: boolean; onPick?: (id: Id) => void; title?: boolean }) {
+export function Portrait({ realm, id, size = 40, expr, crown, rank, label, onPick, title = true }: { realm: Realm; id: Id; size?: number; expr?: Expr; crown?: boolean; rank?: "duke" | "lord"; label?: string; onPick?: (id: Id) => void; title?: boolean }) {
   const p = P(realm, id), h = H(realm, p.house);
   const e: Expr = expr ?? (p.died !== null ? "dead" : "calm");
   const age = ageOf(realm, p);
@@ -42,14 +42,19 @@ export function Portrait({ realm, id, size = 40, expr, crown, onPick, title = tr
     c.restore();
     if (e === "dead" && expr === undefined) { card(c, p.sex, 0, 0, size); c.clip(); c.globalCompositeOperation = "saturation"; c.globalAlpha = 0.88; c.fillStyle = "#808080"; c.fillRect(0, 0, size, size); }
   });
-  const body = <><canvas ref={ref} style={{ width: size, height: size }} aria-hidden="true" />{crown && <Crown size={size * 0.62} jewel={HOUSE_COLOURS[h.color].main} />}</>;
+  const body = <><canvas ref={ref} style={{ width: size, height: size }} aria-hidden="true" />{crown && <Crown size={size * 0.62} jewel={HOUSE_COLOURS[h.color].main} />}{rank && !crown && <Coronet size={size * 0.58} rank={rank} jewel={HOUSE_COLOURS[h.color].main} />}</>;
   return onPick
-    ? <button className={s.face} data-card={p.sex} style={{ width: size, height: size }} onClick={() => onPick(id)} aria-label={p.name} title={title ? p.name : undefined}>{body}</button>
+    ? <button className={s.face} data-card={p.sex} style={{ width: size, height: size }} onClick={() => onPick(id)} aria-label={label ?? p.name} title={title ? label ?? p.name : undefined}>{body}</button>
     : <span className={s.face} data-card={p.sex} style={{ width: size, height: size }}>{body}</span>;
 }
 
 export function Crown({ size, jewel }: { size: number; jewel: string }) {
   const ref = useCanvas(size, size, jewel, (c) => { c.clearRect(0, 0, size, size); c.translate(size / 2, size * 0.92); drawCrown(c, size * 0.82, jewel); });
+  return <canvas ref={ref} className={s.crown} style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
+function Coronet({ size, rank, jewel }: { size: number; rank: "duke" | "lord"; jewel: string }) {
+  const ref = useCanvas(size, size, rank + jewel, (c) => { c.clearRect(0, 0, size, size); c.translate(size / 2, size * 0.92); drawCoronet(c, size * 0.86, rank, jewel); });
   return <canvas ref={ref} className={s.crown} style={{ width: size, height: size }} aria-hidden="true" />;
 }
 

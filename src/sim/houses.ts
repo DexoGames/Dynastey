@@ -1,7 +1,8 @@
 import { addBond, addHouse, adult, ageOf, alive, childrenOf, DRIVES, emit, H, headOf, isParent, membersOf, P, shiftRel, siblings, spouseOf, unionOf } from "./realm";
 import { clamp } from "./rng";
 import { say } from "./acts";
-import { inheritLand, splitLand, take } from "./land";
+import { holdings, inheritLand, r$, seatOf, splitLand, take } from "./land";
+import { dub, inheritFeuds, otherSide } from "./lords";
 import { ordered } from "./succession";
 import type { Happening, Id, Person, Realm, Region } from "./types";
 
@@ -50,21 +51,27 @@ export function passOn(s: Realm, dead: Person, wasHead: boolean, cause: Id) {
     const next = nearest(s, dead.id, (p) => alive(p) && p.house === h.id && p.standing !== "cloister") ?? headOf(s, h.id);
     h.head = next?.id ?? null;
     if (!next || next.id === s.monarch) return;
+    const seat = seatOf(s, h.id), feud = inheritFeuds(s, next, dead, cause);
+    dub(s, h.id);
     // Being passed over hurts most when you were in the room.
     const sore = left.filter((q) => q.id !== next.id && adult(s, q) && q.standing === "free" && !isParent(q, next) && spouseOf(s, q)?.id !== next.id && q.drives.ambition > 0.5
       && (siblings(q, next) || siblings(q, dead) || isParent(dead, q))).sort((a, b) => b.drives.ambition - a.drives.ambition)[0];
-    if (!sore && (h.power < 46 || !adult(s, next))) return;
+    if (!sore && !seat) return;
     const e = emit(s, "inherit", {
-      who: sore ? [next, sore, dead] : [next, dead], houses: [h], causes: [cause], heat: sore ? 3.8 : 2.1,
+      who: sore ? [next, sore, dead] : [next, dead], houses: feud ? [h, otherSide(feud, h.id)] : [h], causes: [cause, feud ? feud.last : null], heat: (sore ? 3.8 : next.rank === "duke" ? 3.4 : 2.6) + (feud ? 0.6 : 0),
       text: sore ? say(s, ["{0} inherits {h0}. {1} expected to.", "{0} is head of {h0} now, and {1} is not. Dinner is quiet."])
-        : say(s, ["{0} is head of {h0} now.", "{h0} and its debts pass to {0}."]),
+        : feud ? say(s, [`{0} inherits ${r$(seat!)}, and the feud with {h1}.`, `{0} has ${r$(seat!)} now. {h1} sends no flowers.`, "{0} leads {h0} now, and hates {h1} as well as anybody."])
+        : !adult(s, next) ? say(s, [`${r$(seat!)} belongs to {0} now, who is ${Math.floor(ageOf(s, next))}.`])
+        : say(s, [`{0} has ${r$(seat!)} now.`, `{0} inherits ${r$(seat!)} from {1}.`, "{0} leads {h0} now.", `${r$(seat!)} and its debts pass to {0}.`]),
     });
     if (sore) addBond(s, sore.id, next.id, "grudge", 0.3 + sore.drives.ambition * 0.35, e.id);
     return;
   }
 
   const years = Math.max(1, Math.round((s.t - h.founded) / 12));
-  const kin = nearest(s, dead.id, (p) => alive(p) && p.standing !== "cloister" && p.standing !== "jail");
+  // Land with a name on it goes to somebody who can keep the name: a younger child, before a cousin with a house of their own.
+  const fit = (p: Person) => alive(p) && p.standing !== "cloister" && p.standing !== "jail", landed = holdings(s, h.id).length > 0;
+  const kin = (landed ? nearest(s, dead.id, (p) => fit(p) && p.id !== s.monarch && !leadsOrWill(s, p)) : null) ?? nearest(s, dead.id, fit);
   if (kin && years > 8) {
     const own = H(s, kin.house);
     if (h.parent === own.id || own.parent === h.id) {
@@ -132,6 +139,7 @@ export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person
   const old = x.house;
   const h = addHouse(s, { power: H(s, old).power * (over ? 0.6 : 0.5), parent: old, tongue: H(s, old).tongue });
   h.head = h.founder = x.id;
+  if (!over && !gift) h.free = H(s, old).free;
   // Half what they were raised in, half who they are.
   for (const k of DRIVES) h.ways[k] = (H(s, old).ways[k] + x.drives[k]) / 2;
   x.house = h.id;
@@ -144,6 +152,7 @@ export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person
       : say(s, ["{0} founds a new house: {h0}.", "{0} is given land, and founds {h0}."]),
   });
   if (gift) take(s, gift, h.id, e); else splitLand(s, old, h.id, !!over, e);
+  for (const q of [old, h.id]) dub(s, q);
   if (over) addBond(s, over.id, x.id, "grudge", 0.55, e.id);
   return e;
 }
@@ -170,7 +179,9 @@ export function nameRight(s: Realm, p: Person, line: Id[]): number {
   const r = line.indexOf(p.id);
   let v = p.sex === "m" ? 100 : 0;
   if (r >= 0 && r < 4) v += 300 - r * 20;
-  if (leads(s, p)) v += 60;
+  const landed = holdings(s, p.house).length > 0;
+  if (leads(s, p)) v += landed ? 170 : 60;
+  else if (landed && heirOf(s, p.house)?.id === p.id) v += 110;
   const others = membersOf(s, p.house).filter((q) => q.id !== p.id && q.standing !== "cloister" && ageOf(s, q) < 42);
   if (!others.length) v += 85;
   return v;

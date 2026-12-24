@@ -50,8 +50,9 @@ export const traitsOf = (p: Person, n = 3, least = 0.17): { drive: Drive; high: 
     .slice(0, n)
     .map(({ d, x }) => ({ drive: d, high: x > 0, label: TRAITS[d][x < -0.34 ? 0 : x < 0 ? 1 : x < 0.34 ? 2 : 3] }));
 
+export const styled = (p: Person) => (p.rank === "duke" ? (p.sex === "f" ? "Duchess" : "Duke") : p.sex === "f" ? "Lady" : "Lord");
 export function called(p: Person): string {
-  if (!p.rival && (p.crowned === null || p.former)) return p.name;
+  if (!p.rival && (p.crowned === null || p.former)) return p.rank ? `${styled(p)} ${p.name}` : p.name;
   const n = p.regnal > 1 ? ` ${roman(p.regnal)}` : "";
   return `${p.sex === "f" ? "Queen" : "King"} ${p.name}${n}`;
 }
@@ -205,7 +206,7 @@ export function addHouse(s: Realm, o: Partial<Pick<House, "power" | "parent" | "
   const h: House = {
     id: s.houses.length, name: houseName(s), color: freeOf(HOUSE_COLOURS, "color"), sigil: freeOf(SIGIL_COUNT, "sigil"),
     pattern: Math.floor(rnd(s) * 6), tongue: o.tongue ?? pick(s, spare.length ? spare : tongues),
-    founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null, head: null, base: "", ways: {} as House["ways"], arms: [], founder: null, joined: null, right: o.parent !== undefined && o.parent !== null ? H(s, o.parent).right * 0.45 : range(s, 0.05, 0.16),
+    founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null, head: null, base: "", ways: {} as House["ways"], arms: [], founder: null, free: null, joined: null, right: o.parent !== undefined && o.parent !== null ? H(s, o.parent).right * 0.45 : range(s, 0.05, 0.16),
   };
   h.base = h.name;
   h.ways = waysFor(s);
@@ -294,6 +295,7 @@ export function threadCast(t: Thread): Id[] {
     case "illness": return [t.who];
     case "war": return t.sides.map((x) => x.claimant);
     case "schism": return [t.king];
+    case "feud": return [];
     case "regency": return [t.regent, t.child];
     case "sway": return [t.by, t.over];
     case "prophecy": return "who" in t.test ? [t.test.who] : [];

@@ -17,7 +17,7 @@ const DOES: Partial<Record<EventType, number>> = {
   default: -0.05, oathbreak: -0.08, madness: -0.07, ambush: -0.2, usurp: -0.14, annul: -0.03, raid: -0.02, disinherit: -0.03, survived: 0.02,
   battle: 0.015, warend: 0.05, pardon: 0.03, repaid: 0.02, reward: 0.015, grant: 0.01, law: -0.03, abdicate: 0.03, amends: 0.04, mend: 0.03, confess: -0.12, revolt: -0.02, oath: 0.03,
 };
-const DONE_TO: Partial<Record<EventType, number>> = { battle: -0.015, execute: -0.015, reveal: -0.1, rumour: -0.02, kneel: 0.06, secede: -0.05, survived: 0.02, exposed: -0.03, slighted: -0.03 };
+const DONE_TO: Partial<Record<EventType, number>> = { battle: -0.015, execute: -0.015, reveal: -0.1, rumour: -0.02, kneel: 0.06, secede: -0.05, unbound: -0.03, survived: 0.02, exposed: -0.03, slighted: -0.03 };
 const TIRING: Partial<Record<EventType, number>> = { war: 0.05, battle: 0.07, raid: 0.015, revolt: 0.01, plague: 0.12 };
 
 export function esteem(s: Realm, e: Happening) {

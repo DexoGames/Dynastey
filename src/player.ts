@@ -1,6 +1,7 @@
 import { createRealm, step } from "./sim/sim";
 import { P, threadsOf } from "./sim/realm";
-import { schisms } from "./sim/land";
+import { crownOver, schisms } from "./sim/land";
+import { isFree, powers } from "./sim/lords";
 import type { Happening, Id, Realm, Word } from "./sim/types";
 import { back, hand, tell, words } from "./sim/meddle";
 import { Bookie } from "./bookie";
@@ -25,6 +26,10 @@ export function beat(e: Happening): number {
 const royalWedding = (e: Happening) => (e.type === "wedding" || e.type === "elope") && e.heat >= 4.9;
 export const isScene = (e: Happening) => e.heat >= 6.4 || !!e.title || royalWedding(e);
 
+export interface Lord { who: Id; house: Id; rank: "duke" | "lord"; to: Id | null }
+/** Anything that changes who counts for something. */
+const POWER = new Set<Happening["type"]>(["secede", "kneel", "defect", "coronation", "inherit", "unbound", "duke", "cadet", "newhouse", "unite", "warend"]);
+
 export class Player {
   realm: Realm;
   stage: Stage | null = null;
@@ -32,6 +37,8 @@ export class Player {
   /** The map as announced: who holds each region, and who kneels to a second crown. */
   land: (Id | null)[] = [];
   crowns: { king: Id; houses: Id[] }[] = [];
+  /** Everybody with land and no crown, as announced. `to` is whoever they kneel to, if anybody. */
+  lords: Lord[] = [];
   now: Happening | null = null;
   speed: number = 1;
   paused = false;
@@ -83,7 +90,9 @@ export class Player {
   private redraw() { this.land = this.realm.regions.map((r) => r.holder); this.recrown(); }
   private recrown() {
     this.crowns = schisms(this.realm).map((t) => ({ king: t.king, houses: [...t.houses] }));
-    if (this.stage) this.stage.rivals = new Set(this.crowns.map((t) => t.king));
+    const r = this.realm;
+    this.lords = powers(r).filter((p) => !p.rival).map((p) => ({ who: p.id, house: p.house, rank: p.rank ?? "lord", to: isFree(r, p.house) ? null : crownOver(r, p.house)?.king ?? r.monarch }));
+    if (this.stage) { this.stage.rivals = new Set(this.crowns.map((t) => t.king)); this.stage.lords = new Map(this.lords.map((l) => [l.who, l])); }
   }
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   snapshot = () => this.version;
@@ -91,7 +100,7 @@ export class Player {
 
   start() { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); }
   stop() { cancelAnimationFrame(this.raf); }
-  attach(stage: Stage) { this.stage = stage; stage.load(this.realm); }
+  attach(stage: Stage) { this.stage = stage; stage.load(this.realm); this.recrown(); }
 
   reseed(seed: number) {
     this.realm = createRealm(seed);
@@ -108,6 +117,7 @@ export class Player {
     this.month = 0;
     this.done = this.endless = this.paused = false;
     this.stage?.load(this.realm);
+    this.recrown();
     this.changed();
   }
   setSpeed(n: number) { this.speed = n; this.paused = this.held = false; this.changed(); }
@@ -176,7 +186,7 @@ export class Player {
     for (const id of [...st.undead]) if (e.who[0] === id && e.how) st.undead.delete(id);
     for (const t of s.threads) if (t.cause === e.id) st.hiddenThreads.delete(t.id);
     for (const x of e.land ?? []) this.land[x.region] = x.to;
-    if (e.type === "secede" || e.type === "kneel" || e.type === "defect" || e.type === "coronation") this.recrown();
+    if (POWER.has(e.type)) this.recrown();
     if (e.type === "founding") st.fx.bump(5);
     st.sync();
     const real = beat(e) / this.speed;

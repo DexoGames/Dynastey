@@ -3,6 +3,7 @@ import { clamp, chance, int, rnd } from "./rng";
 import { candidates, type Candidate } from "./storylets";
 import { stake } from "./acts";
 import { aimOf, nemesis, serves } from "./aims";
+import { feudOf } from "./lords";
 import { lineOfSuccession } from "./succession";
 import type { Phase, Realm } from "./types";
 
@@ -41,7 +42,7 @@ function nextPhase(s: Realm) {
 /** Different causes, same spectacle: they share one appetite. */
 const WARLIKE = new Set(["rebel", "return", "pretender"]);
 /** These are always tempting, so they tire faster. */
-const HABITS = new Set(["flatter", "isolate", "longing", "jealous", "ally", "confront", "inquire", "mend", "plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint", "raid", "seize", "grant"]);
+const HABITS = new Set(["flatter", "isolate", "longing", "jealous", "ally", "confront", "inquire", "mend", "plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint", "raid", "seize", "grant", "peace"]);
 const NOVEL_SPAN = 0.989;
 
 export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {
@@ -58,7 +59,7 @@ export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSucces
   const stakes = c.who.length ? Math.max(...c.who.map((p) => stake(s, p.id, line))) : 0.3;
   const stale = (d.used[c.type] ?? 0) * (HABITS.has(c.type) ? 1.7 : 1);
   const tired = Math.max(0, ...c.who.map((p) => d.tired[p.id] ?? 0));
-  const sagas = c.who.length > 1 && s.sagas.slice(-6).some((g) => g.houses.length > 1 && c.who.every((p) => g.houses.includes(p.house))) ? 0.25 : 0;
+  const sagas = c.who.length > 1 && s.sagas.slice(-6).some((g) => g.houses.length > 1 && c.who.every((p) => g.houses.includes(p.house))) || c.who.length > 1 && c.who[0].house !== c.who[1].house && feudOf(s, c.who[0].house, c.who[1].house) ? 0.25 : 0;
   // Unfinished business: somebody we know, after something, against somebody who is after them.
   const a = c.who[0] ? aimOf(s, c.who[0].id) : undefined, to = a ? serves(s, c.type, c.who) : 0;
   const arc = a && to > 0 ? to * a.grip * (0.3 + Math.min(0.4, (s.t - a.last) / 150)) * Math.min(1, 0.4 + c.who[0].fame / 6) + (c.who[1] && nemesis(s, c.who[0].id, c.who[1].id) ? 0.2 : 0) : 0;

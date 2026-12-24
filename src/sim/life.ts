@@ -1,21 +1,23 @@
 import {
-  addBond, addThread, adult, ageOf, alive, chest, bond, dropThread, emit, living, opinion, P, related, spouseOf, threadsOf,
+  addBond, addPerson, addThread, adult, ageOf, alive, chest, bond, dropThread, emit, headOf, houseRel, living, livingHouses, opinion, P, related, spouseOf, threadsOf,
 } from "./realm";
 import { chance, clamp, pick, range } from "./rng";
 import { expect, stray, tickBlood, tickPregnancy, unmask } from "./blood";
 import { addSecret, chooseRegent, kill, marry, canMarry, say, sentence, stake } from "./acts";
 import { importance, present, summon } from "./relevance";
+import { heirOf } from "./houses";
+import { holdings } from "./land";
 import { lineOfSuccession } from "./succession";
 import { tickClaim } from "./claims";
 import { betrothed, tickBetrothal } from "./vows";
 import { guardsOf } from "./aims";
-import type { Person, Realm, ThreadOf } from "./types";
+import type { Id, Person, Realm, ThreadOf } from "./types";
 
 
 /** Ageing, illness, conception. The parts of history nobody plots. */
 export function tickLife(s: Realm) {
   const all = living(s);
-  const crowd = clamp(2.6 - present(s).length / 12.5, 0.08, 1.8);
+  const crowd = clamp(2.6 - present(s).length / 9.5, 0.08, 1.8);
   const line = lineOfSuccession(s);
   for (const p of all) {
     if (!alive(p)) continue;
@@ -37,7 +39,7 @@ export function tickLife(s: Realm) {
       } else kill(s, p, age > 58 ? "age" : "illness");
     }
   }
-  const known = importance(s, line);
+  const known = importance(s, line), lords = heads(s);
   // Conception. The unmarried and the unfaithful are handled by affairs.
   for (const u of s.unions) {
     if (u.end !== null) continue;
@@ -54,7 +56,8 @@ export function tickLife(s: Realm) {
     const need = [3, 2.2, 1.1, 0.3][kids.length] ?? 0.05;
     // A monarch without an heir hears about it at breakfast.
     const bare = (u.a === s.monarch || u.b === s.monarch) && !kids.some(alive);
-    const royal = bare ? 2.6 : u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : Math.max(known.get(u.a) ?? 0, known.get(u.b) ?? 0) > 0.6 ? 1.1 : 0.6;
+    const lord = lords.has(u.a) || lords.has(u.b);
+    const royal = bare ? 2.6 : lord ? (kids.filter(alive).length > 1 ? 0.5 : kids.some(alive) ? 1.3 : 2.2) : u.a === s.monarch || u.b === s.monarch || line.slice(0, 3).includes(u.a) ? 1.35 : Math.max(known.get(u.a) ?? 0, known.get(u.b) ?? 0) > 0.6 ? 1.1 : 0.6;
     const fertile = clamp((45 - age) / 14, 0.15, 1);
     if (chance(s, 0.08 * need * royal * fertile * crowd * (0.45 + u.love) * (0.6 + m.drives.vigour * 0.8)))
       expect(s, m, f, u.event ?? -1);
@@ -65,18 +68,35 @@ export function tickLife(s: Realm) {
   for (const u of s.unions) if (u.end === null && chance(s, 0.02)) u.love = clamp(u.love + range(s, -0.09, 0.08));
 }
 
+/** Everybody with land to leave to somebody, and whoever they would leave it to. */
+function heads(s: Realm): Set<Id> {
+  const out = new Set<Id>();
+  for (const h of livingHouses(s)) if (holdings(s, h.id).length) for (const p of [headOf(s, h.id), heirOf(s, h.id)]) if (p) out.add(p.id);
+  return out;
+}
+
 /** Most marriages are nobody's plot. They keep the bloodlines alive in the background. */
 function settleDown(s: Realm, crowd: number) {
-  const line = lineOfSuccession(s).slice(0, 2);
-  const free = living(s).filter((p) => p.standing === "free" && p.union === null && adult(s, p) && ageOf(s, p) < 40 && p.id !== s.monarch && !line.includes(p.id) && !betrothed(s, p.id)
+  const line = lineOfSuccession(s).slice(0, 2), lords = heads(s);
+  const free = living(s).filter((p) => p.standing === "free" && p.union === null && adult(s, p) && ageOf(s, p) < (lords.has(p.id) ? 50 : 40) && p.id !== s.monarch && !line.includes(p.id) && !betrothed(s, p.id)
     && !s.threads.some((t) => (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "affair" && (t.a === p.id || t.b === p.id))));
   for (const x of free) {
-    if (x.union !== null || !chance(s, 0.09 * (0.4 + crowd))) continue;
+    const lord = lords.has(x.id);
+    if (x.union !== null || !chance(s, lord ? 0.12 : 0.09 * (0.4 + crowd))) continue;
     const y = free.filter((q) => q.sex !== x.sex && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12 && canMarry(s, x, q)).sort((a, b) => opinion(s, x, b) - opinion(s, x, a))[0];
     // Nobody suitable at court? Somebody's family in the country usually has an idea.
-    const z = y ?? (chance(s, 0.3) ? summon(s, (q) => q.sex !== x.sex && q.union === null && !related(s, q.id, x.id) && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12) : null);
+    const z = y ?? (chance(s, lord ? 0.6 : 0.3) ? summon(s, (q) => q.sex !== x.sex && q.union === null && !related(s, q.id, x.id) && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12) : null);
+    if (!z && lord && ageOf(s, x) > 23 && ageOf(s, x) < 42 && !s.people.some((c) => alive(c) && (c.father === x.id || c.mother === x.id))) { match(s, x); continue; }
     if (z && canMarry(s, x, z)) marry(s, x, z, clamp(0.4 + opinion(s, x, z) / 140 + range(s, -0.2, 0.2)), []);
   }
+}
+
+/** Land needs an heir. If nobody at court will do, some other great family always has a cousin. */
+function match(s: Realm, x: Person) {
+  const h = livingHouses(s).filter((q) => q.id !== x.house && q.id !== x.birthHouse && headOf(s, q.id)).sort((a, b) => houseRel(s, x.house, b.id) - houseRel(s, x.house, a.id) || b.power - a.power)[0];
+  if (!h) return;
+  const y = addPerson(s, { house: h.id, sex: x.sex === "m" ? "f" : "m", age: clamp(ageOf(s, x) + range(s, -7, 3), 18, 38), like: headOf(s, h.id)!.genes });
+  if (canMarry(s, x, y)) marry(s, x, y, clamp(0.4 + opinion(s, x, y) / 140 + range(s, -0.2, 0.2)), []);
 }
 
 function tickIllness(s: Realm, t: ThreadOf<"illness">) {

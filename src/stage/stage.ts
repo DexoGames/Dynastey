@@ -7,7 +7,7 @@ import { computeLayout, knotX, PX_YEAR, SMALL, yearY, type Branch, type Couple, 
 import { easeInOut, Fx } from "./fx";
 import { DEATH_ICON, type IconName } from "./icons";
 import { BLOOD, CREAM, GOLD, GOLD_DARK, HOUSE_COLOURS, INK, LOVE, alpha, mix } from "./palette";
-import { card, drawCrown, drawEyes, drawFace, type Dress, type Expr, type Face } from "./portrait";
+import { card, drawCoronet, drawCrown, drawEyes, drawFace, type Dress, type Expr, type Face } from "./portrait";
 import { drawArms } from "./heraldry";
 import { perform } from "./acting";
 
@@ -56,6 +56,8 @@ export class Stage {
   fertile = new Set<Id>();
   /** Whoever else says they are the monarch. */
   rivals = new Set<Id>();
+  /** Whoever holds land without a crown, and whom they answer to. */
+  lords = new Map<Id, { rank: "duke" | "lord"; to: Id | null; house: Id }>();
   crown = { mode: "on" as "on" | "fly" | "float" | "none", holder: null as Id | null, x: 0, y: 0, rot: 0, from: { x: 0, y: 0 }, k: 0, dur: 1, land: null as null | (() => void) };
   cam = { x: 0, y: 0, z: 0.8 };
   camTo = { x: 0, y: 0, z: 0.8 };
@@ -552,6 +554,13 @@ export class Stage {
       drawCrown(c, 38 * Math.min(1.3, n.scale), HOUSE_COLOURS[H(s, P(s, id).house).color].main);
       c.restore();
     }
+    for (const [id, l] of this.lords) {
+      const n = this.nodes.get(id);
+      if (!n || n.scale < 0.05 || n.stone > 0.5 || id === this.crown.holder) continue;
+      c.save(); c.globalAlpha = n.alpha * (this.house === null || this.house === l.house ? 1 : 0.25) * this.clear(n, 40); c.translate(n.x, n.y - (FACE / 2 - 1) * n.scale + (this.fx.calm ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3)); c.rotate(n.rot);
+      drawCoronet(c, (l.rank === "duke" ? 36 : 30) * Math.min(1.3, n.scale), l.rank, HOUSE_COLOURS[H(s, l.house).color].main);
+      c.restore();
+    }
     this.drawCrownNow(c);
     this.fx.drawBits(c, true);
     c.restore();
@@ -898,7 +907,7 @@ export class Stage {
     if (n.scale <= 0.01) return;
     const s = this.realm!, p = P(s, n.id);
     const king = this.crown.holder === n.id && this.crown.mode !== "float";
-    const gone = n.stone > 0.5;
+    const gone = n.stone > 0.5, free = this.lords.get(n.id)?.to === null;
     const f = this.faceOf(p, gone ? "dead" : n.expr ?? this.mind(p));
     const img = this.sprite(f, n.id);
     const size = king ? 80 : FACE;
@@ -953,7 +962,7 @@ export class Stage {
     const fs = clamp(8.2 / this.cam.z, 10.5, 15.5) * (n.ts < 1 ? 1.24 : 1);
     const born = s.startYear + Math.floor(p.born / 12);
     if (gone) this.tag(c, called(p), 0, r + 12, mix("#cfc7b8", "#3a322d", dark), mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
-    else this.tag(c, this.title(p), 0, r + 13, king ? GOLD : INK, king ? "#2a1e02" : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
+    else this.tag(c, this.title(p), 0, r + 13, king ? GOLD : free ? CREAM : INK, king ? "#2a1e02" : free ? INK : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
     this.badges(c, p, n, r, gone);
     c.restore();
 
@@ -963,7 +972,7 @@ export class Stage {
   title(p: Person): string {
     if (this.crown.holder === p.id) return called({ ...p, former: false });
     if (p.rival && !this.rivals.has(p.id)) return called({ ...p, rival: false });
-    return p.died === null && p.id === this.realm!.monarch ? p.name : called(p);
+    return p.died === null && p.id === this.realm!.monarch ? p.name : p.died === null && !this.lords.has(p.id) ? called({ ...p, rank: undefined }) : called(p);
   }
 
   private rays(c: C, r: number) {
@@ -1209,10 +1218,10 @@ export class Stage {
   private banners() {
     const s = this.realm!, small = this.w < 700;
     const w = small ? 38 : 50, gap = small ? 8 : 16;
-    const cur = this.crown.holder !== null ? P(s, this.crown.holder).house : null, also = new Set([...this.rivals].map((id) => P(s, id).house));
+    const cur = this.crown.holder !== null ? P(s, this.crown.holder).house : null, also = new Set([...this.rivals].map((id) => P(s, id).house)), frees = new Set([...this.lords.values()].filter((l) => l.to === null).map((l) => l.house));
     const hs = s.houses.filter((h) => (h.fallen === null || s.people.some((p) => p.house === h.id && this.undead.has(p.id))) && s.people.some((p) => p.house === h.id && !this.unborn.has(p.id)))
       .sort((a, b) => (a.id === cur ? -1 : b.id === cur ? 1 : a.id - b.id));
-    return hs.map((h, i) => ({ h, x: (small ? 12 : 22) + i * (w + gap), w, len: (small ? 44 : 58) + (this.power.get(h.id) ?? 30) * (small ? 0.4 : 0.62), crown: h.id === cur || also.has(h.id) }));
+    return hs.map((h, i) => ({ h, x: (small ? 12 : 22) + i * (w + gap), w, len: (small ? 44 : 58) + (this.power.get(h.id) ?? 30) * (small ? 0.4 : 0.62), crown: h.id === cur || also.has(h.id), free: frees.has(h.id) }));
   }
   private hitBanner(p: Pt): Id | null {
     if (!this.realm) return null;
@@ -1257,7 +1266,7 @@ export class Stage {
       outline(0, 0); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
       c.fillStyle = INK; c.fillRect(x - 6, 0, w + 12, 6);
       if (b.crown) { c.save(); c.translate(x + w / 2 + wave(16), 20); drawCrown(c, w * 0.42, col.main); c.restore(); }
-      b.h.name.toUpperCase().split("-").forEach((word, i) => this.tag(c, word, x + w / 2 + wave(len) * 0.6, len + 11 + i * (this.w < 700 ? 11 : 13), b.crown ? GOLD : INK, b.crown ? "#2a1e02" : CREAM, this.w < 700 ? 7.5 : 9, w + 10));
+      b.h.name.toUpperCase().split("-").forEach((word, i) => this.tag(c, word, x + w / 2 + wave(len) * 0.6, len + 11 + i * (this.w < 700 ? 11 : 13), b.crown ? GOLD : b.free ? CREAM : INK, b.crown ? "#2a1e02" : b.free ? INK : CREAM, this.w < 700 ? 7.5 : 9, w + 10));
       c.globalAlpha = 1;
     }
   }

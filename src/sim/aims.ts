@@ -99,7 +99,7 @@ export function appraise(s: Realm, e: Happening) {
     // Whoever is openly come for starts looking back.
     case "foiled": case "claim": case "rebel": case "confront": if (!e.secret) hurt(b, a, 0.4); break;
     case "survived": if (!e.secret) hurt(a, b, 0.5); break;
-    case "challenge": case "secede": hurt(b, a, 0.38); break;
+    case "challenge": case "secede": case "unbound": hurt(b, a, 0.38); break;
     case "whisper": case "reveal": case "confess": {
       const [k, dead] = e.type === "whisper" || e.type === "reveal" ? [b, c] : [a, b];
       if (!k || !dead || dead.killer !== k.id || !alive(k)) break;
@@ -208,7 +208,7 @@ export function bequeathAim(s: Realm, p: Person, cause: Id) {
 
 const DEADLY = new Set<EventType>(["plot", "duel", "ambush"]);
 const HARSH = new Set<EventType>(["rumour", "reveal", "blackmail", "raid", "insult", "squabble", "exposed"]);
-const RISING = new Set<EventType>(["claim", "rebel", "secede", "war", "return"]);
+const RISING = new Set<EventType>(["claim", "rebel", "secede", "unbound", "war", "return"]);
 /** How well an act serves what they want. Below nothing, it is a distraction. */
 export function serves(s: Realm, type: EventType, who: Person[]): number {
   const p = who[0];

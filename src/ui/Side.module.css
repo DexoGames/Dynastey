@@ -83,3 +83,23 @@
 .puppet::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed var(--line-on-black); }
 .puppet i { position: absolute; left: 0; top: calc(50% - 1px); height: 4px; background: var(--c); transition: width 0.6s; }
 .puppet svg { position: relative; background: var(--black); padding: 0 3px; box-sizing: content-box; }
+
+/* Everybody who rules something. Whoever stands past a dashed line answers to somebody else, or to nobody. */
+.powers { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 0; padding: 20px 14px 10px; border-bottom: 2px solid var(--line-on-black); background: var(--black-soft); }
+.powers > span { display: flex; align-items: flex-end; gap: 10px; }
+.powers > span + span { margin-left: 10px; padding-left: 10px; border-left: 3px dashed var(--bone-dim); }
+.power { display: grid; justify-items: center; gap: 6px; }
+.power i { display: flex; gap: 2px; height: 5px; }
+.power b { width: 4px; height: 5px; background: var(--c); filter: brightness(1.35); }
+
+/* A quarrel with ancestors. */
+.clan { display: flex; align-items: flex-end; }
+.clan > :not(:last-child) { margin-right: -7px; opacity: 0.75; }
+.feud .clan:last-child { flex-direction: row-reverse; }
+.feud .clan:last-child > :not(:last-child) { margin: 0 0 0 -7px; }
+.hate { flex: 1; display: grid; place-items: center; color: var(--bone); background: linear-gradient(90deg, var(--c) 50%, var(--c2) 50%) 0 50% / 100% calc(2px + 7px * var(--k)) no-repeat; }
+.hate svg { background: var(--black-soft); padding: 0 5px; box-sizing: content-box; }
+@media (max-width: 900px) {
+    .powers { padding: 20px 12px 6px; gap: 12px 0; border-bottom: 0; background: none; }
+    .hate svg { background: var(--black); }
+}

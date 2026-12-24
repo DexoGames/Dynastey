@@ -42,7 +42,7 @@ export function Map({ player, house, onHouse, big = false, onBig }: { player: Pl
     for (const [i, q] of o.wash) { const k = (now - q.t) / 900; if (k >= 1) o.wash.delete(i); else wash.set(i, { from: q.from, x: q.x, y: q.y, k: 1 - (1 - k) ** 2 }); }
     const c = el.getContext("2d")!;
     c.setTransform(d, 0, 0, d, 0, 0);
-    drawChart(c, r, m, { land: player.land, crowns: player.crowns, holder: player.stage?.crown.mode === "float" ? null : player.stage?.crown.holder ?? null, house, hover, names: big, wash });
+    drawChart(c, r, m, { land: player.land, crowns: player.crowns, lords: player.lords, holder: player.stage?.crown.mode === "float" ? null : player.stage?.crown.holder ?? null, house, hover, names: big, wash });
     const at = hover ?? o.ping?.at ?? null;
     if (o.ping && r.regions[o.ping.at]) {
       const k = Math.min(1, (now - o.ping.t) / 260), z = (big ? 46 : w < 220 ? 22 : 32) * (1.9 - 0.9 * k), [x, y] = m.at[o.ping.at];

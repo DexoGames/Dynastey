@@ -1,6 +1,6 @@
 import { CREAM, HOUSE_COLOURS, INK, mix, alpha } from "./palette";
 import { drawArms } from "./heraldry";
-import { drawCrown } from "./portrait";
+import { drawCoronet, drawCrown } from "./portrait";
 import { H, P } from "../sim/realm";
 import type { Id, Realm, Region, Terrain } from "../sim/types";
 
@@ -14,6 +14,8 @@ export interface Look {
   land: (Id | null)[];
   /** Houses that answer to a second crown, by the person wearing it. */
   crowns: { king: Id; houses: Id[] }[];
+  /** Everybody else with land. `to` is whoever they answer to. */
+  lords: { house: Id; rank: "duke" | "lord"; to: Id | null }[];
   holder: Id | null;
   house: Id | null;
   hover: Id | null;
@@ -114,7 +116,7 @@ export const seat = (s: Realm, land: (Id | null)[], h: Id): Region | null =>
   s.regions.filter((r) => land[r.id] === h).sort((a, b) => Number(b.id === s.capital) - Number(a.id === s.capital) || Number(b.heart === h) - Number(a.heart === h) || a.since - b.since || b.wealth - a.wealth)[0] ?? null;
 
 export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
-  const { w, h, z } = m, sworn = (id: Id | null) => (id === null ? -2 : o.crowns.find((t) => t.houses.includes(id))?.king ?? -1);
+  const { w, h, z } = m, free = new Set(o.lords.filter((l) => l.to === null).map((l) => l.house)), sworn = (id: Id | null) => (id === null ? -2 : free.has(id) ? -10 - id : o.crowns.find((t) => t.houses.includes(id))?.king ?? -1);
   c.fillStyle = CREAM;
   c.fillRect(0, 0, w, h);
   c.lineJoin = c.lineCap = "round";
@@ -153,7 +155,7 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
   c.setLineDash([]);
   c.strokeStyle = INK;
   // Where one crown's word stops and another's starts.
-  if (o.crowns.length) for (const e of m.edges) {
+  if (o.crowns.length || free.size) for (const e of m.edges) {
     if (e.b === null || o.land[e.a] === null || o.land[e.b] === null || sworn(o.land[e.a]) === sworn(o.land[e.b])) continue;
     c.lineWidth = Math.max(4.5, z * 1.7); c.strokeStyle = INK; c.stroke(e.path);
     c.setLineDash([z * 1.6, z * 1.6]); c.lineCap = "butt"; c.lineWidth = Math.max(1.6, z * 0.6); c.strokeStyle = CREAM; c.stroke(e.path); c.setLineDash([]); c.lineCap = "round";
@@ -168,8 +170,10 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
     const r = seat(s, o.land, id);
     if (!r) continue;
     const [x, y0] = m.at[r.id], y = Math.max(y0, wearing.has(id) ? size * 1.15 : size * 0.6);
+    const l = o.lords.find((q) => q.house === id && (o.names || q.to === null));
     c.globalAlpha = o.house !== null && o.house !== id ? 0.4 : 1;
     shield(c, s, id, x, y + (wearing.has(id) ? size * 0.22 : 0), size);
+    if (l && !wearing.has(id)) { c.save(); c.translate(x, y - size * 0.52); drawCoronet(c, size * 0.86, l.rank, HOUSE_COLOURS[H(s, id).color].main); c.restore(); }
     if (wearing.has(id)) { c.save(); c.translate(x, y - size * 0.34); drawCrown(c, size * 0.92, HOUSE_COLOURS[H(s, id).color].main); c.restore(); }
     c.globalAlpha = 1;
   }

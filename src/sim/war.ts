@@ -5,6 +5,7 @@ import { chance, clamp, int, pick, range } from "./rng";
 import { placeName } from "./names";
 import { apply, crown, kill, say, type Fate } from "./acts";
 import { crownOver, endSchism, front, holdings, overrun, raiseCrown, schisms, seatOf } from "./land";
+import { isFree } from "./lords";
 import { cadet } from "./houses";
 import { thank } from "./claims";
 import { betroth, betrothed, forswear, giveWard, hostagesPay, spare, sworn } from "./vows";
@@ -31,7 +32,7 @@ export function startWar(s: Realm, reason: WarReason, claimants: Person[], cause
       if (!head || crownOver(s, h.id)) continue; // somebody else's war
       const likes = claimants.map((c) => opinion(s, head, c) + rightOf(s, c.house) * 26 + houseRel(s, h.id, c.house) * 40 + (sworn(s, head.id, c.id) ? 12 + head.honour * 60 : 0) + (living(s).some((q) => q.house === h.id && q.ward === c.house) ? 24 : 0) + range(s, -15, 15));
       best = likes.indexOf(Math.max(...likes));
-      if (likes[best] < -12 && head.drives.valour < 0.6) continue; // sits it out
+      if (likes[best] < -12 && head.drives.valour < 0.6 || isFree(s, h.id) && likes[best] < 34) continue; // sits it out
       claimants.forEach((c, i) => { const v = sworn(s, head.id, c.id); if (v && i !== best) { broken.push({ head, to: c, event: v.event }); forswear(s, v, v.event); } });
     }
     sides[best].houses.push(h.id);

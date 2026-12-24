@@ -332,3 +332,26 @@ export function drawCrown(ctx: Ctx, w: number, jewel: string) {
   ctx.fillRect(-25, -7, 5, 2);
   ctx.restore();
 }
+
+const SILVER = "#cfd5da", SILVER_DARK = "#8f989f";
+/** What a lord wears: a low band, gold leaves for a duke and silver pearls for the rest. No spikes, so nobody mistakes it for a crown. */
+export function drawCoronet(ctx: Ctx, w: number, rank: "duke" | "lord", jewel: string) {
+  const duke = rank === "duke", [main, dark] = duke ? [GOLD, GOLD_DARK] : [SILVER, SILVER_DARK];
+  ctx.save();
+  ctx.scale(w / 60, w / 60);
+  ctx.lineJoin = "round";
+  if (duke) for (const [x, k] of [[-24, 0.8], [24, 0.8], [-12.5, 0.62], [12.5, 0.62], [0, 1]] as [number, number][]) {
+    if (k < 0.7) { ball(ctx, x, -15, 4.2, CREAM); continue; }
+    // Three lobes on a stalk.
+    ctx.beginPath();
+    for (const [dx, dy, r] of [[-6, -17, 5.4], [6, -17, 5.4], [0, -25, 6], [0, -19, 4.5]]) { ctx.moveTo(x + dx * k + r * k, dy * k - 4); ctx.arc(x + dx * k, dy * k - 4, r * k, 0, 7); }
+    ctx.rect(x - 3 * k, -20 * k, 6 * k, 14 * k);
+    ctx.lineWidth = 6; ctx.strokeStyle = INK; ctx.stroke(); ctx.fillStyle = main; ctx.fill();
+  }
+  else for (const x of [-22, -7.5, 7.5, 22]) { ctx.fillStyle = INK; ctx.fillRect(x - 3, -14, 6, 8); ball(ctx, x, -17, 5.6, CREAM); }
+  poly(ctx, [[-30, -10], [30, -10], [28, 3], [-28, 3]], main, 3.6);
+  poly(ctx, [[4, -8.5], [28, -8.5], [26.5, 1.5], [4, 1.5]], dark, 0);
+  for (const x of duke ? [-17, 0, 17] : [0]) poly(ctx, [[x, -8], [x + 4.5, -3.5], [x, 1], [x - 4.5, -3.5]], jewel, 1.8);
+  ctx.restore();
+}
+function ball(ctx: Ctx, x: number, y: number, r: number, fill: string) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.stroke(); }

@@ -58,6 +58,8 @@ export interface Person {
   crowned: number | null;
   /** Wore the crown once, and lived to see somebody else in it. */
   former?: boolean;
+  /** What the land they hold makes them, if they lead a family that has any. */
+  rank?: "duke" | "lord";
   /** Calls themself monarch, whatever the other one says. */
   rival?: boolean;
   epithet?: string;
@@ -124,6 +126,8 @@ export interface House {
   founder: Id | null;
   /** How widely it is felt that this family ought to rule, 0..1. */
   right: number;
+  /** The day it stopped answering to any crown, as an event. */
+  free: Id | null;
   /** The house this one was joined to, if it did not simply die out. */
   joined: Id | null;
 }
@@ -220,6 +224,8 @@ export type Thread = {
   /** A second crown, and the houses that kneel to it. */
   | { kind: "schism"; king: Id; houses: Id[] }
   | { kind: "regency"; regent: Id; child: Id }
+  /** Two families who will not forgive each other. `lost`: their dead. `heads`: everybody who has led it, on each side. */
+  | { kind: "feud"; houses: [Id, Id]; lost: [number, number]; heads: [Id[], Id[]]; /** The latest thing done. */ last: Id | null }
   /** Somebody has the monarch's ear, and is working on the rest. `progress` is how much of the crown is theirs. */
   | { kind: "sway"; by: Id; over: Id; /** The court has noticed. */ known: boolean; /** The audience has. */ shown: boolean }
   | { kind: "prophecy"; text: string; test: Prophecy; expires: number }
@@ -248,6 +254,7 @@ export type EventType =
   | "unite" | "inherit" | "squabble" | "favoured" | "claim" | "backing" | "challenge" | "deposed" | "accord"
   | "betrothal" | "oath" | "oathbreak" | "loan" | "repaid" | "default" | "reward" | "slighted" | "favourite"
   | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned"
+  | "duke" | "unbound" | "feud" | "peace"
   | "raid" | "seize" | "revolt" | "grant" | "decree" | "secede" | "kneel" | "defect"
   | "raven" | "coin" | "found" | "paid" | "snub"
   | "aim" | "ally" | "confront" | "amends" | "mend" | "renounce" | "inquire" | "suspect" | "takeup" | "sated"
@@ -408,6 +415,8 @@ export interface Realm {
   sagas: Saga[];
   /** Monthly tension, for the ribbon. One entry per year. */
   pulse: number[];
+  /** What two families have done to each other, before anybody calls it a feud. */
+  wrongs: Record<string, number>;
   rel: Record<string, number>;
   monarch: Id | null;
   law: Law;

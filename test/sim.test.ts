@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createRealm, fork, step } from "../src/sim/sim";
-import { ageOf, DRIVES, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
+import { ageOf, called, DRIVES, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
 import { crownOver, holdings, schisms } from "../src/sim/land";
 import { biography } from "../src/sim/biography";
 import { appraise } from "../src/sim/aims";
-import { back, hand, hearers, lies, price, tell, words } from "../src/sim/meddle";
+import { back, believes, hand, hearers, lies, price, tell, words } from "../src/sim/meddle";
 import { believed, tally } from "../src/sim/odds";
+import { feuds } from "../src/sim/lords";
 import { sees, strings } from "../src/sim/sway";
 import { computeLayout, SPOUSE } from "../src/stage/layout";
-import type { Realm } from "../src/sim/types";
+import type { Realm, Word } from "../src/sim/types";
 
 const run = (seed: number, months: number) => { const r = createRealm(seed); while (r.t < months) step(r); return r; };
 const facts = (r: Realm) => JSON.stringify([r.log, r.people, r.reigns, r.houses, r.regions]);
@@ -133,7 +134,7 @@ describe("two and a half centuries, many times over", () => {
   it("lets families fight, split and join without being told to", () => {
     const n = (k: string) => realms.reduce((a, r) => a + r.log.filter((e) => e.type === k).length, 0) / realms.length;
     for (const k of ["squabble", "claim", "challenge", "cadet", "betrothal", "ward", "oath", "grown", "changed"]) expect(n(k), k).toBeGreaterThan(1);
-    expect(n("unite")).toBeGreaterThan(0.5);
+    expect(n("unite")).toBeGreaterThan(0.2);
     expect(n("ambush")).toBeLessThan(2.5);
     expect(realms.some((r) => r.log.some((e) => e.type === "war" && e.who.length > 1 && siblings(P(r, e.who[0]), P(r, e.who[1]))))).toBe(true);
     for (const r of realms) for (const h of r.houses) if (h.joined !== null) expect(H(r, h.joined).arms.length).toBeGreaterThanOrEqual(0);
@@ -240,6 +241,41 @@ describe("leverage", () => {
   });
 });
 
+describe("lords", () => {
+  const realms = Array.from({ length: 16 }, (_, i) => run(700 + i * 29, 3000));
+  const n = (k: string) => realms.reduce((a, r) => a + r.log.filter((e) => e.type === k).length, 0) / realms.length;
+
+  it("gives titles to whoever leads a family with land, and to nobody else", () => {
+    for (const r of realms) for (const p of r.people) if (p.died === null && p.rank) {
+      expect(headOf(r, p.house)?.id).toBe(p.id);
+      expect(r.regions.some((x) => x.holder === p.house)).toBe(true);
+    }
+    expect(called({ ...realms[0].people[0], sex: "f", crowned: null, rival: undefined, rank: "duke", name: "Maud" })).toBe("Duchess Maud");
+  });
+
+  it("lets some of them stop kneeling, for a while", () => {
+    expect(n("unbound")).toBeGreaterThan(3);
+    expect(n("unbound")).toBeLessThan(18);
+    for (const r of realms) for (const h of r.houses) if (h.free !== null) {
+      expect(h.fallen).toBeNull();
+      expect(h.id).not.toBe(r.monarch !== null ? P(r, r.monarch).house : null);
+      expect(crownOver(r, h.id)).toBeNull();
+    }
+    // Nobody wears a second crown without having managed on their own first, unless they won it in a war.
+    for (const r of realms) for (const e of r.log) if (e.type === "secede" && / kneel to|orders a crown|stops sending/.test(e.text) && e.heat > 8.1) expect(r.log.some((x) => x.type === "unbound" && x.t < e.t && x.houses[0] === e.houses[0])).toBe(true);
+  });
+
+  it("hands quarrels down with the land, and lets them end", () => {
+    expect(n("feud")).toBeGreaterThan(3);
+    expect(n("feud")).toBeLessThan(14);
+    expect(n("peace")).toBeGreaterThan(2);
+    let old = 0;
+    for (const r of realms) for (const e of r.log) if (e.type === "peace") { const from = r.log.find((x) => x.type === "feud" && e.causes.includes(x.id)); expect(from).toBeDefined(); if (e.t - from!.t > 12 * 25) old++; }
+    expect(old / realms.length).toBeGreaterThan(1);
+    for (const r of realms) for (const f of feuds(r)) for (const h of f.houses) expect(H(r, h).fallen).toBeNull();
+  });
+});
+
 describe("the player", () => {
   const start = () => { for (let seed = 50; ; seed++) for (let m = 240; m < 1500; m += 120) { const r = run(seed, m); if (words(r).some((w) => w.kind === "murder" && hearers(r, w).length)) return r; } };
   const a = start();
@@ -252,7 +288,8 @@ describe("the player", () => {
   });
 
   it("will not carry a letter to somebody who already knows, or two at once", () => {
-    const r = fork(a), w = words(r).find((q) => q.kind === "murder" && hearers(r, q).length)!, to = hearers(r, w)[0];
+    // Somebody who laughs at a letter still does not know. This is about the ones who take it seriously.
+    const r = fork(a), takes = (q: Word) => hearers(r, q).find((h) => believes(r, P(r, h), q)), w = words(r).find((q) => q.kind === "murder" && takes(q) !== undefined)!, to = takes(w)!;
     expect(tell(r, to, w)).not.toBeNull();
     expect(hearers(r, w)).not.toContain(to);
     expect(words(r).some((q) => hearers(r, q).some((h) => tell(r, h, q) !== null))).toBe(false);

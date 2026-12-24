@@ -8,6 +8,7 @@ import { startWar, claimantFell } from "./war";
 import { nameRight, passOn, takeName } from "./houses";
 import { bequeath, betrothed, forswear, jilt, sworn } from "./vows";
 import { crownOver, endSchism, inheritLand, schisms, take } from "./land";
+import { isFree } from "./lords";
 import { claimOf } from "./claims";
 import { gather } from "./intrigue";
 import { bequeathAim } from "./aims";
@@ -273,6 +274,7 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   s.reigns.push({ who: p.id, house: p.house, start: s.t, end: null });
   if (s.law === "chosen") s.chosenHeir = null;
   const h = H(s, p.house);
+  h.free = null;
   h.power = clamp(h.power + 14, 0, 100);
   for (const t of schisms(s)) if (t.king === p.id) endSchism(s, t); else t.houses = t.houses.filter((x) => x !== p.house);
   if (how === "founding") return;
@@ -357,7 +359,7 @@ export function sentence(s: Realm, culprit: Person, cause: Id, severity: number,
   const judge = regent ? P(s, regent.regent) : s.monarch !== null ? P(s, s.monarch) : null;
   if (!judge || judge.id === culprit.id) return null;
   // Justice stops at the border.
-  if (crownOver(s, culprit.house) && crownOver(s, culprit.house) !== crownOver(s, judge.house)) return null;
+  if (isFree(s, culprit.house) && culprit.house !== judge.house || crownOver(s, culprit.house) && crownOver(s, culprit.house) !== crownOver(s, judge.house)) return null;
   const op = sees(s, judge, culprit) / 100;
   const harsh = severity + (0.5 - manners(s, judge, "mercy")) * 0.9 + (manners(s, judge, "temper") - 0.5) * 0.4 - op * 0.5 + range(s, -0.15, 0.15);
   const young = !adult(s, culprit);
