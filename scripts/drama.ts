@@ -1,6 +1,7 @@
+import { fork as spawn } from "node:child_process";
+import { cpus } from "node:os";
 import { createRealm, fork, step } from "../src/sim/sim";
 import { P } from "../src/sim/realm";
-import { lineOfSuccession } from "../src/sim/succession";
 import type { EventType, Happening, Id, Realm } from "../src/sim/types";
 
 /**
@@ -20,24 +21,34 @@ const LUCK: Partial<Record<EventType, number[]>> = {
 };
 const row: Record<string, number[]> = {}, put = (k: string, v: number) => (row[k] ??= []).push(v);
 const accession: Record<string, number> = {}, shapes: Record<string, number> = {}, endings: Record<string, number> = {}, bump = (o: Record<string, number>, k: string) => (o[k] = (o[k] ?? 0) + 1);
-const surprise: number[] = [], sureness: number[] = [], swing: number[] = []; let favs = 0, asked = 0;
+const surprise: number[] = [], sureness: number[] = [], swing: number[] = [], noise: number[] = [], won: number[] = [];
+const all = { row, accession, shapes, endings, surprise, sureness, swing, noise, won };
+const apart = (a: Map<Id, number>, b: Map<Id, number>) => [...new Set([...a.keys(), ...b.keys()])].reduce((n, id) => n + Math.abs((a.get(id) ?? 0) - (b.get(id) ?? 0)), 0) / 2;
 
 /** Who does the future say is next? Runs copies with fresh dice until somebody new is crowned. */
-function nextCrown(s: Realm, n: number): Map<Id, number> {
+function nextCrown(s: Realm, n: number, from = 0): Map<Id, number> {
   const out = new Map<Id, number>();
-  for (let i = 0; i < n; i++) {
-    const f = fork(s), from = f.reigns.length;
+  for (let i = from; i < from + n; i++) {
+    const f = fork(s), then = f.reigns.length;
     f.rng = (s.rng ^ ((i + 1) * 0x9e3779b1)) | 0;
-    for (let m = 0; m < 12 * 60 && f.reigns.length === from; m++) step(f);
-    const w = f.reigns[from]?.who ?? -1;
+    for (let m = 0; m < 12 * 60 && f.reigns.length === then; m++) step(f);
+    const w = f.reigns[then]?.who ?? -1;
     out.set(w, (out.get(w) ?? 0) + 1 / n);
   }
   return out;
 }
 
-for (let k = 1; k <= N; k++) {
+function measure(k: number) {
   const s = createRealm(k * 7919), beliefs: { t: number; reign: number; p: Map<Id, number> }[] = [];
-  while (s.t < 3000) { step(s); if (ROLL && s.monarch !== null && s.t % 60 === 0) beliefs.push({ t: s.t, reign: s.reigns.length, p: nextCrown(s, ROLL) }); }
+  while (s.t < 3000) {
+    step(s);
+    if (!ROLL || s.monarch === null || s.t % 60) continue;
+    const a = nextCrown(s, ROLL / 2), b = nextCrown(s, ROLL / 2, ROLL / 2), p = new Map<Id, number>();
+    for (const m of [a, b]) for (const [id, v] of m) p.set(id, (p.get(id) ?? 0) + v / 2);
+    // Two halves of the same question should agree. As far as they do not, it is only dice.
+    noise.push(apart(a, b) / Math.SQRT2);
+    beliefs.push({ t: s.t, reign: s.reigns.length, p });
+  }
   const big = s.log.filter((e) => !e.quiet && e.heat >= 3.4 && !["saga", "prophecy", "fulfilled", "unfulfilled", "plague", "quiet", "founding"].includes(e.type));
 
   // ---- the cast: does the story stay with anybody?
@@ -55,8 +66,11 @@ for (let k = 1; k <= N; k++) {
     put("star: years on stage", (es[es.length - 1].t - es[0].t) / 12);
     let v = 0; const path = es.map((e) => (v += e.who[0] === id && e.how ? -2 : LUCK[e.type]?.[e.who.indexOf(id)] ?? 0));
     // Turning points: how often fortune swings by at least four.
-    let turns = 0, ext = 0, dir = 0;
-    for (const x of path) { if (dir >= 0 && x > ext) ext = x; else if (dir <= 0 && x < ext) ext = x; if (Math.abs(x - ext) >= 4) { turns++; dir = Math.sign(x - ext); ext = x; } }
+    let turns = 0, hi = 0, lo = 0, dir = 0;
+    for (const x of path) {
+      hi = Math.max(hi, x); lo = Math.min(lo, x);
+      if (dir >= 0 && hi - x >= 4) { turns++; dir = -1; lo = x; } else if (dir <= 0 && x - lo >= 4) { turns++; dir = 1; hi = x; }
+    }
     put("star: turning points", turns);
     const third = Math.ceil(path.length / 3), a = path[third - 1] ?? 0, b = path[third * 2 - 1] ?? a, c = path[path.length - 1] ?? b, z = (d: number) => (d > 1 ? "up" : d < -1 ? "down" : "flat");
     bump(shapes, `${z(a)}-${z(b - a)}-${z(c - b)}`);
@@ -107,15 +121,28 @@ for (let k = 1; k <= N; k++) {
   beliefs.forEach((b, i) => {
     const real = s.reigns[b.reign]?.who; if (real === undefined) return;
     const ranked = [...b.p].sort((x, y) => y[1] - x[1]);
-    asked++; if (ranked[0][0] === real) favs++;
+    won.push(Number(ranked[0][0] === real));
     sureness.push(ranked[0][1]); surprise.push(-Math.log2(Math.max(0.5 / ROLL, b.p.get(real) ?? 0)));
-    const prev = beliefs[i - 1]; if (prev && prev.reign === b.reign) swing.push([...new Set([...b.p.keys(), ...prev.p.keys()])].reduce((n, id) => n + Math.abs((b.p.get(id) ?? 0) - (prev.p.get(id) ?? 0)), 0) / 2);
+    const prev = beliefs[i - 1]; if (prev && prev.reign === b.reign) swing.push(apart(b.p, prev.p));
   });
-  void lineOfSuccession;
 }
-for (const [k, v] of Object.entries(row)) console.log(`${k.padEnd(44)} ${mean(v).toFixed(2).padStart(7)}   median ${q(v, 0.5).toFixed(2)}  p10 ${q(v, 0.1).toFixed(2)}  p90 ${q(v, 0.9).toFixed(2)}`);
-const pct = (o: Record<string, number>, n = 12) => { const t = Object.values(o).reduce((a, b) => a + b, 0); return Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${((v / t) * 100).toFixed(0)}%`).join(", "); };
-console.log(`\ncrowned by (${entropy(accession).toFixed(2)} bits): ${pct(accession)}`);
-console.log(`rivalries end (${entropy(endings).toFixed(2)} bits): ${pct(endings)}`);
-console.log(`life shapes (${entropy(shapes).toFixed(2)} bits): ${pct(shapes, 8)}`);
-if (ROLL) console.log(`\nfavourite is next ${((favs / asked) * 100).toFixed(0)}% of the time; favourite's odds ${mean(sureness).toFixed(2)}; surprise ${mean(surprise).toFixed(2)} bits; odds move ${mean(swing).toFixed(2)} every five years`);
+const merge = (into: Record<string, unknown>, x: Record<string, unknown>) => { for (const [k, v] of Object.entries(x)) if (Array.isArray(v)) into[k] = [...((into[k] as number[]) ?? []), ...v]; else if (typeof v === "number") into[k] = ((into[k] as number) ?? 0) + v; else merge((into[k] ??= {}) as Record<string, unknown>, v as Record<string, unknown>); };
+
+if (process.send) { process.on("message", (k: number) => { if (k < 0) process.send!(all, () => process.exit(0)); else { measure(k); process.send!("next"); } }); process.send("next"); }
+else {
+  let k = 1, busy = Math.min(N, Math.max(2, cpus().length - 1));
+  const sum: Record<string, unknown> = {};
+  for (let i = busy; i > 0; i--) {
+    const c = spawn(process.argv[1], process.argv.slice(2), { execArgv: process.execArgv });
+    c.on("message", (m) => { if (m === "next") c.send(k <= N ? k++ : -1); else merge(sum, m as Record<string, unknown>); });
+    c.on("exit", () => { if (--busy === 0) report(sum as unknown as typeof all); });
+  }
+}
+function report(x: typeof all) {
+  for (const [k, v] of Object.entries(x.row)) console.log(`${k.padEnd(44)} ${mean(v).toFixed(2).padStart(7)}   median ${q(v, 0.5).toFixed(2)}  p10 ${q(v, 0.1).toFixed(2)}  p90 ${q(v, 0.9).toFixed(2)}`);
+  const pct = (o: Record<string, number>, n = 12) => { const t = Object.values(o).reduce((a, b) => a + b, 0); return Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `${k} ${((v / t) * 100).toFixed(0)}%`).join(", "); };
+  console.log(`\ncrowned by (${entropy(x.accession).toFixed(2)} bits): ${pct(x.accession)}`);
+  console.log(`rivalries end (${entropy(x.endings).toFixed(2)} bits): ${pct(x.endings)}`);
+  console.log(`life shapes (${entropy(x.shapes).toFixed(2)} bits): ${pct(x.shapes, 8)}`);
+  if (ROLL) console.log(`\nfavourite is next ${(mean(x.won) * 100).toFixed(0)}% of the time (${x.won.length} checks); favourite's odds ${mean(x.sureness).toFixed(2)}; surprise ${mean(x.surprise).toFixed(2)} bits; odds move ${mean(x.swing).toFixed(2)} every five years, of which dice ${mean(x.noise).toFixed(2)}`);
+}
