@@ -2,6 +2,7 @@ import { alive, closeKin, emit, P, siblings, threadsOf } from "./realm";
 import { clamp, chance, int, rnd } from "./rng";
 import { candidates, type Candidate } from "./storylets";
 import { stake } from "./acts";
+import { aimOf, nemesis, serves } from "./aims";
 import { lineOfSuccession } from "./succession";
 import type { Phase, Realm } from "./types";
 
@@ -40,7 +41,7 @@ function nextPhase(s: Realm) {
 /** Different causes, same spectacle: they share one appetite. */
 const WARLIKE = new Set(["rebel", "return", "pretender"]);
 /** These are always tempting, so they tire faster. */
-const HABITS = new Set(["plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint", "raid", "seize", "grant"]);
+const HABITS = new Set(["ally", "confront", "inquire", "mend", "plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint", "raid", "seize", "grant"]);
 const NOVEL_SPAN = 0.989;
 
 export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {
@@ -58,7 +59,10 @@ export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSucces
   const stale = (d.used[c.type] ?? 0) * (HABITS.has(c.type) ? 1.7 : 1);
   const tired = Math.max(0, ...c.who.map((p) => d.tired[p.id] ?? 0));
   const sagas = c.who.length > 1 && s.sagas.slice(-6).some((g) => g.houses.length > 1 && c.who.every((p) => g.houses.includes(p.house))) ? 0.25 : 0;
-  return c.like + fit * 1.4 + Math.min(1, callback) * 0.9 + cast * 0.4 + stakes * 0.55 + sagas + fated(s, c) - (stale + (WARLIKE.has(c.type) ? (d.used.war ?? 0) : 0)) * 0.8 - tired * 0.16;
+  // Unfinished business: somebody we know, after something, against somebody who is after them.
+  const a = c.who[0] ? aimOf(s, c.who[0].id) : undefined, to = a ? serves(s, c.type, c.who) : 0;
+  const arc = a && to > 0 ? to * a.grip * (0.3 + Math.min(0.4, (s.t - a.last) / 150)) * Math.min(1, 0.4 + c.who[0].fame / 6) + (c.who[1] && nemesis(s, c.who[0].id, c.who[1].id) ? 0.2 : 0) : 0;
+  return arc + c.like + fit * 1.4 + Math.min(1, callback) * 0.9 + cast * 0.4 + stakes * 0.55 + sagas + fated(s, c) - (stale + (WARLIKE.has(c.type) ? (d.used.war ?? 0) : 0)) * 0.8 - tired * 0.16;
 }
 
 /** A prophecy leans on the scales a little. Not enough to be sure of anything. */
@@ -101,6 +105,8 @@ export function direct(s: Realm) {
   });
   if (d.picks.length > 6) d.picks.shift();
   d.used[top[i].c.type] = (d.used[top[i].c.type] ?? 0) + 1;
+  const a = top[i].c.who[0] ? aimOf(s, top[i].c.who[0].id) : undefined;
+  if (a && serves(s, top[i].c.type, top[i].c.who) > 0) { a.last = s.t; a.tried++; }
   top[i].c.run();
 }
 

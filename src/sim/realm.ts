@@ -196,7 +196,7 @@ export function addHouse(s: Realm, o: Partial<Pick<House, "power" | "parent" | "
   const h: House = {
     id: s.houses.length, name: houseName(s), color: freeOf(HOUSE_COLOURS, "color"), sigil: freeOf(SIGIL_COUNT, "sigil"),
     pattern: Math.floor(rnd(s) * 6), tongue: o.tongue ?? pick(s, spare.length ? spare : tongues),
-    founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null, head: null, base: "", ways: {} as House["ways"], arms: [], founder: null, joined: null,
+    founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null, head: null, base: "", ways: {} as House["ways"], arms: [], founder: null, joined: null, right: o.parent !== undefined && o.parent !== null ? H(s, o.parent).right * 0.45 : range(s, 0.05, 0.16),
   };
   h.base = h.name;
   h.ways = waysFor(s);

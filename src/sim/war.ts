@@ -9,6 +9,7 @@ import { cadet } from "./houses";
 import { thank } from "./claims";
 import { betroth, betrothed, forswear, giveWard, hostagesPay, spare, sworn } from "./vows";
 import { related } from "./realm";
+import { rightOf } from "./right";
 import type { Id, Person, Realm, ThreadOf, WarReason, WarSide } from "./types";
 
 type War = ThreadOf<"war">;
@@ -28,7 +29,7 @@ export function startWar(s: Realm, reason: WarReason, claimants: Person[], cause
     if (own >= 0 && claimants.filter((c) => c.house === h.id).length > 1) best = 0;
     if (own < 0) {
       if (!head || crownOver(s, h.id)) continue; // somebody else's war
-      const likes = claimants.map((c) => opinion(s, head, c) + houseRel(s, h.id, c.house) * 40 + (sworn(s, head.id, c.id) ? 12 + head.honour * 60 : 0) + (living(s).some((q) => q.house === h.id && q.ward === c.house) ? 24 : 0) + range(s, -15, 15));
+      const likes = claimants.map((c) => opinion(s, head, c) + rightOf(s, c.house) * 26 + houseRel(s, h.id, c.house) * 40 + (sworn(s, head.id, c.id) ? 12 + head.honour * 60 : 0) + (living(s).some((q) => q.house === h.id && q.ward === c.house) ? 24 : 0) + range(s, -15, 15));
       best = likes.indexOf(Math.max(...likes));
       if (likes[best] < -12 && head.drives.valour < 0.6) continue; // sits it out
       claimants.forEach((c, i) => { const v = sworn(s, head.id, c.id); if (v && i !== best) { broken.push({ head, to: c, event: v.event }); forswear(s, v, v.event); } });

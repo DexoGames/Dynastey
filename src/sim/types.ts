@@ -118,6 +118,8 @@ export interface House {
   arms: Arms[];
   /** Whoever walked out and started it. */
   founder: Id | null;
+  /** How widely it is felt that this family ought to rule, 0..1. */
+  right: number;
   /** The house this one was joined to, if it did not simply die out. */
   joined: Id | null;
 }
@@ -138,7 +140,28 @@ export interface Vow {
 /** For a while, the guests are under somebody else's roof. */
 export interface Feast { host: Id; guests: Id[]; until: number; event: Id; truce: boolean }
 
-export type Ground = "child" | "elder" | "twin" | "son" | "nearer" | "parent" | "deposed" | "blood" | "spouse" | "hidden";
+export type Ground = "old" | "child" | "elder" | "twin" | "son" | "nearer" | "parent" | "deposed" | "blood" | "spouse" | "hidden";
+
+/** `solve`: to know who killed `about`. `raise`: to see `about` crowned. `restore`: to hold region `about` again. */
+export type AimKind = "crown" | "avenge" | "solve" | "raise" | "guard" | "ruin" | "restore" | "wed";
+/** The one thing somebody wants, and whoever is in the way of it. */
+export interface Aim {
+  who: Id;
+  kind: AimKind;
+  about: Id | null;
+  foe: Id | null;
+  /** How much it matters to them, 0..1. */
+  grip: number;
+  since: number;
+  cause: Id;
+  tried: number;
+  /** When they last did something about it. */
+  last: number;
+  /** Whoever left it to them, or talked them into it. */
+  from?: Id;
+  /** They have the wrong person. */
+  wrong?: boolean;
+}
 
 export interface Bond {
   a: Id;
@@ -219,7 +242,8 @@ export type EventType =
   | "unite" | "inherit" | "squabble" | "favoured" | "claim" | "backing" | "challenge" | "deposed" | "accord"
   | "betrothal" | "oath" | "oathbreak" | "loan" | "repaid" | "default" | "reward" | "slighted" | "favourite"
   | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned"
-  | "raid" | "seize" | "revolt" | "grant" | "decree" | "secede" | "kneel" | "defect";
+  | "raid" | "seize" | "revolt" | "grant" | "decree" | "secede" | "kneel" | "defect"
+  | "aim" | "ally" | "confront" | "amends" | "mend" | "renounce" | "inquire" | "suspect" | "takeup" | "sated";
 
 export interface Happening {
   id: Id;
@@ -329,6 +353,9 @@ export interface Realm {
   secrets: Secret[];
   threads: Thread[];
   vows: Vow[];
+  aims: Aim[];
+  /** How tired everybody is of fighting, 0..1. */
+  weary: number;
   feast: Feast | null;
   /** Who fought for whom in the current war, for when the bill arrives. */
   owed: { maker: Id | null; houses: Id[][] } | null;

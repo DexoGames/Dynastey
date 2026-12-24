@@ -10,6 +10,8 @@ import { startWar } from "./war";
 import { present, summon } from "./relevance";
 import { cadet } from "./houses";
 import { gather, intrigues } from "./intrigue";
+import { bend, pursuits } from "./aims";
+import { rightOf } from "./right";
 import { betrothed, held } from "./vows";
 import type { PlotMotive } from "./types";
 import { lineOfSuccession } from "./succession";
@@ -54,6 +56,8 @@ const has = (s: Realm, f: (t: Realm["threads"][number]) => boolean) => s.threads
 export function candidates(s: Realm): Candidate[] {
   const out: Candidate[] = [];
   const add: Add = (type, who, like, heat, causes, run) => {
+    // Whatever they are like, people mostly do things that get them what they want.
+    like += bend(s, type, who);
     if (like > 0.12) out.push({ type, who, like: clamp(like), heat, causes: causes.filter((c): c is Id => typeof c === "number" && c >= 0), run });
   };
   const all = present(s);
@@ -388,7 +392,7 @@ export function candidates(s: Realm): Candidate[] {
       const head = headOf(s, h.id);
       if (!head || head === king || crownOver(s, h.id) || head.standing !== "free" || !adult(s, head) || h.id === king.house) continue;
       const hate = -opinion(s, head, king) / 100;
-      add("rebel", [head, king], head.drives.ambition * 0.45 + hate * 0.4 + (h.power - H(s, king.house).power) / 160 + (regency ? 0.12 : 0) - 0.02 - (held(s, head, king.house) ? 0.25 : 0) + (s.t - s.reigns[s.reigns.length - 1].start > 60 ? 0.1 : 0), 8.6, [grudgeOf(head, king)?.cause], () => {
+      add("rebel", [head, king], head.drives.ambition * 0.45 + hate * 0.4 + (h.power - H(s, king.house).power) / 160 + (regency ? 0.12 : 0) - 0.02 - (rightOf(s, king.house) - 0.35) * 0.4 - s.weary * 0.35 - (held(s, head, king.house) ? 0.25 : 0) + (s.t - s.reigns[s.reigns.length - 1].start > 60 ? 0.1 : 0), 8.6, [grudgeOf(head, king)?.cause], () => {
         const c = grudgeOf(head, king)?.cause ?? null;
         startWar(s, "rebellion", [king, head], [c]);
       });
@@ -456,7 +460,7 @@ export function candidates(s: Realm): Candidate[] {
     const x = pick(s, adults);
     if (x) {
       const how = pick(s, ["pie", "goose", "bath", "drown", "vanished", "hunt", "vanished"] as const);
-      add("death", [x], (0.2 + (1 - x.drives.guile) * 0.12) * (1 - stake(s, x.id, line) * 0.75), 4.5 + stake(s, x.id, line) * 4, [], () => kill(s, x, how));
+      add("death", [x], (0.2 + (1 - x.drives.guile) * 0.12) * (1 - stake(s, x.id, line) * 0.75) * (1 - Math.min(0.6, x.fame / 9)), 4.5 + stake(s, x.id, line) * 4, [], () => kill(s, x, how));
     }
   }
   if (s.t - s.lastPlague > 12 * 38 && all.length > 20)
@@ -480,6 +484,7 @@ export function candidates(s: Realm): Candidate[] {
     }
   }
   intrigues(s, add, line);
+  pursuits(s, add);
   add("quiet", [], 0.3, 0.6, [], () => {
     emit(s, "quiet", { heat: 0.6, text: say(s, ["A good harvest. Nobody is murdered.", "The bees do well this year.", "A new bridge opens.", "A comet is expected, and does not come.", "Taxes go up.", "It snows until April.", "The palace cat has kittens in the crown box.", "Actors put on a comedy about the royal family, and leave quickly."]) });
   });
@@ -520,7 +525,7 @@ function duel(s: Realm, a: Person, b: Person, cause: Id, why: string, over: Pers
   const aWins = chance(s, 0.5 + (a.drives.valour - b.drives.valour) * 0.6);
   const [w, l] = aWins ? [a, b] : [b, a];
   const e = emit(s, "duel", { who: over ? [a, b, over] : [a, b], houses: [a.house, b.house], causes: [cause], heat: 5.6, text: `{0} and {1} fight a duel ${why}.` });
-  if (chance(s, 0.48)) kill(s, l, "duel", { killer: w, causes: [e.id], text: say(s, ["{1} kills {0} in the duel.", "{0} slips on the wet grass. {1} does not wait."]) });
+  if (chance(s, 0.38)) kill(s, l, "duel", { killer: w, causes: [e.id], text: say(s, ["{1} kills {0} in the duel.", "{0} slips on the wet grass. {1} does not wait."]) });
   else {
     l.scar = true;
     emit(s, "maimed", { who: [l, w], causes: [e.id], heat: 3.6, text: say(s, ["{1} wins the duel, and scars {0}.", "{0} loses the duel to {1}, and part of an ear."]) });

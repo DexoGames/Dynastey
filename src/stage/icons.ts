@@ -61,6 +61,7 @@ export const EVENT_ICON: Record<EventType, IconName> = {
   betrothal: "ring", oath: "hands", oathbreak: "broken", loan: "coin", repaid: "coin", default: "coin", reward: "coin", slighted: "shout", favourite: "sun",
   ward: "tower", homecoming: "boat", rumour: "letter", parley: "goblet", ambush: "dagger", changed: "mask", grown: "sun", hint: "eye", owned: "hands",
   raid: "swords", seize: "flag", revolt: "flag", grant: "scroll", decree: "scroll", secede: "crown", kneel: "hands", defect: "flag",
+  aim: "eye", ally: "hands", confront: "shout", amends: "hands", mend: "leaf", renounce: "leaf", inquire: "question", suspect: "question", takeup: "flag", sated: "candle",
 };
 
 const cache = new Map<string, Path2D>();

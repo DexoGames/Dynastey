@@ -10,6 +10,8 @@ import { bequeath, betrothed, forswear, jilt, sworn } from "./vows";
 import { crownOver, endSchism, schisms, take } from "./land";
 import { claimOf } from "./claims";
 import { gather } from "./intrigue";
+import { bequeathAim } from "./aims";
+import { outranks, rightOf } from "./right";
 import type { DeathHow, EventType, Happening, Id, Person, Realm, Secret } from "./types";
 
 /** Choose a phrasing without disturbing the simulation's dice. */
@@ -100,6 +102,7 @@ export function kill(s: Realm, p: Person, how: DeathHow, o: KillOpts = {}): Happ
     }
   }
   bequeath(s, p);
+  bequeathAim(s, p, e.id);
   if (wasMonarch) throneEmpty(s, p, e.id);
   claimantFell(s, p, e.id);
   passOn(s, p, wasHead, e.id);
@@ -181,6 +184,7 @@ function appetite(s: Realm, p: Person, heir: Person, rank: number, line: Id[]): 
   v += rank >= 0 ? 0.3 - rank * 0.05 : -0.12;
   if (ageOf(s, heir) < 16) v += 0.2;
   if (heir.standing === "jail") v += 0.15;
+  v += outranks(s, p.house, heir.house) * 0.42 - s.weary * 0.22;
   v -= opinion(s, p, heir) / 260;
   if (bond(s, p.id, heir.id, "grudge")) v += 0.15;
   // A claim is not only a place in the queue. It is a reason.
@@ -226,13 +230,14 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
     else crown(s, heir, "heir", [cause]);
     return;
   }
+  const worth = (p: Person) => H(s, p.house).power * (0.5 + p.drives.ambition) * (0.7 + rightOf(s, p.house));
   const lords = livingHouses(s)
     .map((h) => headOf(s, h.id))
     .filter((p): p is Person => !!p && adult(s, p) && p.standing === "free" && (p.rival || !crownOver(s, p.house)))
-    .sort((a, b) => H(s, b.house).power * (0.5 + b.drives.ambition) - H(s, a.house).power * (0.5 + a.drives.ambition))
+    .sort((a, b) => worth(b) - worth(a))
     .slice(0, 3);
   // With no heir, the strongest lord usually gets it. Usually.
-  const [one, two] = lords.map((p) => H(s, p.house).power * (0.5 + p.drives.ambition));
+  const [one, two] = lords.map(worth);
   if (lords.length > 1 && chance(s, 0.1 + 0.55 * (two / Math.max(1, one)) ** 3)) startWar(s, "succession", lords, [cause], sworn2(lords));
   else if (lords.length) crown(s, lords[0], "elected", [cause]);
   else {
@@ -265,6 +270,8 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   h.power = clamp(h.power + 14, 0, 100);
   for (const t of schisms(s)) if (t.king === p.id) endSchism(s, t); else t.houses = t.houses.filter((x) => x !== p.house);
   if (how === "founding") return;
+  if (how === "usurp") h.right = clamp(h.right - 0.06);
+  else if (how === "heir") h.right = clamp(h.right + 0.04);
   const newDynasty = oldHouse !== null && oldHouse !== p.house;
   const age = Math.floor(ageOf(s, p));
   const kid = age < 16;

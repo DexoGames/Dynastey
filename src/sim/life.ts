@@ -8,6 +8,7 @@ import { importance, present, summon } from "./relevance";
 import { lineOfSuccession } from "./succession";
 import { tickClaim } from "./claims";
 import { betrothed, tickBetrothal } from "./vows";
+import { guardsOf } from "./aims";
 import type { Id, Person, Realm, ThreadOf } from "./types";
 
 
@@ -144,7 +145,7 @@ function tickPlot(s: Realm, t: ThreadOf<"plot">) {
   const v = P(s, t.victim);
   if (by.standing === "cloister" || v.standing === "cloister" || (v.standing === "exile" && t.motive === "throne")) return dropThread(s, t);
   t.progress = clamp(t.progress + t.pace * range(s, 0.4, 1.6));
-  const leak = 0.006 + t.allies.length * 0.009 + v.drives.guile * 0.014 - by.drives.guile * 0.008 + (v.id === s.monarch ? 0.012 : 0);
+  const leak = 0.006 + t.allies.length * 0.009 + v.drives.guile * 0.014 - by.drives.guile * 0.008 + (v.id === s.monarch ? 0.012 : 0) + guardsOf(s, v.id).reduce((n, g) => n + (g.id === by.id ? 0 : 0.008 + g.drives.guile * 0.016), 0);
   if (t.progress > 0.2 && chance(s, leak)) {
     dropThread(s, t);
     const snitch = t.allies.length ? P(s, pick(s, t.allies)) : null;
@@ -194,6 +195,15 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
       addBond(s, v.id, by.id, "grudge", 0.85, e.id);
       if (by.id !== s.monarch) sentence(s, by, e.id, 0.58, `for trying to murder ${v.name}`);
     } else if (chance(s, 0.4) && alive(by)) addBond(s, v.id, by.id, "grudge", 0.4, e.id);
+    return;
+  }
+  // Whoever swore to stand between them sometimes has to.
+  const g = method === "poison" ? undefined : guardsOf(s, v.id).find((q) => q.id !== by.id && chance(s, 0.2 + q.drives.valour * 0.4));
+  if (g) {
+    const e = kill(s, g, method, { type: "murder", killer: by, who: [v], secret: !seen, causes: [t.cause], heat: 8, text: say(s, ["{0} steps in front of {2}, and takes what {1} meant for {him2}.", "{1} comes for {2}, and finds {0} in the doorway."]) });
+    addBond(s, v.id, by.id, "grudge", 0.8, e.id);
+    if (seen && by.id !== s.monarch) sentence(s, by, e.id, 0.68, `for the murder of ${g.name}`);
+    else if (!seen) addSecret(s, "murder", by.id, g.id, [by.id, v.id, ...t.allies], e.id);
     return;
   }
   const TEXT = {

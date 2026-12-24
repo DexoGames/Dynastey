@@ -11,12 +11,15 @@ import { endParley } from "./intrigue";
 import { comeOfAge, feel, upbringing } from "./nature";
 import { might, settleIn, survey, tickLand } from "./land";
 import { realmName } from "./names";
+import { appraise, tickAims } from "./aims";
+import { esteem, tickRight } from "./right";
+import { lineOfSuccession } from "./succession";
 import { upstart } from "./storylets";
 import type { Happening, Realm } from "./types";
 
 export function createRealm(seed: number): Realm {
   const s: Realm = {
-    seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], regions: [], capital: 0, houses: [], unions: [], bonds: [], secrets: [], threads: [], vows: [], feast: null, owed: null,
+    seed, rng: seed | 0, t: 0, name: "", startYear: 1000, nextId: 1, people: [], regions: [], capital: 0, houses: [], unions: [], bonds: [], secrets: [], threads: [], vows: [], aims: [], weary: 0, feast: null, owed: null,
     log: [], reigns: [], sagas: [], pulse: [], rel: {}, monarch: null, law: "eldest", chosenHeir: null,
     director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100, said: {},
   };
@@ -42,6 +45,7 @@ export function createRealm(seed: number): Realm {
   for (const h of s.houses) h.head = headOf(s, h.id)?.id ?? null;
   royal.head = king.id;
   other.head = consort.id;
+  royal.right = range(s, 0.5, 0.72);
   crown(s, king, "founding", []);
   king.crowned = 0;
   for (const p of s.people.slice(0, 5)) p.fame = 2.5;
@@ -60,6 +64,7 @@ export function step(s: Realm): Happening[] {
   endParley(s);
   tickCourt(s);
   tickLand(s);
+  tickRight(s);
   for (const w of threadsOf(s, "war")) if (s.threads.includes(w)) tickWar(s, w);
   // A realm needs people in it, and somebody on the chair.
   if (s.t % 6 === 0 && (livingHouses(s).length < 3 || present(s).length < 9)) {
@@ -72,7 +77,8 @@ export function step(s: Realm): Happening[] {
     if (p) crown(s, p, "elected", []);
   }
   direct(s);
-  for (const e of s.log.slice(from)) feel(s, e);
+  for (const e of s.log.slice(from)) { feel(s, e); esteem(s, e); appraise(s, e); }
+  tickAims(s, lineOfSuccession(s));
   upbringing(s);
   comeOfAge(s);
   tickProphecy(s, from);

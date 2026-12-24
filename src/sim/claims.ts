@@ -7,6 +7,7 @@ import { hiddenRoyal, unmask } from "./blood";
 import { forswear, held, sworn, vow } from "./vows";
 import { startWar } from "./war";
 import { lineOfSuccession } from "./succession";
+import { outranks, rightOf } from "./right";
 import type { Ground, Id, Person, Realm, ThreadOf } from "./types";
 
 export interface Claim { ground: Ground; str: number }
@@ -32,6 +33,8 @@ export function claimOf(s: Realm, p: Person, k: Person, line: Id[]): Claim | nul
   if ((rank >= 0 && rank < 8 || royal.length) && (k.doubt > 0.25 || k.bastard)) add("blood", 0.24 + k.doubt * 0.6);
   const born = hiddenRoyal(s, p);
   if (born && grown && born.other !== k.id && p.trueMother !== k.id) add("hidden", 0.5);
+  // The realm remembers who used to do this, and sometimes it remembers fondly.
+  if (p.house !== k.house && rightOf(s, p.house) > 0.26 && grown && headOf(s, p.house)?.id === p.id) add("old", 0.2 + rightOf(s, p.house) * 0.75);
   const sp = spouseOf(s, p);
   if (sp && !out.length && grown) {
     const theirs = sp.crowned === null ? claimOf2(s, sp, k, line) : null;
@@ -43,6 +46,7 @@ export function claimOf(s: Realm, p: Person, k: Person, line: Id[]): Claim | nul
 const claimOf2 = (s: Realm, p: Person, k: Person, line: Id[]): Claim | null => { const u = p.union; p.union = null; const c = claimOf(s, p, k, line); p.union = u; return c; };
 
 const WHY: Record<Ground, string[]> = {
+  old: ["{0}'s family used to rule here. People still toast them.", "{0} finds the old family crown in a cupboard. {1} has the new one."],
   child: ["{1} is a child. {0} is next in line and is not.", "{0} thinks the realm needs an adult. {0} is an adult."],
   elder: ["{0} was born first. {1} was crowned first.", "{0} is the elder, and starts saying so in public."],
   twin: ["Which twin was born first? {0} remembers it differently from {1}."],
@@ -89,7 +93,7 @@ function lean(s: Realm, h: Id, p: Person, k: Person, str: number): number {
   const q = headOf(s, h);
   if (!q || !adult(s, q)) return -99;
   const word = sworn(s, q.id, k.id);
-  return opinion(s, q, p) - opinion(s, q, k) + (houseRel(s, h, p.house) - houseRel(s, h, k.house)) * 26 + str * 34 - (word ? 8 + q.honour * 34 : 0) - (held(s, q, k.house) ? 22 : 0) - q.honour * 12;
+  return opinion(s, q, p) - opinion(s, q, k) + (houseRel(s, h, p.house) - houseRel(s, h, k.house)) * 26 + str * 34 + outranks(s, p.house, k.house) * 34 - (word ? 8 + q.honour * 34 : 0) - (held(s, q, k.house) ? 22 : 0) - q.honour * 12;
 }
 function recruit(s: Realm, t: ThreadOf<"claim">, p: Person, k: Person) {
   const x = livingHouses(s).filter((h) => h.id !== p.house && h.id !== k.house && !t.backers.includes(h.id)).map((h) => ({ h, v: lean(s, h.id, p, k, t.str) + range(s, -14, 14) })).sort((a, b) => b.v - a.v)[0];
@@ -107,7 +111,7 @@ function challenge(s: Realm, t: ThreadOf<"claim">, p: Person, k: Person) {
   const mine = H(s, p.house).power * (p.house === k.house ? 0.45 : 1) + t.backers.reduce((n, h) => n + H(s, h).power * 0.75, 0);
   const loyal = livingHouses(s).filter((h) => h.id !== k.house && h.id !== p.house && !t.backers.includes(h.id) && (lean(s, h.id, p, k, t.str) < -18 || sworn(s, headOf(s, h.id)?.id ?? -1, k.id)));
   const theirs = H(s, k.house).power * (p.house === k.house ? 0.6 : 1) + loyal.reduce((n, h) => n + H(s, h.id).power * 0.6, 0);
-  const odds = mine / Math.max(1, theirs), nerve = p.drives.ambition * 0.5 + p.drives.valour * 0.5;
+  const odds = (mine / Math.max(1, theirs)) * (1 + outranks(s, p.house, k.house) * 0.5), nerve = p.drives.ambition * 0.5 + p.drives.valour * 0.5;
   if (odds * (0.7 + nerve) < 0.8) {
     const e = emit(s, "claim", { who: [p, k], causes: [t.cause], heat: 3, text: say(s, ["{0} counts supporters, stops at one, and lets it go for now.", "Nobody will march for {0}. {1} never hears about it."]) });
     addBond(s, p.id, k.id, "grudge", 0.4, e.id);
