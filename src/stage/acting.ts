@@ -61,7 +61,6 @@ export function perform(st: Stage, e: Happening, secs: number) {
       for (const p of [A, B]) fx.emit("heart", p.x, p.y - 30, 5, { colours: [LOVE], speed: 40, up: 60, life: 1.6, size: 9 });
       break;
     case "exposed": {
-
       fx.bump(7); st.emote(a, "angry", 5); st.emote(b, "fear", 5); st.emote(d, "fear", 5);
       
       st.flash(b, "#ffffff"); st.flash(d, "#ffffff");
