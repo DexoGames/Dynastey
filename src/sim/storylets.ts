@@ -13,7 +13,7 @@ import { gather, intrigues } from "./intrigue";
 import { bend, pursuits } from "./aims";
 import { rightOf } from "./right";
 import { betrothed, held } from "./vows";
-import type { PlotMotive, ThreadOf } from "./types";
+import type { PlotMotive, ThreadOf, Secret } from "./types";
 import { lineOfSuccession } from "./succession";
 import type { EventType, Id, Law, Person, Prophecy, Realm, Region } from "./types";
 
@@ -259,29 +259,11 @@ export function candidates(s: Realm): Candidate[] {
       if (sec.kind === "bastard" && (isParent(z, sub) || z.id === sec.other || z.id === sub.trueMother)) continue;
       const hate = -opinion(s, z, sub) / 100;
       add("reveal", [z, sub], 0.2 + hate * 0.5 + (rank(sub) >= 0 && rank(z) > rank(sub) ? 0.3 : 0) + (0.5 - z.drives.mercy) * 0.2, 7.4, [sec.event, grudgeOf(z, sub)?.cause], () => {
-        sec.open = false;
-        const o = sec.other;
-        const e = emit(s, "reveal", {
-          who: [z, sub, ...(o !== null ? [o] : [])], houses: [sub.house], causes: [sec.event, grudgeOf(z, sub)?.cause], heat: 7.4, title: sec.kind === "murder" ? "Murder will out" : sec.kind === "bastard" ? "A question of blood" : "An impostor",
-          text: sec.kind === "bastard" ? "{0} tells the whole feast that {1}'s real father is {2}."
-            : sec.kind === "murder" ? "{0} tells the whole court that {1} killed {2}."
-            : "{0} proves that {1} is not {1} at all.",
-        });
-        addBond(s, sub.id, z.id, "grudge", 0.8, e.id);
-        if (sec.kind === "bastard") {
-          unmask(s, sec, e, z);
-        } else if (sec.kind === "murder" && o !== null) {
-          for (const q of living(s)) if (closeKin(s, q, P(s, o)) && q.id !== sub.id) addBond(s, q.id, sub.id, "grudge", 0.9, e.id);
-          if (sub !== king) sentence(s, sub, e.id, 0.68, `for the murder of ${P(s, o).name}`);
-          else for (const h of houses) shiftRel(s, h.id, sub.house, -0.3);
-        } else if (sub !== king) sentence(s, sub, e.id, 0.8, "for wearing a dead name");
+        denounce(s, sec, z, [sec.event, grudgeOf(z, sub)?.cause]);
       });
       if (z.drives.guile > 0.6 && sec.kind !== "impostor" && H(s, sub.house).power > 20 && !s.log.slice(-160).some((e) => e.type === "blackmail" && e.causes.includes(sec.event)))
         add("blackmail", [z, sub], z.drives.guile * 0.4 + (1 - z.drives.mercy) * 0.25, 5, [sec.event], () => {
-          const e = emit(s, "blackmail", { who: [z, sub], houses: [z.house, sub.house], causes: [sec.event], heat: 5, secret: true, text: say(s, ["{0} knows {1}'s secret, and is paid to keep it.", "{0} has a quiet word with {1}, and {h0} gets richer."]) });
-          H(s, z.house).power = clamp(H(s, z.house).power + 12, 0, 100);
-          H(s, sub.house).power = clamp(H(s, sub.house).power - 10, 0, 100);
-          addBond(s, sub.id, z.id, "grudge", 0.85, e.id);
+          squeeze(s, z, sub, [sec.event]);
         });
     }
     if (sec.kind === "murder" && sub.drives.faith + sub.drives.mercy > 0.85 && sec.other !== null && s.t - s.log[sec.event].t > 10 && !alive(P(s, sec.other)) && !lately("haunt", 90, (e) => e.who[0] === sub.id)) {
@@ -489,6 +471,35 @@ export function schemeAgainst(s: Realm, by: Person, v: Person, motive: PlotMotiv
   addThread(s, { kind: "plot", by: by.id, victim: v.id, allies: [], motive, pace: 0.02 + by.drives.guile * 0.03 + by.drives.temper * 0.02, cause: e.id });
 }
 
+/** Somebody stands up and says it. */
+export function denounce(s: Realm, sec: Secret, z: Person, causes: (Id | null | undefined)[]) {
+  const sub = P(s, sec.subject);
+  sec.open = false;
+  const o = sec.other;
+  const e = emit(s, "reveal", {
+    who: [z, sub, ...(o !== null ? [o] : [])], houses: [sub.house], causes, heat: 7.4, title: sec.kind === "murder" ? "Murder will out" : sec.kind === "bastard" ? "A question of blood" : "An impostor",
+    text: sec.kind === "bastard" ? "{0} tells the whole feast that {1}'s real father is {2}."
+      : sec.kind === "murder" ? "{0} tells the whole court that {1} killed {2}."
+      : "{0} proves that {1} is not {1} at all.",
+  });
+  addBond(s, sub.id, z.id, "grudge", 0.8, e.id);
+  if (sec.kind === "bastard") {
+    unmask(s, sec, e, z);
+  } else if (sec.kind === "murder" && o !== null) {
+    for (const q of living(s)) if (closeKin(s, q, P(s, o)) && q.id !== sub.id) addBond(s, q.id, sub.id, "grudge", 0.9, e.id);
+    if (sub.id !== s.monarch) sentence(s, sub, e.id, 0.68, `for the murder of ${P(s, o).name}`);
+    else for (const h of livingHouses(s)) shiftRel(s, h.id, sub.house, -0.3);
+  } else if (sub.id !== s.monarch) sentence(s, sub, e.id, 0.8, "for wearing a dead name");
+}
+
+/** Or does not say it, for a price. */
+export function squeeze(s: Realm, z: Person, sub: Person, causes: (Id | null | undefined)[]) {
+  const e = emit(s, "blackmail", { who: [z, sub], houses: [z.house, sub.house], causes, heat: 5, secret: true, text: say(s, ["{0} knows {1}'s secret, and is paid to keep it.", "{0} has a quiet word with {1}, and {h0} gets richer."]) });
+  H(s, z.house).power = clamp(H(s, z.house).power + 12, 0, 100);
+  H(s, sub.house).power = clamp(H(s, sub.house).power - 10, 0, 100);
+  addBond(s, sub.id, z.id, "grudge", 0.85, e.id);
+}
+
 /** Somebody comes home early, or is told to. */
 export function catchOut(s: Realm, t: ThreadOf<"affair">, sp: Person, x: Person, y: Person, cause: Id | null = null) {
   dropThread(s, t);
@@ -526,7 +537,7 @@ function annul(s: Realm, x: Person, sp: Person, cause: Id | null) {
   shiftRel(s, x.house, sp.house, -0.55);
 }
 
-function duel(s: Realm, a: Person, b: Person, cause: Id, why: string, over: Person | null) {
+export function duel(s: Realm, a: Person, b: Person, cause: Id, why: string, over: Person | null) {
   const aWins = chance(s, 0.5 + (a.drives.valour - b.drives.valour) * 0.6);
   const [w, l] = aWins ? [a, b] : [b, a];
   const e = emit(s, "duel", { who: over ? [a, b, over] : [a, b], houses: [a.house, b.house], causes: [cause], heat: 5.6, text: `{0} and {1} fight a duel ${why}.` });
