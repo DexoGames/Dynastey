@@ -1,5 +1,6 @@
 .icon { display: block; flex-shrink: 0; }
 .face { position: relative; display: inline-block; flex-shrink: 0; outline: 2px solid var(--ink); background: var(--ink); vertical-align: middle; }
+.face[data-card="f"] { border-radius: 50% 50% 0 0 / 44% 44% 0 0; }
 .face canvas:first-child { display: block; }
 button.face { transition: transform 0.15s ease; }
 button.face:hover { transform: translateY(-2px); z-index: 2; }

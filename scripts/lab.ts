@@ -1,7 +1,7 @@
 // Contact sheet for the art: npm run dev, then /lab.html
 import { createRealm } from "../src/sim/sim";
 import { freshGenes, mixGenes } from "../src/sim/realm";
-import { drawFace, drawCrown, type Expr, type Face } from "../src/stage/portrait";
+import { card, drawFace, drawCrown, type Expr, type Face } from "../src/stage/portrait";
 import { HOUSE_COLOURS, INK, CREAM } from "../src/stage/palette";
 import { drawSigil, SIGILS } from "../src/stage/sigils";
 import { ICONS, iconPath, type IconName } from "../src/stage/icons";
@@ -9,7 +9,7 @@ const c = document.getElementById("c") as HTMLCanvasElement; const W = 1180, HH 
 const s = createRealm(+(location.hash.slice(1) || 5));
 const at = (px: number, py: number, size: number, f: () => void) => { x.save(); x.translate(px, py); x.scale(size / 100, size / 100); f(); x.restore(); };
 const face = (i: number, o: Partial<Face> = {}): Face => ({ genes: freshGenes(s), sex: i % 2 ? "f" : "m", age: 30, colour: HOUSE_COLOURS[i % 11], pattern: i % 6, expr: "calm", dress: "noble", scar: false, seed: i * 13 + 1, ...o });
-const frame = (px: number, py: number, z: number, f: Face) => { x.fillStyle = INK; x.fillRect(px + 5, py + 5, z, z); at(px, py, z, () => drawFace(x, f, true)); x.lineWidth = 3; x.strokeStyle = INK; x.strokeRect(px, py, z, z); };
+const frame = (px: number, py: number, z: number, f: Face) => { x.fillStyle = INK; card(x, f.sex, px + 5, py + 5, z); x.fill(); at(px, py, z, () => drawFace(x, f, true)); x.lineWidth = 3; x.strokeStyle = INK; card(x, f.sex, px, py, z); x.stroke(); };
 for (let i = 0; i < 20; i++) frame(14 + (i % 10) * 116, 14 + Math.floor(i / 10) * 116, 100, face(i, { age: 20 + i * 3 }));
 const E: Expr[] = ["calm", "glad", "angry", "sly", "grief", "ill", "fear", "dead", "love"]; const g = freshGenes(s), h = freshGenes(s);
 E.forEach((e, i) => { frame(14 + i * 116, 246, 100, face(1, { genes: g, expr: e })); frame(14 + i * 116, 362, 100, face(2, { genes: h, expr: e, age: 44 })); });

@@ -24,6 +24,18 @@ const ramp = (xs: string[], v: number) => {
 const at = <T,>(xs: T[], v: number) => xs[Math.min(xs.length - 1, Math.floor(v * xs.length))];
 
 type P = [number, number];
+
+/** The shape of a card: men are square and women are arched, as family trees have always had it. */
+export function card(ctx: Ctx, sex: Sex, x: number, y: number, size: number) {
+  ctx.beginPath();
+  if (sex === "m") return ctx.rect(x, y, size, size);
+  const r = size / 2, h = size * 0.44;
+  ctx.moveTo(x, y + size);
+  ctx.lineTo(x, y + h);
+  ctx.ellipse(x + r, y + h, r, h, 0, Math.PI, Math.PI * 2);
+  ctx.lineTo(x + size, y + size);
+  ctx.closePath();
+}
 interface Shape { cx: number; top: number; w: number; eyeY: number; eyeGap: number; eyeR: number; chin: number; jaw: number; kid: number; old: number; skin: string; shade: string; hair: string; hairDark: string }
 
 function shape(f: Face): Shape {
@@ -35,7 +47,7 @@ function shape(f: Face): Shape {
   const hair = mix(hair0, "#d3cfc6", old * 0.95);
   return {
     cx: 50, top: 27 + kid * 5, w: 17.5 + f.genes.face * 5 + kid * 3.5, eyeY: 50 + kid * 6, eyeGap: 8.6 + f.genes.face * 1.8 + kid * 0.8,
-    eyeR: 4.1 + kid * 1.5, chin: 76 + f.genes.jaw * 3 - kid * 4, jaw: 0.6 + f.genes.jaw * 0.32 - (f.sex === "f" ? 0.12 : 0) + kid * 0.05,
+    eyeR: 4.1 + kid * 1.5 + (f.sex === "f" ? 0.45 : -0.1), chin: 76 + f.genes.jaw * 3 - kid * 4 + (f.sex === "f" ? -1 : 1 - kid), jaw: 0.6 + f.genes.jaw * 0.32 + (f.sex === "f" ? -0.13 : 0.09 * (1 - kid)) + kid * 0.05,
     kid, old, skin, shade: mix(skin, "#4a1e1a", 0.24), hair, hairDark: mix(hair, "#0d0a10", 0.42),
   };
 }
@@ -64,8 +76,7 @@ export function drawFace(ctx: Ctx, f: Face, withEyes = false) {
   ctx.save();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.rect(0, 0, 100, 100);
+  card(ctx, f.sex, 0, 0, 100);
   ctx.clip();
   ctx.fillStyle = c.main;
   ctx.fillRect(0, 0, 100, 100);
@@ -75,7 +86,7 @@ export function drawFace(ctx: Ctx, f: Face, withEyes = false) {
 
   const L = (x: number) => cx - x, R = (x: number) => cx + x;
   const style = Math.floor(g.curl * 5);
-  const long = f.sex === "f" ? f.dress !== "cloister" : g.curl > 0.62 && s.old < 0.7;
+  const long = f.sex === "f" ? f.dress !== "cloister" : g.curl > 0.62 && s.old < 0.7 && f.age > 21 && g.beard > 0.42;
   const bald = f.sex === "m" && s.old > 0.45 && g.curl < 0.5;
 
   // Hair behind.
@@ -98,14 +109,27 @@ export function drawFace(ctx: Ctx, f: Face, withEyes = false) {
   }
 
   // Shoulders.
-  const sh = 36 - s.kid * 9 + (f.sex === "m" ? 4 : 0);
-  const cloth = f.dress === "cloister" ? "#4c4238" : f.dress === "royal" ? mix(c.dark, "#1a0c14", 0.15) : f.dress === "stranger" ? "#39352f" : at([c.dark, mix(c.dark, INK, 0.45), mix(c.light, CREAM, 0.35), mix(c.dark, "#3a1d10", 0.5)], (f.seed * 0.37) % 1);
+  const lady = f.sex === "f" && f.dress !== "cloister" && f.dress !== "stranger", gown = lady && f.age >= 16, sh = (f.sex === "m" ? 43 : 31) - s.kid * (f.sex === "m" ? 13 : 5);
+  const cloth = f.dress === "cloister" ? "#4c4238" : f.dress === "royal" ? mix(c.dark, "#1a0c14", 0.15) : f.dress === "stranger" ? "#39352f" : lady ? at([mix(c.light, CREAM, 0.35), mix(c.light, CREAM, 0.72), mix(c.light, "#ffffff", 0.12), mix(c.light, GOLD, 0.3)], (f.seed * 0.37) % 1)
+    : at([c.dark, mix(c.dark, INK, 0.45), mix(c.dark, INK, 0.25), mix(c.dark, "#3a1d10", 0.5)], (f.seed * 0.37) % 1);
   poly(ctx, [[L(sh), 104], [L(sh - 5), 88], [L(12), 80], [R(12), 80], [R(sh - 5), 88], [R(sh), 104]], cloth);
   poly(ctx, [[cx + 4, 82], [R(12), 80], [R(sh - 5), 88], [R(sh), 104], [cx + 4, 104]], mix(cloth, "#000000", 0.3), 0);
-  // Neck.
-  poly(ctx, [[L(8), 68], [L(8.5), 84], [cx, 91], [R(8.5), 84], [R(8), 68]], s.shade);
+  // Neck. A gown is open at the neck, a doublet is buttoned up to the chin.
+  const nk = f.sex === "m" ? 9.5 - s.kid * 2 : 6.8;
+  if (gown) {
+    poly(ctx, [[L(nk), 68], [L(nk + 0.5), 80], [L(18), 83], [L(14), 91], [R(14), 91], [R(18), 83], [R(nk + 0.5), 80], [R(nk), 68]], s.skin);
+    poly(ctx, [[L(nk - 1), 69], [R(nk - 1), 69], [R(nk - 0.6), 81], [R(8), 82], [L(nk - 1), 77]], s.shade, 0);
+  } else poly(ctx, [[L(nk), 68], [L(nk + 0.5), 84], [cx, 91], [R(nk + 0.5), 84], [R(nk), 68]], s.shade);
   // Collar tells you the rank.
-  if (f.dress === "royal") {
+  if (gown) {
+    const k = Math.floor((f.seed * 0.618) % 1 * 4), trim = f.dress === "royal" ? CREAM : mix(c.light, CREAM, 0.6);
+    // The edge of the gown, then whatever is worn above it.
+    for (const d of [-1, 1]) poly(ctx, [[cx + d * 17, 80], [cx + d * 23, 81], [cx + d * 18, 97], [cx, 98], [cx, 91], [cx + d * 14, 90]], d > 0 ? mix(trim, INK, 0.16) : trim, 2);
+    if (f.dress === "royal") for (const [x, y] of [[-18, 86], [-12, 92], [-4, 93], [5, 93], [13, 92], [19, 85]] as P[]) poly(ctx, [[cx + x, y], [cx + x + 1.6, y + 4], [cx + x - 1.6, y + 4]], INK, 0);
+    if (k === 0 || f.dress === "royal") for (let i = -4; i <= 4; i++) { ctx.beginPath(); ctx.arc(cx + i * 3, 86 - i * i * 0.36, 1.9, 0, 7); ctx.fillStyle = "#fffaf0"; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = INK; ctx.stroke(); }
+    else if (k === 1) { line(ctx, [[L(11), 81], [cx, 86], [R(11), 81]], 2, GOLD); poly(ctx, [[cx, 83], [cx + 3.6, 87], [cx, 92], [cx - 3.6, 87]], c.main, 1.6); }
+    else if (k === 2) line(ctx, [[L(nk), 78], [cx, 81], [R(nk), 78]], 3.4, c.dark);
+  } else if (f.dress === "royal") {
     poly(ctx, [[L(sh - 3), 90], [L(13), 77], [cx, 90], [R(13), 77], [R(sh - 3), 90], [R(sh - 9), 101], [cx, 100], [L(sh - 9), 101]], CREAM);
     for (const [x, y] of [[-24, 90], [-15, 86], [-13, 95], [-4, 94], [6, 95], [14, 86], [16, 95], [25, 91]] as P[]) poly(ctx, [[cx + x, y], [cx + x + 1.6, y + 5], [cx + x - 1.6, y + 5]], INK, 0);
   } else if (f.dress === "cloister") {
@@ -169,7 +193,7 @@ export function drawFace(ctx: Ctx, f: Face, withEyes = false) {
   // Brows carry most of the acting.
   const by = s.eyeY - 7.5 - s.kid;
   const tilt = { calm: 0, glad: -1.4, angry: 3.6, sly: 2.4, grief: -3.6, ill: -1.8, fear: -3.2, dead: 0, love: -1.8 }[f.expr];
-  const bw = 2.1 + g.brow * 2 - s.kid * 0.8 - (f.sex === "f" ? 0.6 : 0);
+  const bw = 2.1 + g.brow * 2 - s.kid * 0.8 + (f.sex === "f" ? -0.8 : 0.6 * (1 - s.kid));
   for (const d of [-1, 1]) {
     const lift = f.expr === "sly" && d > 0 ? -3 : 0;
     line(ctx, [[cx + d * (s.eyeGap - 5), by + tilt + lift], [cx + d * (s.eyeGap + 1), by - 1 + lift], [cx + d * (s.eyeGap + 6), by + 1 - tilt * 0.4 + lift]], bw, mix(s.hairDark, INK, 0.35));
@@ -191,6 +215,12 @@ export function drawFace(ctx: Ctx, f: Face, withEyes = false) {
   else if (bald) {
     for (const d of [-1, 1]) poly(ctx, [[cx + d * (w - 2), 38], [cx + d * (w + 4), 40], [cx + d * (w + 5), 52], [cx + d * (w - 1), 54]], d > 0 ? s.hairDark : s.hair, 2);
   } else fringe(ctx, f, s, style);
+
+  if (lady && f.age < 14) { // a ribbon, until they are too old for it
+    const bx = cx + w * 0.55, by = 22;
+    for (const d of [-1, 1]) poly(ctx, [[bx, by], [bx + d * 9, by - 6], [bx + d * 9, by + 6]], mix(c.light, CREAM, 0.45), 2);
+    poly(ctx, [[bx - 2, by - 2.5], [bx + 2, by - 2.5], [bx + 2, by + 2.5], [bx - 2, by + 2.5]], CREAM, 1.6);
+  } else if (lady && style <= 1) for (const d of [-1, 1]) poly(ctx, [[cx + d * (w + 2.6), 57], [cx + d * (w + 2.6) + 2.4, 61], [cx + d * (w + 2.6), 65], [cx + d * (w + 2.6) - 2.4, 61]], GOLD, 1.4);
 
   if (f.dress === "heir") {
     poly(ctx, [[L(w + 1), 33], [L(w * 0.5), 29], [cx, 28], [R(w * 0.5), 29], [R(w + 1), 33], [R(w + 1), 37.5], [R(w * 0.5), 33.5], [cx, 32.5], [L(w * 0.5), 33.5], [L(w + 1), 37.5]], GOLD, 1.8);

@@ -163,12 +163,21 @@ export function addPerson(s: Realm, o: NewPerson): Person {
   const fp = blood !== null ? P(s, blood) : null;
   const womb = o.trueMother ?? mother, mp = womb !== null ? P(s, womb) : null;
   const forebears: string[] = [];
-  for (const q of [father, mother]) if (q !== null) for (const a of ancestors(s, q, 3).keys()) if (P(s, a).sex === sex) forebears.push(P(s, a).name);
+  // Children are called after the dead, and most of all after whoever wore the crown.
+  const roots = new Set<Id>();
+  for (const q of [father, mother]) if (q !== null) { roots.add(q); for (const a of ancestors(s, q, 4).keys()) roots.add(a); }
+  for (const a of [...roots]) for (const k of childrenOf(s, a)) roots.add(k.id);
+  for (const a of roots) if (P(s, a).sex === sex && alive(P(s, a)) === false) forebears.push(P(s, a).name);
+  const kings = father === null && mother === null ? [] : s.reigns.map((r) => P(s, r.who)).filter((k) => !alive(k) && k.sex === sex);
+  const ours = kings.filter((k) => roots.has(k.id) || k.house === house.id);
+  for (const k of kings) for (let i = 0; i < (ours.includes(k) ? 9 : 1); i++) forebears.push(k.name);
+  // The nearer the throne, the less they feel like trying something new.
+  const royal = [father, mother].some((q) => q !== null && (q === s.monarch || [P(s, q).father, P(s, q).mother].some((a) => a !== null && s.reigns.some((r) => r.who === a))));
   const genes = fp && mp ? mixGenes(s, fp.genes, mp.genes)
     : fp || mp ? mixGenes(s, (fp ?? mp)!.genes, freshGenes(s))
     : o.like ? likeGenes(s, o.like) : freshGenes(s);
   const p: Person = {
-    id: s.people.length, name: o.name ?? personName(s, sex, house.tongue, forebears), sex,
+    id: s.people.length, name: o.name ?? personName(s, sex, house.tongue, forebears, ours.length ? (royal ? 0.8 : 0.6) : 0.42), sex,
     born: s.t - Math.round((o.age ?? 0) * 12), died: null, house: house.id, birthHouse: house.id,
     father, mother, trueFather: o.trueFather ?? null, trueMother: o.trueMother ?? null, bastard: o.bastard ?? false, disinherited: false,
     standing: "free", union: null, genes, drives: {} as Person["drives"], nature: {} as Person["nature"], will: clamp(0.1 + rnd(s) * 0.85), taught: [], grown: null,

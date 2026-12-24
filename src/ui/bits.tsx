@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, type CSSProperties } from "react";
 import { ICONS, type IconName } from "../stage/icons";
-import { drawFace, drawCrown, type Expr } from "../stage/portrait";
+import { card, drawFace, drawCrown, type Expr } from "../stage/portrait";
 import { drawArms } from "../stage/heraldry";
 import { HOUSE_COLOURS, INK, mix } from "../stage/palette";
 import { ageOf, H, P } from "../sim/realm";
@@ -40,12 +40,12 @@ export function Portrait({ realm, id, size = 40, expr, crown, onPick, title = tr
     c.scale(size / 100, size / 100);
     drawFace(c, { genes: p.genes, sex: p.sex, age, colour: HOUSE_COLOURS[h.color], pattern: h.pattern, expr: e, dress: crown ? "royal" : p.standing === "cloister" ? "cloister" : "noble", scar: p.scar, seed: id }, true);
     c.restore();
-    if (e === "dead" && expr === undefined) { c.globalCompositeOperation = "saturation"; c.globalAlpha = 0.88; c.fillStyle = "#808080"; c.fillRect(0, 0, size, size); }
+    if (e === "dead" && expr === undefined) { card(c, p.sex, 0, 0, size); c.clip(); c.globalCompositeOperation = "saturation"; c.globalAlpha = 0.88; c.fillStyle = "#808080"; c.fillRect(0, 0, size, size); }
   });
   const body = <><canvas ref={ref} style={{ width: size, height: size }} aria-hidden="true" />{crown && <Crown size={size * 0.62} jewel={HOUSE_COLOURS[h.color].main} />}</>;
   return onPick
-    ? <button className={s.face} style={{ width: size, height: size }} onClick={() => onPick(id)} aria-label={p.name} title={title ? p.name : undefined}>{body}</button>
-    : <span className={s.face} style={{ width: size, height: size }}>{body}</span>;
+    ? <button className={s.face} data-card={p.sex} style={{ width: size, height: size }} onClick={() => onPick(id)} aria-label={p.name} title={title ? p.name : undefined}>{body}</button>
+    : <span className={s.face} data-card={p.sex} style={{ width: size, height: size }}>{body}</span>;
 }
 
 export function Crown({ size, jewel }: { size: number; jewel: string }) {

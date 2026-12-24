@@ -7,7 +7,7 @@ import { computeLayout, knotX, PX_YEAR, SMALL, yearY, type Branch, type Couple, 
 import { easeInOut, Fx } from "./fx";
 import { DEATH_ICON, type IconName } from "./icons";
 import { BLOOD, CREAM, GOLD, GOLD_DARK, HOUSE_COLOURS, INK, LOVE, alpha, mix } from "./palette";
-import { drawCrown, drawEyes, drawFace, type Dress, type Expr, type Face } from "./portrait";
+import { card, drawCrown, drawEyes, drawFace, type Dress, type Expr, type Face } from "./portrait";
 import { drawArms } from "./heraldry";
 import { perform } from "./acting";
 
@@ -864,6 +864,8 @@ export class Stage {
     c.scale(src.width / 100, src.width / 100);
     drawEyes(c, { ...f, expr: "dead" }, 0, 0, 1);
     c.restore();
+    card(c, f.sex, 0, 0, v.width);
+    c.clip();
     c.globalCompositeOperation = "saturation";
     c.globalAlpha = 0.93;
     c.fillStyle = "#808080";
@@ -913,13 +915,14 @@ export class Stage {
     if (king && this.mood.dark < 0.5) this.rays(c, r);
     // Hard offset shadow: gold for the crown, ink for the rest.
     c.fillStyle = king ? GOLD : p.id === this.selected ? CREAM : dark > 0.5 ? "#000000" : INK;
-    c.fillRect(-r + 5, -r + 5, size, size);
+    card(c, p.sex, -r + 5, -r + 5, size);
+    c.fill();
     {
       c.save();
       if (n.stone < 0.97) {
         c.save();
         c.drawImage(img, -r, -r, size, size);
-        c.beginPath(); c.rect(-r, -r, size, size); c.clip();
+        card(c, p.sex, -r, -r, size); c.clip();
         c.translate(-r, -r);
         c.scale(size / 100, size / 100);
         drawEyes(c, f, n.gx, n.gy, n.blinkAt < 0 ? 1 : 0);
@@ -930,20 +933,21 @@ export class Stage {
     }
     if (n.bars > 0.02) {
       c.save();
-      c.beginPath(); c.rect(-r, -r, size, size); c.clip();
+      card(c, p.sex, -r, -r, size); c.clip();
       c.fillStyle = INK;
       const drop = (1 - n.bars) * -size;
       for (let i = 0; i < 4; i++) { const x = -r + 6 + i * (size - 12) / 3 - 2.5; c.fillStyle = INK; c.fillRect(x, -r + drop, 6, size); c.fillStyle = "#77736a"; c.fillRect(x + 1.2, -r + drop, 1.8, size); }
       c.fillStyle = INK; c.fillRect(-r, -r + 12 + drop, size, 6); c.fillRect(-r, r - 18 + drop, size, 6);
       c.restore();
     }
-    if (n.flash > 0) { c.fillStyle = alpha(n.flashColour, n.flash * 0.75); c.fillRect(-r, -r, size, size); }
+    if (n.flash > 0) { c.fillStyle = alpha(n.flashColour, n.flash * 0.75); card(c, p.sex, -r, -r, size); c.fill(); }
     c.lineWidth = king ? 4 : 3;
     c.strokeStyle = INK;
     if (p.standing === "exile" && !gone) c.setLineDash([7, 6]);
-    c.strokeRect(-r, -r, size, size);
+    card(c, p.sex, -r, -r, size);
+    c.stroke();
     c.setLineDash([]);
-    if (king) { c.lineWidth = 2; c.strokeStyle = GOLD; c.strokeRect(-r + 4, -r + 4, size - 8, size - 8); }
+    if (king) { c.lineWidth = 2; c.strokeStyle = GOLD; card(c, p.sex, -r + 4, -r + 4, size - 8); c.stroke(); }
 
     // Name plate. Grows as the camera pulls back, so it stays legible.
     const fs = clamp(8.2 / this.cam.z, 10.5, 15.5) * (n.ts < 1 ? 1.24 : 1);
