@@ -24,7 +24,8 @@ export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, stakes: [], 
 /** Everything the audience has been shown that somebody at court would like to know. */
 export function words(s: Realm): Word[] {
   const out: Word[] = [];
-  for (const x of s.secrets) if (x.open && alive(P(s, x.subject)) && P(s, x.subject).standing !== "away" && x.other !== null) {
+  const line = lineOfSuccession(s), counts = (id: Id) => P(s, id).fame > 3 || id === s.monarch || line.slice(0, 7).includes(id) || headOf(s, P(s, id).house)?.id === id;
+  for (const x of s.secrets) if (x.open && alive(P(s, x.subject)) && P(s, x.subject).standing !== "away" && x.other !== null && counts(x.subject)) {
     if (x.kind === "murder") out.push({ kind: "murder", secret: x.id, about: x.subject, event: x.event });
     else if (x.kind === "bastard" && !s.log[x.event].quiet) out.push({ kind: "blood", secret: x.id, about: x.subject, event: x.event });
   }
@@ -97,19 +98,19 @@ export function deeds(s: Realm, p: Person, w: Word): { deed: Deed; v: number }[]
   const about = P(s, w.about), like = (q: Person) => opinion(s, p, q) / 100, d = p.drives, king = s.monarch === about.id;
   const x = secretOf(s, w), t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined, z = P(s, thirdOf(w, x, t));
   const out: { deed: Deed; v: number }[] = [], add = (deed: Deed, v: number) => out.push({ deed, v });
-  const bury = d.mercy * 0.42 + like(about) * 0.5 - d.temper * 0.12;
+  const bury = d.mercy * 0.36 + like(about) * 0.45 - d.temper * 0.12 - 0.02;
   if (w.kind === "murder" || w.kind === "lie") {
     const near = closeKin(s, p, z) || (bond(s, p.id, z.id, "friend")?.str ?? 0) > 0.4 || (bond(s, p.id, z.id, "love")?.str ?? 0) > 0.4;
-    add("tell", p.honour * 0.5 + d.temper * 0.3 + d.faith * 0.15 - d.guile * 0.42 + (near ? 0.12 : 0) - (king ? 0.3 * (1.3 - d.valour) : 0) - like(about) * 0.2 + 0.1);
-    add("scheme", (near ? 0.3 : -0.15) + d.guile * 0.4 + d.temper * 0.25 - d.mercy * 0.5 - p.honour * 0.25 - like(about) * 0.3 + (king ? 0.12 : 0));
-    if (near && !king && adult(s, about) && about.standing === "free" && p.standing === "free") add("duel", d.valour * 0.6 + d.temper * 0.3 - d.guile * 0.35 - 0.08);
+    add("tell", p.honour * 0.5 + d.temper * 0.3 + d.faith * 0.15 - d.guile * 0.46 + (near ? 0.06 : 0) - (king ? 0.3 * (1.3 - d.valour) : 0) - like(about) * 0.2 + 0.04);
+    add("scheme", (near ? 0.42 : -0.1) + d.guile * 0.42 + d.temper * 0.25 - d.mercy * 0.46 - p.honour * 0.25 - like(about) * 0.3 + (king ? 0.12 : 0));
+    if (near && !king && adult(s, about) && about.standing === "free" && p.standing === "free") add("duel", d.valour * 0.66 + d.temper * 0.34 - d.guile * 0.35 - 0.08);
     if (!near && w.kind === "murder") add("squeeze", d.guile * 0.62 + d.ambition * 0.25 - p.honour * 0.4 - d.mercy * 0.15);
     add("bury", bury - (near ? 0.3 : 0));
   } else if (w.kind === "blood") {
     const line = lineOfSuccession(s), a = line.indexOf(about.id), b = line.indexOf(p.id);
     if (p.id === about.id) add("claim", z.crowned !== null || (about.trueMother !== null && P(s, about.trueMother).crowned !== null) ? 0.2 + d.ambition * 0.7 : -1);
     else {
-      add("tell", (a >= 0 && b > a ? 0.34 : king && b >= 0 ? 0.3 : 0) - like(about) * 0.4 + d.temper * 0.2 + p.honour * 0.08 - d.mercy * 0.35 + (p.id === about.father ? 0.15 : 0));
+      add("tell", (a >= 0 && b > a || king && b >= 0 ? 0.46 : (a >= 0 || king) && p.house !== about.house && headOf(s, p.house)?.id === p.id ? 0.2 : 0) - like(about) * 0.5 + d.temper * 0.25 + d.ambition * 0.12 - d.mercy * 0.35 + (p.id === about.father ? 0.2 : 0));
       add("squeeze", d.guile * 0.62 + d.ambition * 0.2 - p.honour * 0.35 - d.mercy * 0.2 - like(about) * 0.2);
     }
     add("bury", bury + (p.id === z.id ? 0.4 : 0));
