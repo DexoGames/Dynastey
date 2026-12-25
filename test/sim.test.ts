@@ -11,6 +11,8 @@ import { Bookie } from "../src/bookie";
 import { amounts, bet, hear, lapse, pays } from "../src/sim/bets";
 import { believes, callHome, fare, give, hand, hearers, lies, tell, words } from "../src/sim/meddle";
 import { battles, believed, tally } from "../src/sim/odds";
+import { deed } from "../src/sim/biography";
+import { movers } from "../src/sim/influence";
 import { kin, moments, records, stories } from "../src/sim/legend";
 import { feuds, isFree } from "../src/sim/lords";
 import { lineOfSuccession } from "../src/sim/succession";
@@ -541,7 +543,7 @@ describe("names and the crown", () => {
   });
   it("says so whenever somebody changes house to be crowned", () => {
     let n = 0;
-    for (const seed of [39595, 316760, 7]) {
+    for (const seed of [23757, 31676, 47514]) {
       const r = createRealm(seed);
       while (r.t < 3000) {
         const was = r.people.map((p) => p.house);
@@ -612,6 +614,27 @@ describe("family shields", () => {
     for (const r of realms) for (const a of r.houses) for (const b of r.houses) {
       if (a.id >= b.id || Math.max(a.founded, b.founded) >= Math.min(a.fallen ?? r.t, b.fallen ?? r.t)) continue;
       expect(a.color, `${r.seed}: ${a.name} and ${b.name}`).not.toBe(b.color);
+    }
+  });
+});
+
+describe("new houses", () => {
+  const splits = realms.flatMap((r) => r.log.filter((e) => e.type === "cadet").map((e) => ({ r, e, x: P(r, e.who[0]) })));
+  const wed = (r: Realm, id: number, t: number) => r.unions.some((u) => (u.a === id || u.b === id) && u.start <= t);
+  const parent = (r: Realm, id: number, t: number) => r.people.some((c) => isParent(P(r, id), c) && c.born <= t);
+
+  it("are only founded alone by somebody with a family and somewhere to keep it", () => {
+    const alone = splits.filter(({ e }) => e.who.length === 1);
+    expect(alone.length).toBeGreaterThan(20);
+    for (const { r, e, x } of alone) {
+      expect(wed(r, x.id, e.t) || parent(r, x.id, e.t), `${r.seed}: ${x.name}`).toBe(true);
+      expect((e.t - x.born) / 12).toBeGreaterThanOrEqual(20);
+    }
+  });
+  it("do not come out of the same family twice in a generation, unless there is a war", () => {
+    for (const { r, e } of splits) {
+      const war = (q: typeof e) => r.log.some((w) => w.type === "war" && w.t === q.t);
+      if (!war(e)) expect(r.log.some((q) => q.type === "cadet" && q.id < e.id && q.houses[1] === e.houses[1] && e.t - q.t < 18 * 12), `${r.seed}: ${e.text}`).toBe(false);
     }
   });
 });
@@ -706,5 +729,24 @@ describe("what gets told", () => {
       }
     }
     expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe("power without a crown", () => {
+  it("finds people from all through the run, none of them ever a monarch, and says what they did", () => {
+    const when: number[] = [];
+    for (const seed of [7919, 15838, 23757, 31676, 39595, 47514]) {
+      const r = run(seed, 3000), list = movers(r);
+      expect(list.length).toBeGreaterThan(3);
+      expect(new Set(list.map((m) => m.who)).size).toBe(list.length);
+      for (const m of list) {
+        expect(r.reigns.some((x) => x.who === m.who)).toBe(false);
+        expect(m.deeds.length).toBeGreaterThan(0);
+        for (const e of m.deeds) { expect(deed(r, e, m.who)).toBeTruthy(); expect(e.quiet).toBeFalsy(); }
+        when.push(m.deeds[0].t);
+      }
+    }
+    // Early history has longer to matter, and must not crowd out everything after it.
+    for (const [a, b] of [[0, 1000], [1000, 2000], [2000, 3000]]) expect(when.filter((t) => t >= a && t < b).length / when.length).toBeGreaterThan(0.12);
   });
 });

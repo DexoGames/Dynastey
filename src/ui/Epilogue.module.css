@@ -29,6 +29,20 @@
 .feats div { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 84px; padding-bottom: 5px; }
 .feats em { font-style: normal; font-weight: 700; color: var(--gold); }
 
+/* The ones who never wore it. */
+.movers { display: grid; gap: 18px; width: min(1000px, 100%); }
+.movers h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; text-align: center; }
+.movers ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px 24px; }
+.movers li { display: flex; align-items: flex-start; gap: 14px; }
+.movers li > div { min-width: 0; display: grid; gap: 5px; font-size: 0.79rem; line-height: 1.4; }
+.movers p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 9px; font-size: 0.9rem; }
+.movers p button { font-weight: 700; text-align: left; }
+.movers p button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.movers p i { font-style: normal; font-size: 0.72rem; color: var(--bone-dim); }
+.movers div > span { display: flex; gap: 8px; }
+.movers div > span > svg { flex: none; margin-top: 2px; color: var(--bone-dim); }
+.movers em { font-style: normal; text-wrap: pretty; }
+
 .shelf { list-style: none; display: grid; width: min(760px, 100%); }
 .shelf > li { border-bottom: 2px solid var(--line-on-black); }
 .spine { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 8px 6px; font-size: 0.86rem; text-align: left; }

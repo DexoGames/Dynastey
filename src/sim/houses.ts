@@ -1,4 +1,4 @@
-import { addBond, addHouse, adult, ageOf, alive, childrenOf, DRIVES, emit, H, headOf, isParent, membersOf, P, shiftRel, siblings, spouseOf, unionOf } from "./realm";
+import { addBond, addHouse, adult, ageOf, alive, childrenOf, DRIVES, emit, H, headOf, isParent, membersOf, opinion, P, shiftRel, siblings, spouseOf, unionOf } from "./realm";
 import { clamp } from "./rng";
 import { likeness } from "./shields";
 import { say } from "./acts";
@@ -135,8 +135,32 @@ export function unite(s: Realm, keep: Id, join: Id, heir: Person, other: Person,
   return e;
 }
 
+/** Older than whoever got it all, and by the same parents. */
+export const passedOver = (x: Person, over: Person) => siblings(x, over) && x.father === over.father && x.mother === over.mother && x.born < over.born && !x.bastard;
+
+/**
+ * New houses are not whims. Somebody was passed over for a younger one, or cannot stand
+ * whoever leads them, or has a family and nothing to inherit. And there has to be land in it.
+ * Whoever stands to inherit has every reason to stay, and no family splits twice in a generation.
+ */
+const settled = (s: Realm, h: Id, years: number) => !s.log.some((e) => e.type === "cadet" && e.houses[1] === h && s.t - e.t < years * 12);
+/** Whether somebody would walk out on the head of their house, and how much they want to. */
+export function wouldSplit(s: Realm, x: Person, over: Person, line: Id[], hurt: number): number {
+  const slighted = passedOver(x, over);
+  if (hurt < (slighted ? 0.3 : 0.5) || holdings(s, x.house).length < 2 || ageOf(s, x) < 20 || line[0] === x.id || heirOf(s, x.house)?.id === x.id || !settled(s, x.house, 18)) return 0;
+  return hurt * 0.55 + x.drives.ambition * 0.35 + (slighted ? 0.2 : 0);
+}
+/** The one a house would most like to see settled with land of their own: grown, with a family to feed, close to the head, and never going to inherit. */
+export function toSettle(s: Realm, head: Person, line: Id[]): Person | null {
+  if (!settled(s, head.house, 18)) return null;
+  const heir = heirOf(s, head.house)?.id, kids = (p: Person) => childrenOf(s, p.id).filter(alive).length;
+  return membersOf(s, head.house).filter((p) => p.id !== head.id && p.id !== heir && p.standing === "free" && !p.bastard && !p.disinherited && ageOf(s, p) >= 20 && ageOf(s, p) < 50 && !line.slice(0, 2).includes(p.id)
+    && (isParent(head, p) || siblings(head, p)) && (spouseOf(s, p) || kids(p)) && spouseOf(s, p)?.id !== s.monarch && opinion(s, head, p) > 0)
+    .sort((a, b) => kids(b) - kids(a) || opinion(s, head, b) - opinion(s, head, a))[0] ?? null;
+}
+
 /** Somebody walks out and puts up a banner of their own. */
-export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person | null = null, gift: Region | null = null) {
+export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person | null = null, gift: Region | null = null, war = false) {
   const old = x.house;
   const h = addHouse(s, { power: H(s, old).power * (over ? 0.6 : 0.5), parent: old, tongue: H(s, old).tongue });
   likeness(s, h, H(s, old));
@@ -151,8 +175,11 @@ export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person
   if (over) H(s, old).power = clamp(H(s, old).power * 0.72, 4, 100);
   const e = emit(s, "cadet", {
     who: over ? [x, over] : [x], houses: [h, old], causes: [cause], heat: over ? 5.8 : 5, title: over ? `${H(s, old).name} splits in two` : `House ${h.name}`,
-    text: over ? say(s, ["{0} falls out with {1}, and leaves with half the men. The new house is {h0}.", "{0} and {1} split {h1} in two. {0}'s half is called {h0}."])
-      : say(s, ["{0} founds a new house: {h0}.", "{0} is given land, and founds {h0}."]),
+    text: over && war ? say(s, ["{0} will not fight {1} under the same flag. {h1} splits in two, and {0}'s half is called {h0}.", "Half of {h1} is with {1}. The other half is with {0}, and calls itself {h0}.", "{0} takes down the flag of {h1} before fighting {1}. The new one says {h0}."])
+      : over && passedOver(x, over) ? say(s, ["{0} is older than {1}, and got nothing. {0} leaves {h1} with half the men, and founds {h0}.", "{1} was given everything, and {0} was born first. Half of {h1} follows {0} out, and calls itself {h0}.", "{0} will not bow to somebody younger. {h1} splits in two, and {0} leads {h0}."])
+      : over ? say(s, ["{0} falls out with {1}, and leaves with half the men. The new house is {h0}.", "{0} and {1} split {h1} in two. {0}'s half is called {h0}."])
+      : gift ? say(s, [`{0} settles in ${r$(gift)}, and founds {h0}.`, `{0} has a family, and now ${r$(gift)} to keep them in. The new house is {h0}.`, `${r$(gift)} goes to {0}, who was never going to inherit {h1}. The new house is {h0}.`])
+      : say(s, ["{0} founds a new house: {h0}."]),
   });
   if (gift) take(s, gift, h.id, e); else splitLand(s, old, h.id, !!over, e);
   for (const q of [old, h.id]) dub(s, q);

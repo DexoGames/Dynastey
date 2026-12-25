@@ -83,6 +83,25 @@ const ENDED: Partial<Record<DeathHow, [string, string]>> = {
 const AGAINST = new Set<EventType>(["insult", "plot", "foiled", "survived", "duel", "battle", "exile", "jail", "reveal", "betray", "exposed", "rebel", "blackmail", "ambush", "challenge", "deposed", "oathbreak", "rumour", "slighted", "confront", "suspect", "squabble", "war", "claim", "cadet"]);
 const MOST = 6;
 
+/** Who began a war. The one being marched on is listed first, but is not the first one mentioned. */
+export const starters = (e: Happening): Id[] => {
+  if (e.title?.endsWith("one crown")) return e.who;
+  const first = e.text.match(/\[p(\d+)\|/);
+  return first ? [Number(first[1])] : [];
+};
+
+/** One thing somebody did or had done to them, in a few words. */
+export function deed(s: Realm, e: Happening, id: Id): string | null {
+  const at = e.who.indexOf(id), me = P(s, id), other = e.who.filter((q) => q !== id).map((q) => P(s, q)), [x = null, y = null] = other;
+  if (e.how) return P(s, e.who[0]).killer === id && e.who[0] !== id ? `Killed ${p$(P(s, e.who[0]))}` : null;
+  if (at < 0) return null;
+  if (e.type === "war") return x && `Went to war with ${p$(x)}`;
+  if (e.type === "warend") return at === 0 && x ? `Won a war against ${p$(x)}` : null;
+  if (e.type === "claim" && at === 2 || e.type === "backing" && at === 0) return x && x.crowned !== null && x.crowned >= e.t ? `Helped ${p$(x)} to the crown` : null;
+  if (e.type === "regency") return x && me.born < x.born ? `Ruled for ${p$(x)}` : null;
+  return MEANT[e.type]?.[at]?.({ s, e, me, x, y })?.[1].replace("{his}", me.sex === "f" ? "her" : "his") ?? null;
+}
+
 export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?: Set<Id>; undead?: Set<Id>; threads?: Set<Id>; title?: (p: Person) => string } = {}): string {
   const me = P(s, id), dead = me.died !== null && !hidden.undead?.has(id);
   const his = me.sex === "f" ? "her" : "his";
@@ -111,7 +130,7 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
     }
     if (e.type === "wedding" && at < 2) { if (x) wed.push({ e, x }); continue; }
     if (e.type === "ward" && at === 0 && x) { away = { e, text: `raised by ${p$(x)}` }; continue; }
-    if (e.type === "war" && x) { add(e, at === 0 ? 6.6 : 4.6, "war", at === 0 ? `Went to war with ${p$(x)}` : `Fought a war against ${p$(x)}`); continue; }
+    if (e.type === "war" && x) { const began = starters(e).includes(id); add(e, began ? 6.6 : 4.6, "war", began ? `Went to war with ${p$(x)}` : `Fought a war against ${p$(x)}`); continue; }
     if (e.type === "regency" && x && me.born < x.born) { add(e, 6, "regent", `Ruled for ${p$(x)}`); continue; }
     if (e.type === "changed") {
       if (me.turned?.event !== undefined && me.turned.event <= e.id) {

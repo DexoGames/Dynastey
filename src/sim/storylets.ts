@@ -7,11 +7,10 @@ import { crownOver, foothold, lands, r$, take } from "./land";
 import { bloodlines, isBlood, unmask } from "./blood";
 import { startWar } from "./war";
 import { present, summon } from "./relevance";
-import { cadet } from "./houses";
 import { gather, intrigues } from "./intrigue";
 import { bend, pursuits } from "./aims";
 import { rightOf } from "./right";
-import { betrothed, held } from "./vows";
+import { held } from "./vows";
 import { hearts } from "./hearts";
 import { allure, PRIZE, pull, station } from "./allure";
 import { discredit, papers } from "./paper";
@@ -406,10 +405,6 @@ export function candidates(s: Realm): Candidate[] {
   // ---- comings and goings -------------------------------------------------
 
   if (houses.length < 5) add("newhouse", [], (houses.length < 4 ? 0.4 : 0) + (all.length < 11 ? 0.3 : 0), 3.6, [], () => upstart(s));
-  for (const x of adults) {
-    if (x === king || rank(x) < 1 || rank(x) > 8 || x.house !== king?.house || ageOf(s, x) > 50 || ageOf(s, x) < 21 || betrothed(s, x.id)) continue;
-    if (houses.length < 7) add("cadet", [x], x.drives.ambition * 0.5 + 0.05, 4.6, [], () => cadet(s, x));
-  }
   for (const x of adults) {
     if (x === king || !single(x) || x.drives.faith < 0.66 || busyLove(x)) continue;
     add("cloister", [x], x.drives.faith * 0.5 - x.drives.ambition * 0.25, 3 + stake(s, x.id, line) * 3, [], () => {

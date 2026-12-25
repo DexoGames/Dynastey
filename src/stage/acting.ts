@@ -271,7 +271,7 @@ export function perform(st: Stage, e: Happening, secs: number) {
     case "pardon": st.emote(a, "calm", 3); st.emote(b, "glad", 4); fx.emit("feather", B.x, B.y - 70, 10, { colours: ["#fff", CREAM], speed: 50, g: 60, life: 2.4, size: 7, spread: 80 }); fx.ring(B.x, B.y, "#4fc98a", 70); break;
     case "haunt": {
       st.emote(a, "fear", 5);
-      const dead = b !== undefined ? P(s, b) : null, img = dead ? st["sprite"](st.faceOf(dead, "dead"), dead.id) : null;
+      const dead = b !== undefined ? P(s, b) : null, ghost = dead && st.faceOf(dead, "dead"), img = dead && ghost ? st["sprite"](ghost, st["faceKey"](ghost, dead.id)) : null;
       fx.act(Math.max(2.4, secs), (c, k, age) => { const q = st.pos(a); c.globalAlpha = Math.sin(k * Math.PI) * 0.72; c.translate(q.x + 62 + Math.sin(age * 2) * 8, q.y - 34 - k * 26); c.rotate(Math.sin(age * 1.7) * 0.12); if (img) { c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(-28 + i * 7, 26 + (i % 2 ? 9 : 0) + Math.sin(age * 6 + i) * 3); c.lineTo(28, -30); c.lineTo(-28, -30); c.closePath(); c.fillStyle = "#cfe0ee"; c.fill(); c.clip(); c.globalCompositeOperation = "luminosity"; c.drawImage(img, -30, -30, 60, 60); } });
       break;
     }

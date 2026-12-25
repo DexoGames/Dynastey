@@ -18,7 +18,7 @@ type War = ThreadOf<"war">;
 /** Every house picks a side according to who its head can stand. */
 export function startWar(s: Realm, reason: WarReason, claimants: Person[], causes: (Id | null)[], sworn2: Id[][] = [], maker: Id | null = null) {
   // Nobody fights their own family and keeps the family name.
-  for (const [i, c] of claimants.entries()) if (i > 0 && c.house === claimants[0].house && holdings(s, c.house).length > 1 && livingHouses(s).length < 10) cadet(s, c, causes.find((x) => x !== null) ?? null, claimants[0]);
+  for (const [i, c] of claimants.entries()) if (i > 0 && c.house === claimants[0].house && holdings(s, c.house).length > 1 && livingHouses(s).length < 10) cadet(s, c, causes.find((x) => x !== null) ?? null, claimants[0], null, true);
   const sides: WarSide[] = claimants.map((c) => ({ claimant: c.id, first: c.id, houses: [], str: 0, start: 0 }));
   const broken: { head: Person; to: Person; event: Id }[] = [];
   for (const h of livingHouses(s)) {

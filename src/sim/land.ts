@@ -1,10 +1,11 @@
 import {
-  addBond, addThread, adult, alive, bond, dropThread, emit, H, headOf, houseRel, isParent, livingHouses, membersOf, opinion, P, shiftRel, spouseOf, threadsOf, since,
+  addBond, addThread, adult, alive, bond, childrenOf, dropThread, emit, H, headOf, houseRel, isParent, livingHouses, membersOf, opinion, P, shiftRel, spouseOf, threadsOf, since, unionOf,
 } from "./realm";
 import { chance, clamp, int, pick, range } from "./rng";
 import { kill, say, stake } from "./acts";
 import { startWar } from "./war";
-import { cadet } from "./houses";
+import { cadet, toSettle } from "./houses";
+import { lineOfSuccession } from "./succession";
 import { giveWard, spare, sworn } from "./vows";
 import { upstart } from "./storylets";
 import { sees } from "./sway";
@@ -348,13 +349,21 @@ export function lands(s: Realm, add: Add) {
     }
   });
 
+  // A great family with more land than it can watch gives a younger one a corner of it.
+  if (houses.length < 8 && !war) for (const l of lords) {
+    const seat = seatOf(s, l.house), own = l === king ? [] : holdings(s, l.house).filter((r) => r !== seat && r !== cap);
+    const p = own.length > 1 && able(s, l) ? toSettle(s, l, lineOfSuccession(s)) : null;
+    if (p && seat) add("cadet", [p], 0.12 + own.length * 0.07 + childrenOf(s, p.id).filter(alive).length * 0.06 + p.drives.ambition * 0.2, 4.6, [unionOf(s, p)?.event], () =>
+      cadet(s, p, unionOf(s, p)?.event ?? null, null, own.sort((a, b) => hops(s, seat, b) - hops(s, seat, a))[0]));
+  }
+
   // Land is how a crown pays people. It is also how it gets rid of younger children.
   if (able(s, king)) {
     const own = holdings(s, king.house).filter((r) => r !== cap), spareLand = vacant(s)[0] ?? (own.length > 3 ? own.sort((a, b) => b.unrest - a.unrest)[0] : null);
     if (spareLand && !since(s, 40, (e) => e.type === "grant")) {
-      const r = spareLand, kids = membersOf(s, king.house).filter((p) => p.id !== king.id && able(s, p) && spouseOf(s, king)?.id !== p.id).sort((a, b) => a.born - b.born).slice(1);
-      if (houses.length < 7) for (const p of kids) add("grant", [king, p], 0.2 + kids.length * 0.12 + opinion(s, king, p) / 220 + p.drives.ambition * 0.2, 4.6, [], () => {
-        const e = emit(s, "grant", { who: [king, p], houses: [king.house], heat: 3.4, text: say(s, [`{0} gives {1} ${r$(r)} to rule, and some peace at home.`, `{1} asks {0} for something to do, and is given ${r$(r)}.`]) });
+      const r = spareLand, p = houses.length < 8 ? toSettle(s, king, lineOfSuccession(s)) : null;
+      if (p) add("grant", [king, p], 0.34 + childrenOf(s, p.id).filter(alive).length * 0.08 + opinion(s, king, p) / 220 + p.drives.ambition * 0.2, 4.6, [unionOf(s, p)?.event], () => {
+        const e = emit(s, "grant", { who: [king, p], houses: [king.house], causes: [unionOf(s, p)?.event], heat: 3.4, text: say(s, [`{1} will never wear the crown, so {0} gives {him1} ${r$(r)}.`, `{0} gives {1} ${r$(r)} to rule, and some peace at home.`, `{1} asks {0} for somewhere to raise a family, and is given ${r$(r)}.`]) });
         cadet(s, p, e.id, null, r);
       });
       const pet = lords.filter((l) => l.house !== king.house && loyal(s, l.house) && holdings(s, l.house).length < 3).sort((a, b) => sees(s, king, b) - holdings(s, b.house).length * 20 - sees(s, king, a) + holdings(s, a.house).length * 20)[0];

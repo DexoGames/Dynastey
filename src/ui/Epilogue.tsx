@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { best as bestBut } from "../account/stats";
 import { LIMIT, type Player } from "../player";
-import { biography } from "../sim/biography";
+import { biography, deed } from "../sim/biography";
+import { movers, type Mover } from "../sim/influence";
 import { kin, moments, records, stories, type Feat, type Story } from "../sim/legend";
 import { roman } from "../sim/names";
 import { called, H, P, traitsOf, yearOf } from "../sim/realm";
@@ -18,7 +19,7 @@ export function Epilogue({ player, onNew }: { player: Player; onNew: () => void 
   /** The person or the house being read about. */
   const [open, setOpen] = useState<{ who: Id } | { house: Id } | null>(null);
   const who = open && "who" in open ? open.who : null, house = open && "house" in open ? open.house : null;
-  const feats = useMemo(() => records(r), [r, r.t]), best = useMemo(() => stories(r, null, 6), [r, r.t]);
+  const feats = useMemo(() => records(r), [r, r.t]), best = useMemo(() => stories(r, null, 6), [r, r.t]), moved = useMemo(() => movers(r), [r, r.t]);
   // What the audience did to them all.
   const h = player.hand, dead = [...new Set(player.told.filter((e) => e.how && player.blame.has(e.id)).map((e) => e.who[0]))];
   const bets = h.score[0] + h.score[1], won = h.won ?? 0, record = useMemo(() => bestBut(player.id), [player]);
@@ -57,6 +58,7 @@ export function Epilogue({ player, onNew }: { player: Player; onNew: () => void 
           {dead.length > 0 && <p title="Dead because of you"><Icon name="skull" size={22} />{dead.slice(0, 8).map((id) => <Portrait key={id} realm={r} id={id} size={34} onPick={go.who} />)}{dead.length > 8 && <span>+{dead.length - 8}</span>}</p>}
         </div>}
         <Feats realm={r} feats={feats} go={go} />
+        {moved.length > 0 && <Movers realm={r} list={moved} go={go} />}
         <Families realm={r} go={go} />
         <Shelf realm={r} list={best} go={go} />
       </>}
@@ -78,6 +80,27 @@ function Feats({ realm: r, feats, go }: { realm: Realm; feats: Feat[]; go: Go })
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The people who never wore it, and changed things anyway. */
+function Movers({ realm: r, list, go }: { realm: Realm; list: Mover[]; go: Go }) {
+  const name = useTitle(r), full = (text: string) => text.replace(/\[p(\d+)\|[^\]]*\]/g, (_, id) => `[p${id}|${name(Number(id))}]`);
+  return (
+    <section className={s.movers}>
+      <h3>Power without a crown</h3>
+      <ul>
+        {list.map(({ who, deeds }) => (
+          <li key={who}>
+            <Portrait realm={r} id={who} size={64} expr="calm" onPick={go.who} />
+            <div>
+              <p><button onClick={() => go.who(who)} style={{ color: colourOf(r, who).light }}>{name(who)}</button><i>{span(yearOf(r, P(r, who).born), yearOf(r, P(r, who).died ?? r.t))}</i></p>
+              {deeds.map((e) => <span key={e.id}><Icon name={iconOf(e)} size={14} /><em><Prose realm={r} text={full(deed(r, e, who)!)} onPick={go.who} onHouse={go.house} /></em></span>)}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

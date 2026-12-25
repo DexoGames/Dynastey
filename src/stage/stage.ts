@@ -24,6 +24,8 @@ export interface Node extends Pt {
 interface Crest extends Pt { id: Id; tx: number; ty: number; vx: number; vy: number; scale: number; vs: number; ts: number; crack: number; rot: number; vr: number }
 
 const FACE = 66;
+/** Sizes a finished face is kept at, so it is never shrunk by much. */
+const LOOKS = [48, 64, 90, 128, 180, 256, 360, 512];
 const DISPLAY = '"Archivo Black", "Arial Black", sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, monospace';
 
@@ -89,6 +91,7 @@ export class Stage {
   w = 1; h = 1; dpr = 1;
   now = 0;
   clock = 0;
+  private dt = 0;
   /** Smoothly advancing month, so the present glides rather than ticks. */
   month = 0;
   /** How much of the bottom a caption card is covering right now. */
@@ -102,6 +105,10 @@ export class Stage {
   private raf = 0;
   private power = new Map<Id, number>();
   private bannerSprites = new Map<string, HTMLCanvasElement>();
+  /** Everybody's face as it was last drawn, eyes and all. */
+  private looks = new Map<Id, { key: string; v: HTMLCanvasElement }>();
+  /** Shields and badges, painted once. */
+  private stamps = new Map<string, HTMLCanvasElement>();
   private pointers = new Map<number, Pt>();
   private dragged = false;
   private pinch = 0;
@@ -138,7 +145,7 @@ export class Stage {
 
   load(r: Realm) {
     this.realm = r;
-    for (const m of [this.nodes, this.crests, this.grown, this.before, this.tied, this.frayed, this.sides, this.sprites, this.power, this.bannerSprites]) m.clear();
+    for (const m of [this.nodes, this.crests, this.grown, this.before, this.tied, this.frayed, this.sides, this.sprites, this.power, this.bannerSprites, this.looks, this.stamps]) m.clear();
     this.unborn.clear();
     this.undead.clear();
     this.hiddenThreads.clear();
@@ -417,7 +424,9 @@ export class Stage {
 
   private frame = (ms: number) => {
     this.raf = requestAnimationFrame(this.frame);
-    const dt = Math.min(0.05, Math.max(0.001, ms / 1000 - this.clock));
+    // Sixty times a second is plenty. Some screens ask for twice that.
+    if (ms - this.clock * 1000 < 1000 / 60 - 3) return;
+    const dt = this.dt = Math.min(0.05, Math.max(0.001, ms / 1000 - this.clock));
     this.clock = ms / 1000;
     this.now += dt;
     if (!this.realm || !this.layout) return;
@@ -468,7 +477,7 @@ export class Stage {
       n.vr = spring(n.rot, n.vr, 0, 90, 8);
       n.rot += n.vr * dt + n.vx * 0.00006;
       n.alpha += (n.ta - n.alpha) * (1 - Math.exp(-dt * 3));
-      if (n.ta === 0 && n.alpha < 0.03) { this.nodes.delete(n.id); this.grown.delete(n.id); continue; }
+      if (n.ta === 0 && n.alpha < 0.03) { this.nodes.delete(n.id); this.grown.delete(n.id); this.looks.delete(n.id); continue; }
       const gone = p.died !== null && !this.undead.has(n.id);
       n.stone += ((gone ? 1 : 0) - n.stone) * (1 - Math.exp(-dt * 2.2));
       n.bars += ((p.standing === "jail" && !gone ? 1 : 0) - n.bars) * (1 - Math.exp(-dt * 7));
@@ -551,7 +560,7 @@ export class Stage {
       c.x = c.from.x + (seat.x - c.from.x) * e;
       c.y = c.from.y + (seat.y - c.from.y) * e - Math.sin(e * Math.PI) * Math.min(220, 70 + d * 0.3);
       c.rot = Math.sin(e * Math.PI) * (seat.x > c.from.x ? 1 : -1) * 0.9 + e * 6.283 * Math.sign(seat.x - c.from.x || 1);
-      if (Math.random() < 0.7) this.fx.emit("star", c.x, c.y - 10, 1, { colours: [GOLD, "#fff3c4"], speed: 30, life: 0.8, size: 5 });
+      if (Math.random() < dt * 60) this.fx.emit("star", c.x, c.y - 10, 1, { colours: [GOLD, "#fff3c4"], speed: 30, life: 0.8, size: 5 });
       if (c.k >= 1) { c.mode = "on"; c.rot = 0; c.land?.(); c.land = null; }
       return;
     }
@@ -580,13 +589,13 @@ export class Stage {
     c.scale(this.cam.z, this.cam.z);
     c.translate(-this.cam.x, -this.cam.y);
 
+    const v = this.view(90);
     this.drawBranches(c, paper, dark);
     this.drawCouples(c, dark);
     this.drawUndercurrents(c, dark);
-    for (const o of this.crests.values()) this.drawCrest(c, o, dark);
+    for (const o of this.crests.values()) if (o.x > v.x1 && o.x < v.x2 && o.y > v.y1 && o.y < v.y2) this.drawCrest(c, o, dark);
     this.fx.drawBits(c, false);
     const order = [...this.nodes.values()].sort((a, b) => a.y - b.y);
-    const v = this.view(90);
     for (const n of order) if (n.x > v.x1 && n.x < v.x2 && n.y > v.y1 && n.y < v.y2) this.drawNode(c, n, dark);
     this.drawTies(c);
     this.drawThreadsAbove(c, dark);
@@ -713,9 +722,9 @@ export class Stage {
     // Drawn by hand, not by ruler. The wobble depends only on place, so shared rails stay shared.
     return pts.map((p, i) => (i === 0 || i === pts.length - 1 ? p : { x: p.x + Math.sin(p.y * 0.06) * 1.3, y: p.y + Math.sin(p.x * 0.035) * 1.5 }));
   }
-  private trace(c: C, pts: Pt[], k = 1) {
+  private trace(c: C, pts: Pt[], k = 1) { c.beginPath(); this.extend(c, pts, k); }
+  private extend(c: C, pts: Pt[], k = 1) {
     const last = (pts.length - 1) * clamp(k);
-    c.beginPath();
     c.moveTo(pts[0].x, pts[0].y);
     for (let i = 1; i <= Math.floor(last); i++) c.lineTo(pts[i].x, pts[i].y);
     const f = last % 1, i = Math.floor(last);
@@ -738,6 +747,7 @@ export class Stage {
     const eye = this.hover ?? this.selected;
     this.parents.clear();
     const drawn: { b: Branch; pts: Pt[]; col: string; w: number; k: number; a: number }[] = [];
+    const v = this.view(30), seen = (pts: Pt[]) => pts.some((p) => p.x > v.x1) && pts.some((p) => p.x < v.x2) && pts.some((p) => p.y > v.y1) && pts.some((p) => p.y < v.y2);
     for (const b of L.branches) {
       const pts = this.path(b);
       if (!pts) continue;
@@ -748,29 +758,39 @@ export class Stage {
       const mine = eye !== null && (b.child === eye || b.from === eye || b.other === eye);
       const col = mix(hc.main, mix("#b3aa98", "#4b423c", dark), live ? 0 : 0.8);
       if (b.child === eye) for (const q of [b.from, b.other]) if (q !== null) this.parents.set(q, hc.main);
+      if (!seen(pts)) continue;
       drawn.push({ b, pts, col, w: b.far ? (mine ? 3.6 : live ? 2.8 : 2) : live ? 5 : 3, k: this.grown.get(b.child) ?? 0, a: n.alpha * (b.far ? (mine ? 1 : eye === null && live ? 0.7 : 0.34) : eye !== null && !mine ? 0.42 : 1) * (focus ? 1 : 0.22) });
     }
     // Whoever still carries the name goes on top, so the stem is the family's colour.
     drawn.sort((p, q) => (p.b.far ? 0 : 1) - (q.b.far ? 0 : 1) || p.a - q.a || p.w - q.w);
     c.lineCap = "round";
     c.lineJoin = "round";
+    // Neighbours in the same ink go down in one stroke. Anything see-through has to go down on its own.
+    let pen = "";
+    const lift = () => { if (pen) c.stroke(); pen = ""; };
+    const draw = (d: (typeof drawn)[number], width: number, col: string, dash = false) => {
+      const want = d.a > 0.999 ? `${width}|${col}|${dash}` : "";
+      if (!want || want !== pen) {
+        lift();
+        c.globalAlpha = d.a; c.lineWidth = width; c.strokeStyle = col; c.setLineDash(dash ? [9, 9] : []);
+        c.beginPath();
+      }
+      this.extend(c, d.pts, d.k);
+      pen = want;
+      if (!want) c.stroke();
+    };
+    const edge = mix(INK, "#000000", dark);
+    for (const d of drawn) if (d.k > 0) draw(d, d.w + (d.b.far ? 3 : 4), d.b.far ? paper : edge);
+    lift();
     for (const d of drawn) if (d.k > 0) {
-      c.globalAlpha = d.a;
-      this.trace(c, d.pts, d.k);
-      c.lineWidth = d.w + (d.b.far ? 3 : 4);
-      c.strokeStyle = d.b.far ? paper : mix(INK, "#000000", dark);
-      c.stroke();
-    }
-    for (const d of drawn) if (d.k > 0) {
-      c.globalAlpha = d.a;
-      const p = P(s, d.b.child);
-      if (p.bastard || p.standing === "exile" || p.disinherited) c.setLineDash([9, 9]);
-      this.trace(c, d.pts, d.k);
-      c.lineWidth = d.w;
-      c.strokeStyle = d.col;
-      c.stroke();
+      const p = P(s, d.b.child), own = H(s, this.houseOf(p));
+      draw(d, d.w, d.col, p.bastard || p.standing === "exile" || p.disinherited);
+      const road = heirPath.has(d.b.child) && d.k >= 1 && this.crown.mode === "on", pinned = own.founder === p.id && !d.b.far && d.k >= 1 && this.crown.holder !== p.id;
+      if (!road && !pinned && d.k >= 1) continue;
+      lift();
       c.setLineDash([]);
-      if (heirPath.has(d.b.child) && d.k >= 1 && this.crown.mode === "on") {
+      c.globalAlpha = d.a;
+      if (road) {
         for (let i = 0; i < 3; i++) {
           const q = this.along(d.pts, (this.now * 0.42 + i / 3) % 1);
           c.fillStyle = GOLD;
@@ -783,10 +803,11 @@ export class Stage {
           c.stroke();
         }
       }
-      const own = H(s, this.houseOf(p));
-      if (own.founder === p.id && !d.b.far && d.k >= 1 && this.crown.holder !== p.id) this.pin(c, own.id, d.pts[d.pts.length - 1].x, d.pts[d.pts.length - 1].y - 17);
+      if (pinned) this.pin(c, own.id, d.pts[d.pts.length - 1].x, d.pts[d.pts.length - 1].y - 17);
       if (d.k < 1) { const q = this.along(d.pts, d.k); c.fillStyle = CREAM; c.beginPath(); c.arc(q.x, q.y, 5, 0, 6.283); c.fill(); }
     }
+    lift();
+    c.setLineDash([]);
     c.globalAlpha = 1;
     // Where a line stopped, a bare twig.
     for (const [id, count] of L.twigs) {
@@ -809,18 +830,21 @@ export class Stage {
   private pin(c: C, id: Id, x: number, y: number) {
     const h = H(this.realm!, id);
     c.save(); c.translate(x, y); c.scale(0.36, 0.36);
-    shieldPath(c);
-    c.lineWidth = 14; c.strokeStyle = INK; c.stroke();
-    c.save(); c.clip(); c.translate(-38, -42); drawArms(c, h, 76, 86); shine(c, 76, 86); c.restore();
+    this.stamp(c, `pin|${id}|${h.name}`, [-52, -56, 104, 116], (g) => {
+      shieldPath(g);
+      g.lineWidth = 14; g.strokeStyle = INK; g.stroke();
+      g.clip(); g.translate(-38, -42); drawArms(g, h, 76, 86); shine(g, 76, 86);
+    });
     c.restore();
   }
 
   /** Marriage is a cord plaited from both houses. A broken one hangs loose, but the children still hold on. */
   private drawCouples(c: C, dark: number) {
-    const s = this.realm!;
+    const s = this.realm!, v = this.view(80);
     for (const cp of this.layout!.couples) {
       const { u } = cp, a = this.nodes.get(cp.a), b = this.nodes.get(cp.b);
       if (!a || !b || a.scale <= 0.05 || b.scale <= 0.05) continue;
+      if (Math.max(a.x, b.x) < v.x1 || Math.min(a.x, b.x) > v.x2 || Math.max(a.y, b.y) < v.y1 || Math.min(a.y, b.y) > v.y2) continue;
       const k = this.tied.get(u.id) ?? 1, cut = this.frayed.get(u.id) ?? 0, knot = this.knot(cp);
       const p = this.cord(cp, 0)!, q = this.cord(cp, 1)!, len = Math.abs(q.x - p.x);
       const over = u.end !== null && (cut > 0 || (u.endHow === "death" && !this.undead.has(u.a) && !this.undead.has(u.b)));
@@ -861,17 +885,19 @@ export class Stage {
     c.translate(o.x, o.y);
     c.rotate(o.rot);
     c.scale(o.scale * 0.84, o.scale * 0.84);
-    shieldPath(c, 5, 5); c.fillStyle = dark > 0.5 ? "#000" : INK; c.fill();
-    c.save();
-    shieldPath(c); c.clip();
-    c.translate(-38, -42); drawArms(c, h, 76, h.arms.length ? 80 : 74, o.crack * 0.85); shine(c, 76, 86);
-    c.restore();
-    shieldPath(c); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
-    if (o.crack > 0.1) {
-      c.save(); c.globalAlpha *= o.crack; c.lineWidth = 4;
-      c.beginPath(); c.moveTo(6, -44); c.lineTo(-6, -20); c.lineTo(9, -4); c.lineTo(-8, 16); c.lineTo(3, 44); c.stroke();
-      c.restore();
-    }
+    const crack = Math.round(o.crack * 20) / 20, night = dark > 0.5;
+    this.stamp(c, `crest|${o.id}|${h.name}|${crack}|${night}`, [-44, -50, 92, 104], (g) => {
+      shieldPath(g, 5, 5); g.fillStyle = night ? "#000" : INK; g.fill();
+      g.save();
+      shieldPath(g); g.clip();
+      g.translate(-38, -42); drawArms(g, h, 76, h.arms.length ? 80 : 74, crack * 0.85); shine(g, 76, 86);
+      g.restore();
+      shieldPath(g); g.lineWidth = 5; g.strokeStyle = INK; g.stroke();
+      if (crack > 0.1) {
+        g.globalAlpha = crack; g.lineWidth = 4;
+        g.beginPath(); g.moveTo(6, -44); g.lineTo(-6, -20); g.lineTo(9, -4); g.lineTo(-8, 16); g.lineTo(3, 44); g.stroke();
+      }
+    });
     this.tag(c, h.name.toUpperCase(), 0, 56, INK, CREAM, 13, 110);
     c.restore();
   }
@@ -900,14 +926,45 @@ export class Stage {
     const h = H(s, this.houseOf(p));
     return { genes: p.genes, sex: p.sex, age: ageOf(s, p), colour: HOUSE_COLOURS[h.color], expr, dress, scar: p.scar, seed: p.id, rest: restOf(p.drives) };
   }
-  private sprite(f: Face, id: Id): HTMLCanvasElement {
+  private faceKey(f: Face, id: Id): string {
     const bucket = f.age < 3 ? 0 : f.age < 16 ? 1 + Math.floor(f.age / 3) : f.age < 48 ? 9 : 10 + Math.floor((f.age - 48) / 4);
-    const key = `${id}|${bucket}|${hourOf(f.age)}|${f.rest}|${f.expr}|${f.dress}|${f.scar}|${f.colour.main}|${Math.round(f.genes.nose * 99)}`;
+    return `${id}|${bucket}|${hourOf(f.age)}|${f.rest}|${f.expr}|${f.dress}|${f.scar}|${f.colour.main}|${Math.round(f.genes.nose * 99)}`;
+  }
+  private sprite(f: Face, key: string): HTMLCanvasElement {
     let v = this.sprites.get(key);
     if (v) { this.sprites.delete(key); this.sprites.set(key, v); return v; }
     v = this.paint(f);
     this.keep(key, v);
     return v;
+  }
+  /** A face with its eyes in, `px` across on the screen. Only drawn again when they look somewhere else, blink, or change their mind. */
+  private look(f: Face, n: Node, px: number): HTMLCanvasElement {
+    const z = LOOKS.find((q) => q >= px) ?? LOOKS[LOOKS.length - 1], gx = Math.round(n.gx * 20) / 20, gy = Math.round(n.gy * 20) / 20, shut = n.blinkAt < 0 ? 1 : 0;
+    const face = this.faceKey(f, n.id), key = `${face}|${z}|${gx}|${gy}|${shut}`, was = this.looks.get(n.id);
+    if (was?.key === key) return was.v;
+    const v = was?.v ?? document.createElement("canvas"), c = v.getContext("2d")!;
+    v.width = v.height = z;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(this.sprite(f, face), 0, 0, z, z);
+    card(c, f.sex, 0, 0, z); c.clip();
+    c.scale(z / 100, z / 100);
+    drawEyes(c, f, gx, gy, shut);
+    this.looks.set(n.id, { key, v });
+    return v;
+  }
+  /** Something that never changes, painted once at about the size it is wanted and stamped from then on. The box is where it sits around the origin. */
+  private stamp(c: C, key: string, [x, y, w, h]: [number, number, number, number], make: (g: C) => void) {
+    const m = c.getTransform(), k = 2 ** (Math.ceil(Math.log2(Math.max(0.1, Math.hypot(m.a, m.b))) * 2) / 2), id = `${key}|${k.toFixed(2)}`;
+    let v = this.stamps.get(id);
+    if (!v) {
+      v = document.createElement("canvas"); v.width = Math.ceil(w * k); v.height = Math.ceil(h * k);
+      const g = v.getContext("2d")!;
+      g.scale(k, k); g.translate(-x, -y);
+      make(g);
+      if (this.stamps.size > 240) this.stamps.delete(this.stamps.keys().next().value!);
+    } else this.stamps.delete(id);
+    this.stamps.set(id, v);
+    c.drawImage(v, x, y, v.width / k, v.height / k);
   }
   private paint(f: Face): HTMLCanvasElement {
     const v = document.createElement("canvas"), z = 176;
@@ -991,15 +1048,7 @@ export class Stage {
     card(c, p.sex, -r + 5, -r + 5, size);
     c.fill();
     c.save();
-    if (n.stone < 0.97) {
-      c.save();
-      c.drawImage(this.sprite(f, n.id), -r, -r, size, size);
-      card(c, p.sex, -r, -r, size); c.clip();
-      c.translate(-r, -r);
-      c.scale(size / 100, size / 100);
-      drawEyes(c, f, n.gx, n.gy, n.blinkAt < 0 ? 1 : 0);
-      c.restore();
-    }
+    if (n.stone < 0.97) c.drawImage(this.look(f, n, size * sc * this.cam.z * this.dpr), -r, -r, size, size);
     if (n.stone > 0.03) { c.globalAlpha *= clamp(n.stone * 1.03); c.drawImage(this.carved(f, n.id), -r, -r, size, size); }
     c.restore();
     if (n.bars > 0.02) {
@@ -1049,10 +1098,15 @@ export class Stage {
   }
 
   private badge(c: C, icon: IconName, x: number, y: number, bg: string, fg: string, size = 22) {
-    c.fillStyle = INK; c.fillRect(x - size / 2 - 2, y - size / 2 - 2, size + 4, size + 4);
-    c.fillStyle = bg; c.fillRect(x - size / 2, y - size / 2, size, size);
-    if (bg !== INK && bg !== CREAM) { c.save(); c.translate(x - size / 2, y - size / 2); shine(c, size, size); c.restore(); }
-    this.fx.icon(c, icon, x, y, size * 0.72, fg, 0, null);
+    const o = size / 2;
+    c.save(); c.translate(x, y);
+    this.stamp(c, `badge|${icon}|${bg}|${fg}|${size}`, [-o - 3, -o - 3, size + 6, size + 6], (g) => {
+      g.fillStyle = INK; g.fillRect(-o - 2, -o - 2, size + 4, size + 4);
+      g.fillStyle = bg; g.fillRect(-o, -o, size, size);
+      if (bg !== INK && bg !== CREAM) { g.save(); g.translate(-o, -o); shine(g, size, size); g.restore(); }
+      this.fx.icon(g, icon, 0, 0, size * 0.72, fg, 0, null);
+    });
+    c.restore();
   }
   private badges(c: C, p: Person, n: Node, r: number, gone: boolean) {
     const s = this.realm!;
@@ -1146,7 +1200,7 @@ export class Stage {
         for (const w of [0, 1]) {
           const pts = this.arc(a, b, 46 + w * 9).map((p, i, xs) => ({ x: p.x, y: p.y + Math.sin(i * 0.55 + this.now * 3 + w * 3.1) * 7 * Math.sin((i / (xs.length - 1)) * Math.PI) }));
           c.lineWidth = 3.4; c.strokeStyle = alpha(w ? LOVE : "#a81e52", 0.9); this.trace(c, pts); c.stroke();
-          if (w && Math.random() < 0.02) { const q = this.along(pts, 0.2 + Math.random() * 0.6); this.fx.emit("heart", q.x, q.y, 1, { colours: [LOVE], speed: 8, up: 26, life: 1.8, size: 8, front: false }); }
+          if (w && Math.random() < this.dt * 2) { const q = this.along(pts, 0.2 + Math.random() * 0.6); this.fx.emit("heart", q.x, q.y, 1, { colours: [LOVE], speed: 8, up: 26, life: 1.8, size: 8, front: false }); }
         }
       } else if (t.kind === "courtship") {
         const b = this.nodes.get(t.target);
@@ -1313,6 +1367,7 @@ export class Stage {
         const g = sp.getContext("2d")!;
         drawArms(g, b.h, 120, tall);
         g.fillStyle = CREAM; g.fillRect(8, 0, 4, tall); g.fillRect(108, 0, 4, tall);
+        if (this.bannerSprites.size > 60) this.bannerSprites.delete(this.bannerSprites.keys().next().value!);
         this.bannerSprites.set(key, sp);
       }
       const { x, w, len } = b;
@@ -1327,9 +1382,17 @@ export class Stage {
       c.globalAlpha = this.house === null || this.house === b.h.id ? 1 : 0.35;
       outline(4, 4); c.fillStyle = dark > 0.5 ? "#000" : alpha(INK, 0.9); c.fill();
       c.save(); outline(0, 0); c.clip();
-      for (let y = 0; y < len; y += 3) c.drawImage(sp, 0, (y / len) * tall, 120, (3 / len) * tall + 1, x + wave(y) - 1, y, w + 2, 3.6);
+      // Each length of cloth leans from where the last one ended to where the next begins.
+      for (let y = 0; y < len; y += 12) {
+        const from = wave(y), lean = (wave(y + 12) - from) / 12, h = Math.min(12.6, len - y);
+        c.save(); c.transform(1, 0, lean, 1, from - lean * y, 0);
+        c.drawImage(sp, 0, (y / len) * tall, 120, (h / len) * tall, x - 1, y, w + 2, h);
+        c.restore();
+      }
       // Folds of light.
-      for (let y = 0; y < len; y += 3) { const l = Math.cos(y * 0.055 - this.now * 2.3 + b.h.id) * (y / len); c.fillStyle = l > 0 ? `rgba(255,255,255,${l * 0.12})` : `rgba(0,0,0,${-l * 0.16})`; c.fillRect(x - 6, y, w + 12, 3.2); }
+      const folds = c.createLinearGradient(0, 0, 0, len), steps = Math.ceil(len / 8);
+      for (let i = 0; i <= steps; i++) { const l = Math.cos((i / steps) * len * 0.055 - this.now * 2.3 + b.h.id) * (i / steps); folds.addColorStop(i / steps, l > 0 ? `rgba(255,255,255,${(l * 0.12).toFixed(4)})` : `rgba(0,0,0,${(-l * 0.16).toFixed(4)})`); }
+      c.fillStyle = folds; c.fillRect(x - 6, 0, w + 12, len);
       c.restore();
       outline(0, 0); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
       c.fillStyle = INK; c.fillRect(x - 6, 0, w + 12, 6);
