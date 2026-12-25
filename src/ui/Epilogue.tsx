@@ -88,7 +88,7 @@ function Movers({ realm: r, list, go }: { realm: Realm; list: Mover[]; go: Go })
   const name = useTitle(r), full = (text: string) => text.replace(/\[p(\d+)\|[^\]]*\]/g, (_, id) => `[p${id}|${name(Number(id))}]`);
   return (
     <section className={s.movers}>
-      <h3>Power without a crown</h3>
+      <h3>Influential people</h3>
       <ul>
         {list.map(({ who, deeds }) => (
           <li key={who}>

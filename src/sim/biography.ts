@@ -90,11 +90,33 @@ export const starters = (e: Happening): Id[] => {
   return first ? [Number(first[1])] : [];
 };
 
+/** What a named story was about, for one of the people in it. The name alone says too little. */
+function told(s: Realm, e: Happening, at: number): string | null {
+  const title = e.title ?? "", [a, b, c, d] = e.who.map((q) => p$(P(s, q))), n = Number(e.text.match(/(\d+) years/)?.[1] ?? title.match(/^(\d+) years/)?.[1] ?? 0);
+  if (/ (and|against) /.test(title)) return at < 2 && e.who.length === 2 ? `Never forgave ${at ? a : b}` : null;
+  if (title === "Enough") return `Made peace with ${at ? a : b}`;
+  if (title === "Across the feud") return `Married ${at ? a : b} across a feud`;
+  if (title.startsWith("The wrong ")) return at === 0 ? `Killed ${b} for a murder ${d} did` : at === 1 ? `Killed for a murder ${d} did` : null;
+  if (at !== 0) return null;
+  if (title === "Blood for blood") return n > 1 ? `Avenged ${b}, ${n} years later` : `Avenged ${b}`;
+  if (title === "A long memory") return `Went after ${b} to avenge ${c}`;
+  if (title.endsWith(" a secret")) return `Secret child of ${b}, for ${n} years`;
+  if (title.endsWith(", uncrowned")) return `Ruled through ${b} for ${n} years`;
+  const wed = title.match(/^The (\w+) marriages/);
+  return wed ? `Married ${wed[1]} times` : null;
+}
+
 /** One thing somebody did or had done to them, in a few words. */
 export function deed(s: Realm, e: Happening, id: Id): string | null {
   const at = e.who.indexOf(id), me = P(s, id), other = e.who.filter((q) => q !== id).map((q) => P(s, q)), [x = null, y = null] = other;
   if (e.how) return P(s, e.who[0]).killer === id && e.who[0] !== id ? `Killed ${p$(P(s, e.who[0]))}` : null;
+  if (e.type === "coronation" && at !== 0) { const c = P(s, e.who[0]); return c.father === id || c.mother === id ? `${me.sex === "f" ? "Mother" : "Father"} of ${p$(c)}` : null; }
   if (at < 0) return null;
+  if (e.type === "saga") return told(s, e, at);
+  if (e.type === "birth" || e.type === "lovechild") {
+    const royal = [me.mother, me.father].map((q) => (q === null ? null : P(s, q))).find((q) => q && q.crowned !== null);
+    return at === 0 && royal && (me.bastard || me.raised) ? `Secret child of ${p$(royal)}` : null;
+  }
   if (e.type === "war") return x && `Went to war with ${p$(x)}`;
   if (e.type === "warend") return at === 0 && x ? `Won a war against ${p$(x)}` : null;
   if (e.type === "claim" && at === 2 || e.type === "backing" && at === 0) return x && x.crowned !== null && x.crowned >= e.t ? `Helped ${p$(x)} to the crown` : null;

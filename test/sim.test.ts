@@ -732,7 +732,7 @@ describe("what gets told", () => {
   });
 });
 
-describe("power without a crown", () => {
+describe("influential people", () => {
   it("finds people from all through the run, none of them ever a monarch, and says what they did", () => {
     const when: number[] = [];
     for (const seed of [7919, 15838, 23757, 31676, 39595, 47514]) {
@@ -746,6 +746,10 @@ describe("power without a crown", () => {
         when.push(m.deeds[0].t);
       }
     }
+    // Somebody whose child took a crown neither parent ever wore has mattered, whatever else they did.
+    const all = [7919, 15838, 23757].flatMap((seed) => { const r = run(seed, 3000); return movers(r, 6).flatMap((m) => m.deeds.map((e) => deed(r, e, m.who)!)); });
+    expect(all.some((x) => /^(Mother|Father) of /.test(x))).toBe(true);
+    expect(new Set(all.map((x) => x.split(" [")[0])).size).toBeGreaterThan(6);
     // Early history has longer to matter, and must not crowd out everything after it.
     for (const [a, b] of [[0, 1000], [1000, 2000], [2000, 3000]]) expect(when.filter((t) => t >= a && t < b).length / when.length).toBeGreaterThan(0.12);
   });
