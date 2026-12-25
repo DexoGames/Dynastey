@@ -1,10 +1,11 @@
-import { createContext, Fragment, useContext, useEffect, useRef, type CSSProperties } from "react";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { ICONS, type IconName } from "../stage/icons";
 import { card, drawCoronet, drawFace, drawCrown, hourOf, restOf, type Expr } from "../stage/portrait";
 import { drawArms, shieldPath, shine } from "../stage/heraldry";
 import { HOUSE_COLOURS, INK, mix } from "../stage/palette";
 import { ageOf, called, H, P } from "../sim/realm";
 import type { House, Id, Person, Realm } from "../sim/types";
+import type { Stage } from "../stage/stage";
 import s from "./bits.module.css";
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
@@ -102,4 +103,16 @@ export function Prose({ realm, text, onPick, onHouse, dark = true }: { realm: Re
       })}
     </>
   );
+}
+
+/** Lights up whoever a panel is about, on the tree behind it, for as long as it is open. Goes on the panel, so the camera knows what it hides. */
+export function usePoint(stage: Stage | null, ids: Id[]) {
+  const panel = useRef<HTMLElement>(null), who = ids.join();
+  // One panel can take over from another, so the old one has to let go before the new one takes hold.
+  useLayoutEffect(() => () => stage?.point([]), [stage]);
+  useLayoutEffect(() => {
+    const el = panel.current;
+    if (stage && el && who) stage.point(who.split(",").map(Number), stage.h - el.offsetTop + 24);
+  }, [stage, who]);
+  return panel;
 }

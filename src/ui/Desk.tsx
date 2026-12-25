@@ -5,7 +5,7 @@ import { closeKin, headOf, living, opinion, P, spouseOf, traitsOf } from "../sim
 import type { Id, Word } from "../sim/types";
 import type { IconName } from "../stage/icons";
 import type { Expr } from "../stage/portrait";
-import { colourOf, cx, Icon, Portrait, Shut } from "./bits";
+import { colourOf, cx, Icon, Portrait, Shut, usePoint } from "./bits";
 import s from "./Desk.module.css";
 
 const SIGN: Record<Word["kind"], IconName> = { murder: "dagger", lie: "dagger", plot: "goblet", claim: "crown", affair: "heart", blood: "cradle", forgery: "quill", sway: "strings" };
@@ -24,6 +24,7 @@ export function Desk({ player, start, onClose }: { player: Player; start: Word |
   const [to, setTo] = useState<Id | null>(null);
   const [swap, setSwap] = useState(false);
   const st = player.stage, here = (id: Id) => !st?.unborn.has(id), king = st ? st.crown.holder : r.monarch;
+  const panel = usePoint(st ?? null, w ? [w.about, thirdOf(r, w), ...(to !== null ? [to] : [])].filter((id, i, all) => all.indexOf(id) === i) : []);
   if (!w) return <section className={cx(s.desk, s.none)} aria-label="Letter"><Icon name="raven" size={30} /><p>No secrets to tell. Yet.</p><Shut className={s.close} onClose={onClose} /></section>;
 
   const b = thirdOf(r, w), A = P(r, w.about), B = P(r, b);
@@ -39,7 +40,7 @@ export function Desk({ player, start, onClose }: { player: Player; start: Word |
   const R = to !== null ? P(r, to) : null;
 
   return (
-    <section className={s.desk} aria-label="Letter">
+    <section ref={panel} className={s.desk} aria-label="Letter">
       {all.length > 1 && <ul className={s.shelf} aria-label="Secrets">
         {all.map((x) => <li key={`${x.kind}${x.event}`}><button className={cx(same(x) && s.on)} onClick={() => { setW(x); setTo(null); setSwap(false); }} aria-label={SAYS[x.kind](player.name(x.about), player.name(thirdOf(r, x)))}><Portrait realm={r} id={x.about} size={32} expr="calm" /><Icon name={SIGN[x.kind]} size={17} /><Portrait realm={r} id={thirdOf(r, x)} size={32} /></button></li>)}
       </ul>}

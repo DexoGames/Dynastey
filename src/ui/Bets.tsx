@@ -3,7 +3,7 @@ import type { Asking, Player } from "../player";
 import { amounts, betOn, pays, type Settled } from "../sim/bets";
 import { P, yearOf } from "../sim/realm";
 import type { Bet, Id, Question } from "../sim/types";
-import { colourOf, cx, Icon, Portrait } from "./bits";
+import { colourOf, cx, Icon, Portrait, usePoint } from "./bits";
 import s from "./Bets.module.css";
 
 /** What is on the slip: a bet, or a gift. */
@@ -73,6 +73,9 @@ export function Slip({ player, on, onClose }: { player: Player; on: Slipped; onC
   const [pick, setPick] = useState<Id | null | undefined>(gift ? on.to : on.pick);
   const [gold, setGold] = useState(all[Math.min(1, all.length - 1)] ?? 0);
   const q = gift ? null : on.q, mine = q && betOn(r, q), st = player.stage;
+  // Whoever has been picked, or everybody there is to pick from. A war has two sides whatever happens.
+  const among = !q ? [] : q.kind === "reign" ? [q.king] : pick !== undefined && pick !== null && q.kind !== "war" ? [player.face(q, pick)] : player.runners(q).slice(0, 6).map((id) => player.face(q, id));
+  const panel = usePoint(st ?? null, gift ? [on.to] : among);
   const tray = (
     <div className={s.amounts} role="group" aria-label="How much">
       {all.map((n) => <button key={n} aria-pressed={n === gold} onClick={() => setGold(n)}><Icon name="coin" size={15} />{n}</button>)}
@@ -82,7 +85,7 @@ export function Slip({ player, on, onClose }: { player: Player; on: Slipped; onC
   if (gift) {
     const p = P(r, on.to);
     return (
-      <section className={s.slip} aria-label={`Send money to ${player.name(p.id)}`}>
+      <section ref={panel} className={s.slip} aria-label={`Send money to ${player.name(p.id)}`}>
         <h3>Send money to {player.name(p.id)}</h3>
         <Shut onClose={onClose} />
         <div className={s.faces}><span className={cx(s.face, s.on)} style={{ "--c": colourOf(r, on.to).main } as CSSProperties}><Portrait realm={r} id={on.to} size={70} expr="glad" crown={st?.crown.holder === on.to} /></span></div>
@@ -97,7 +100,7 @@ export function Slip({ player, on, onClose }: { player: Player; on: Slipped; onC
   const name = pick === undefined ? "" : q!.kind === "reign" ? player.name(q!.king) : player.name(player.face(q!, pick!));
   const what = pick === undefined ? "" : q!.kind === "reign" ? (pick === null ? `If ${name} is gone by then` : `If ${name} still rules`) : q!.kind === "war" ? `If ${name} wins` : `If ${name} is crowned next`;
   return (
-    <section className={s.slip} aria-label="Bet">
+    <section ref={panel} className={s.slip} aria-label="Bet">
       <h3>{asks(player, q!)}</h3>
       <Shut onClose={onClose} />
       {mine ? <p className={s.back}><span>{says(player, mine)}</span><b><Icon name="coin" size={20} />{mine.pays}</b></p> : <>

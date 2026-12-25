@@ -82,6 +82,8 @@ export class Stage {
   hover: Id | null = null;
   /** The parents of whoever is being pointed at, as far as anybody has been told, and the colour of the line to them. */
   private parents = new Map<Id, string>();
+  /** Whoever is being written about, or bet on. The rest of the tree steps back, and the camera finds them, unless the viewer would rather look elsewhere. */
+  private topic: { ids: Id[]; covered: number; lead: boolean; back: { x: number; y: number; z: number } | null; on: boolean; k: number } = { ids: [], covered: 0, lead: false, back: null, on: false, k: 0 };
   mood = { dark: 0, sick: 0, gold: 0 };
   sick = 0;
   w = 1; h = 1; dpr = 1;
@@ -181,7 +183,7 @@ export class Stage {
   sync() {
     const s = this.realm;
     if (!s) return;
-    const held = new Set([this.selected, this.tail].filter((id): id is Id => id !== null && !this.unborn.has(id)));
+    const held = new Set([this.selected, this.tail, ...(this.topic.on ? this.topic.ids : [])].filter((id): id is Id => id !== null && !this.unborn.has(id)));
     const L = (this.layout = computeLayout(s, this.sides, this.undead, this.sizes(s, held), this.before, held));
     // Shift the whole plan so that familiar faces move as little as possible.
     let d = 0, n = 0;
@@ -283,7 +285,7 @@ export class Stage {
   private fit(pts: Pt[], maxZ: number, minZ: number, pad: number) {
     const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad;
     const y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad * 1.15;
-    const i = { ...this.inset, bottom: this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
+    const i = { ...this.inset, bottom: this.topic.on ? this.topic.covered : this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
     const z = clamp(Math.min(vw / (x2 - x1), vh / (y2 - y1)), minZ, maxZ);
     return { x: (x1 + x2) / 2 - (i.left - i.right) / 2 / z, y: (y1 + y2) / 2 - (i.top - i.bottom) / 2 / z, z };
   }
@@ -313,7 +315,20 @@ export class Stage {
     this.manual = false;
     this.on.free(false);
   }
+  /** Light up these people while there is a panel open about them. `covered` is how much of the bottom it hides. Nobody at all puts everything back. */
+  point(ids: Id[], covered = 0) {
+    const t = this.topic;
+    if (!ids.length) {
+      if (t.on && t.lead && this.manual && t.back) this.camTo = t.back;
+      t.on = t.lead = false;
+      return;
+    }
+    if (!t.on) t.back = { ...this.camTo };
+    Object.assign(t, { ids, covered, lead: true, on: true });
+    if (ids.some((id) => !this.layout?.spots.has(id) || this.small.has(id))) this.sync();
+  }
   private take() {
+    this.topic.lead = false;
     if (!this.manual) { this.manual = true; this.on.free(true); }
     this.shot = null;
     this.camTo = { ...this.cam };
@@ -424,13 +439,18 @@ export class Stage {
       this.fx.emit("spark", p.x, p.y, 1, { colours: ["#ff8a3a", "#ffc83a", "#ff5a36"], angle: -Math.PI / 2, cone: 0.7, speed: 160 / this.cam.z, drag: 0.15, life: 3.4, size: 3 / this.cam.z, front: false });
     }
 
-    if (!this.manual) {
+    const about = this.topic;
+    about.k += ((about.on ? 1 : 0) - about.k) * (1 - Math.exp(-dt * 7));
+    if (about.lead) {
+      const pts = about.ids.map((i) => this.layout!.spots.get(i)).filter((p): p is Pt => !!p);
+      if (pts.length) this.camTo = this.fit(pts, 1.1, 0.3, 95);
+    } else if (!this.manual) {
       if (this.shot && this.now < this.shot.until) {
         const pts = this.shot.ids.map((i) => this.layout!.spots.get(i) ?? this.nodes.get(i)).filter((p): p is Pt => !!p);
         if (pts.length) this.camTo = this.fit(pts, this.shot.z, 0.5, 150);
       } else { this.shot = null; this.overview(); }
     }
-    const k = 1 - Math.exp(-dt * (this.shot ? 2.6 : 1.7));
+    const k = 1 - Math.exp(-dt * (this.shot || about.lead ? 2.6 : 1.7));
     this.cam.x += (this.camTo.x - this.cam.x) * k;
     this.cam.y += (this.camTo.y - this.cam.y) * k;
     this.cam.z += (this.camTo.z - this.cam.z) * k;
@@ -578,18 +598,40 @@ export class Stage {
       drawCrown(c, 38 * Math.min(1.3, n.scale), HOUSE_COLOURS[H(s, P(s, id).house).color].main);
       c.restore();
     }
-    for (const [id, l] of this.lords) {
-      const n = this.nodes.get(id);
-      if (!n || n.scale < 0.05 || n.stone > 0.5 || id === this.crown.holder) continue;
-      c.save(); c.globalAlpha = n.alpha * (this.house === null || this.house === l.house ? 1 : 0.25) * this.clear(n, 40); c.translate(n.x, n.y - (FACE / 2 - 1) * n.scale + (this.fx.calm ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3)); c.rotate(n.rot);
-      drawCoronet(c, (l.rank === "duke" ? 36 : 30) * Math.min(1.3, n.scale), l.rank, HOUSE_COLOURS[H(s, l.house).color].main);
-      c.restore();
-    }
+    for (const id of this.lords.keys()) this.drawRank(c, id);
     this.drawCrownNow(c);
+    this.drawTopic(c, paper, dark);
     this.fx.drawBits(c, true);
     c.restore();
     this.fx.drawActs(c, true);
     this.drawBanners(c, dark);
+  }
+  /** The people a panel is about, in front of everybody else. */
+  private drawTopic(c: C, paper: string, dark: number) {
+    const { ids, k } = this.topic;
+    if (k < 0.01) return;
+    const v = this.view(20);
+    c.globalAlpha = 0.72 * k;
+    c.fillStyle = paper;
+    c.fillRect(v.x1, v.y1, v.x2 - v.x1, v.y2 - v.y1);
+    c.globalAlpha = 1;
+    for (const id of ids) {
+      const n = this.nodes.get(id);
+      if (!n || n.scale < 0.05) continue;
+      this.drawNode(c, n, dark, k);
+      this.drawRank(c, id);
+      if (id === this.crown.holder) this.drawCrownNow(c);
+    }
+  }
+  private drawRank(c: C, id: Id) {
+    const s = this.realm!, l = this.lords.get(id), n = this.nodes.get(id);
+    if (!l || !n || n.scale < 0.05 || n.stone > 0.5 || id === this.crown.holder) return;
+    c.save();
+    c.globalAlpha = n.alpha * (this.house === null || this.house === l.house ? 1 : 0.25) * this.clear(n, 40);
+    c.translate(n.x, n.y - (FACE / 2 - 1) * n.scale + (this.fx.calm ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3));
+    c.rotate(n.rot);
+    drawCoronet(c, (l.rank === "duke" ? 36 : 30) * Math.min(1.3, n.scale), l.rank, HOUSE_COLOURS[H(s, l.house).color].main);
+    c.restore();
   }
   private view(pad: number) {
     const a = this.toWorld(0, 0), b = this.toWorld(this.w, this.h);
@@ -919,7 +961,7 @@ export class Stage {
     return "calm";
   }
 
-  private drawNode(c: C, n: Node, dark: number) {
+  private drawNode(c: C, n: Node, dark: number, lit = 0) {
     if (n.scale <= 0.01) return;
     const s = this.realm!, p = P(s, n.id);
     const king = this.crown.holder === n.id && this.crown.mode !== "float";
@@ -929,14 +971,20 @@ export class Stage {
     const bob = this.fx.calm || gone ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3;
     c.save();
     const focus = this.house === null || this.houseOf(p) === this.house;
-    c.globalAlpha = n.alpha * (focus ? 1 : 0.25) * (1 - n.stone * 0.22) * this.clear(n, 40);
+    c.globalAlpha = n.alpha * (focus || lit ? 1 : 0.25) * (lit ? 1 : 1 - n.stone * 0.22) * this.clear(n, 40);
     c.translate(n.x, n.y + bob);
     c.rotate(n.rot);
-    const theirs = this.parents.get(n.id);
+    const theirs = lit ? undefined : this.parents.get(n.id);
     const sc = n.scale * (1 - n.stone * 0.14) * (this.hover === n.id || this.selected === n.id || theirs ? 1.07 : 1);
     c.scale(sc, sc);
     const r = size / 2;
 
+    if (lit) {
+      const col = HOUSE_COLOURS[H(s, this.houseOf(p)).color], beat = this.fx.calm ? 0.5 : 0.5 + Math.sin(this.now * 3) * 0.5, was = c.globalAlpha;
+      c.fillStyle = dark > 0.5 ? col.light : col.main;
+      for (const [w, a] of [[14 + beat * 7, 0.3], [8, 1]]) { c.globalAlpha = was * a * lit; card(c, p.sex, -r - w, -r - w, size + w * 2); c.fill(); }
+      c.globalAlpha = was;
+    }
     if (king && this.mood.dark < 0.5) this.rays(c, r);
     // Hard offset shadow: gold for the crown, ink for the rest.
     c.fillStyle = theirs ?? (king ? GOLD : p.id === this.selected ? CREAM : dark > 0.5 ? "#000000" : INK);
@@ -974,7 +1022,7 @@ export class Stage {
     // Name plate. Grows as the camera pulls back, so it stays legible.
     const fs = clamp(8.2 / this.cam.z, 10.5, 15.5) * (n.ts < 1 ? 1.24 : 1);
     const born = s.startYear + Math.floor(p.born / 12);
-    if (gone) this.tag(c, called(p), 0, r + 12, theirs ? INK : mix("#cfc7b8", "#3a322d", dark), theirs ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
+    if (gone) this.tag(c, called(p), 0, r + 12, theirs || lit ? INK : mix("#cfc7b8", "#3a322d", dark), theirs || lit ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
     else this.tag(c, this.title(p), 0, r + 13, king ? GOLD : free ? CREAM : INK, king ? "#2a1e02" : free ? INK : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
     this.badges(c, p, n, r, gone);
     c.restore();
