@@ -4,6 +4,7 @@ import { ageOf, called, DRIVES, H, headOf, isParent, livingHouses, P, siblings }
 import { crownOver, holdings, schisms } from "../src/sim/land";
 import { biography } from "../src/sim/biography";
 import { appraise } from "../src/sim/aims";
+import { Bookie } from "../src/bookie";
 import { amounts, bet, hear, lapse, pays } from "../src/sim/bets";
 import { believes, callHome, fare, give, hand, hearers, lies, tell, words } from "../src/sim/meddle";
 import { battles, believed, tally } from "../src/sim/odds";
@@ -353,6 +354,21 @@ describe("the player", () => {
     }
     expect(Math.min(seen.war, seen.reign, seen.next)).toBeGreaterThan(8);
     expect(how.has("won") && how.has("lost")).toBe(true);
+  });
+
+  it("lets the odds be worked out before asking again", () => {
+    const sent: { id: number; what: string }[] = [], was = globalThis.Worker;
+    globalThis.Worker = class { onmessage: unknown; postMessage(m: { id: number; what: string }) { sent.push(m); } } as never;
+    const r = fork(a), b = new Bookie(() => undefined), months = (n: number) => { for (let i = 0; i < n; i++) { r.t += 5; if (b.stale(r, true)) b.ask(r); } };
+    months(20);
+    expect(sent.length).toBe(1);
+    b.doubt("crown");
+    months(20);
+    expect(sent.length).toBe(2);
+    (b as unknown as { work: { onmessage: (m: unknown) => void } }).work.onmessage({ data: { id: sent[1].id, what: "crown", n: 20, into: {}, falls: [] } });
+    months(1);
+    expect(sent.length).toBe(3);
+    globalThis.Worker = was;
   });
 
   it("always offers something sensible to put down", () => {

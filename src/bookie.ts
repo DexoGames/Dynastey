@@ -17,14 +17,16 @@ export class Bookie {
   private work: Worker | null = null;
   private id = { crown: 0, war: 0 };
   private unsure = { crown: false, war: false };
+  /** Still thinking. Asking again would only make it start over, and on a slow machine it would never finish. */
+  private busy = { crown: false, war: false };
   /** Something has just been said that changes everything. No more bets until it has been thought about again. */
-  doubt(what: "crown" | "war") { this.id[what]++; this.unsure[what] = true; }
+  doubt(what: "crown" | "war") { this.id[what]++; this.unsure[what] = true; this.busy[what] = false; }
   private asked = -999;
   private king: Id | null = -1;
   constructor(private changed: () => void) {}
 
   /** Worth asking again? Something has happened, or it has been a while. */
-  stale(r: Realm, loud: boolean) { return this.unsure.crown || r.monarch !== this.king || r.t - this.asked >= (loud ? 4 : 30); }
+  stale(r: Realm, loud: boolean) { return r.monarch !== this.king || !this.busy.crown && (this.unsure.crown || r.t - this.asked >= (loud ? 4 : 30)); }
 
   ask(r: Realm) {
     // A new head under the crown makes everything said before it worthless.
@@ -39,6 +41,7 @@ export class Bookie {
   /** Wars move faster than anything else, so they are asked about on their own. */
   askWar(r: Realm) {
     const wars = threadsOf(r, "war");
+    if (this.busy.war && wars.every((w) => w.cause in this.sides)) return;
     this.sides = Object.fromEntries(wars.map((w) => [w.cause, w.sides.map((x) => x.first)]));
     if (wars.length) this.post(r, "war");
   }
@@ -51,6 +54,7 @@ export class Bookie {
         const d = m.data;
         if (d.id !== this.id[d.what]) return;
         this.unsure[d.what] = false;
+        if (d.n >= ENOUGH) this.busy[d.what] = false;
         if (d.what === "war") {
           for (const [w, x] of Object.entries(d.into)) {
             const sum = Object.values(x).reduce((a, b) => a + b, 0), who = this.sides[+w] ?? [];
@@ -66,6 +70,7 @@ export class Bookie {
         this.changed();
       };
     }
+    this.busy[what] = true;
     this.work.postMessage({ id: ++this.id[what], realm, what } satisfies Ask);
   }
 
@@ -79,5 +84,5 @@ export class Bookie {
     const p = (months.filter((m) => t + m > q.until).length + 1) / (months.length + 2);
     return pick === null ? 1 - p : p;
   }
-  reset() { this.unsure = { crown: false, war: false }; this.id.crown++; this.id.war++; this.odds = {}; this.wars = {}; this.falls = { t: 0, months: [] }; this.old = {}; this.king = -1; this.asked = -999; }
+  reset() { this.unsure = { crown: false, war: false }; this.busy = { crown: false, war: false }; this.id.crown++; this.id.war++; this.odds = {}; this.wars = {}; this.falls = { t: 0, months: [] }; this.old = {}; this.king = -1; this.asked = -999; }
 }
