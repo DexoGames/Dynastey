@@ -18,6 +18,9 @@ import { kill } from "../src/sim/acts";
 import { Player } from "../src/player";
 import { sees, strings } from "../src/sim/sway";
 import { computeLayout, SPOUSE, weigh } from "../src/stage/layout";
+import { HOUSE_COLOURS } from "../src/stage/palette";
+import { SIGILS } from "../src/stage/sigils";
+import { COLOUR_COUNT, kinOf, SIGIL_COUNT } from "../src/sim/shields";
 import { allure, looks, pull } from "../src/sim/allure";
 import type { Person, Realm, Word } from "../src/sim/types";
 
@@ -593,10 +596,17 @@ describe("family shields", () => {
   const splits = realms.flatMap((r) => r.log.filter((e) => e.type === "cadet").map((e) => ({ h: H(r, e.houses[0]), from: H(r, e.houses[1]) })));
 
   it("keeps the badge on most branches, and lets a few be nothing like it", () => {
-    const badge = splits.filter(({ h, from }) => [from, ...from.arms].some((a) => a.sigil === h.sigil)).length / splits.length;
+    const badge = splits.filter(({ h, from }) => [from, ...from.arms].some((a) => a.sigil === h.sigil || kinOf(a.sigil) === h.sigil)).length / splits.length;
     expect(splits.length).toBeGreaterThan(40);
     expect(badge).toBeGreaterThan(0.6);
     expect(badge).toBeLessThan(0.95);
+  });
+  it("never uses the same badge in the same colour twice, however long ago the other was", () => {
+    for (const r of realms) expect(new Set(r.houses.map((h) => `${h.color}/${h.sigil}`)).size, String(r.seed)).toBe(r.houses.length);
+  });
+  it("can draw everything it can choose", () => {
+    expect([HOUSE_COLOURS.length, SIGILS.length]).toEqual([COLOUR_COUNT, SIGIL_COUNT]);
+    for (let i = 0; i < SIGIL_COUNT; i++) { expect(kinOf(kinOf(i))).toBe(i); expect(kinOf(i)).not.toBe(i); expect(kinOf(i)).toBeLessThan(SIGIL_COUNT); }
   });
   it("never puts two living houses in the same colour", () => {
     for (const r of realms) for (const a of r.houses) for (const b of r.houses) {

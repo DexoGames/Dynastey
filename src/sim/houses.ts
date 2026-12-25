@@ -1,10 +1,11 @@
-import { addBond, addHouse, adult, ageOf, alive, childrenOf, DRIVES, emit, H, headOf, isParent, livingHouses, membersOf, P, shiftRel, siblings, spouseOf, unionOf } from "./realm";
-import { clamp, hash } from "./rng";
+import { addBond, addHouse, adult, ageOf, alive, childrenOf, DRIVES, emit, H, headOf, isParent, membersOf, P, shiftRel, siblings, spouseOf, unionOf } from "./realm";
+import { clamp } from "./rng";
+import { likeness } from "./shields";
 import { say } from "./acts";
 import { holdings, inheritLand, r$, seatOf, splitLand, take } from "./land";
 import { dub, inheritFeuds, otherSide } from "./lords";
 import { ordered } from "./succession";
-import type { Happening, House, Id, Person, Realm, Region } from "./types";
+import type { Happening, Id, Person, Realm, Region } from "./types";
 
 /**
  * Houses descend the way crowns do: to the children first, then outward through
@@ -132,27 +133,6 @@ export function unite(s: Realm, keep: Id, join: Id, heir: Person, other: Person,
   for (const q of were) if (wed && adult(s, q) && q.id !== other.id && q.id !== heir.id && q.drives.ambition + q.drives.temper > 1.05 && !isParent(other, q) && !isParent(q, other))
     addBond(s, q.id, other.id, "grudge", 0.5, e.id);
   return e;
-}
-
-/** The colours that look most like each one in the palette, nearest first. */
-const NEAR = [[6, 4, 8], [9, 5, 3], [7, 5], [6, 9], [0, 8], [2, 1], [0, 3], [2, 8], [4, 7, 0], [1, 10, 3], [9, 1]];
-/** Badges that belong together: beasts, the sky, things in a castle, things in its garden. */
-const ALIKE = [[0, 4, 8, 9], [1, 2, 10], [3, 7, 13], [5, 6, 11]];
-
-/**
- * A branch paints its shield to look like the one it grew up under: usually the
- * same badge, in the nearest colour nobody is using. Some want nothing to do with it.
- */
-function likeness(s: Realm, h: House, from: House) {
-  const roll = (n: number) => hash(s.seed, h.id, n), others = livingHouses(s).filter((x) => x !== h);
-  if (roll(1) < 0.12) return;
-  const halves = [from, ...from.arms], old = halves[Math.floor(roll(2) * halves.length)];
-  const color = NEAR[old.color].find((c) => !others.some((x) => x.color === c));
-  const badges = (ALIKE.find((g) => g.includes(old.sigil)) ?? []).filter((i) => i !== old.sigil && !others.some((x) => x.sigil === i));
-  // With no colour like it to be had, the badge has to say it alone.
-  h.sigil = color !== undefined && badges.length && roll(3) < 0.25 ? badges[Math.floor(roll(4) * badges.length)] : old.sigil;
-  h.color = color ?? h.color;
-  h.pattern = old.pattern;
 }
 
 /** Somebody walks out and puts up a banner of their own. */

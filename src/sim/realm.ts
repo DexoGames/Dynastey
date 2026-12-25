@@ -1,6 +1,7 @@
 import { chance, clamp, pick, range, rnd } from "./rng";
 import { born, fresh, waysFor } from "./nature";
 import { houseName, personName, roman, TONGUE_COUNT } from "./names";
+import { freshArms } from "./shields";
 import type {
   Bond, Drive, EventType, Genes, Happening, House, Id, Person, Realm, Sex, Thread, ThreadKind, ThreadOf, Union,
 } from "./types";
@@ -209,19 +210,10 @@ export function addPerson(s: Realm, o: NewPerson): Person {
 
 export function addHouse(s: Realm, o: Partial<Pick<House, "power" | "parent" | "tongue">> = {}): House {
   const inUse = livingHouses(s);
-  const freeOf = (n: number, k: "color" | "sigil") => {
-    const xs = Array.from({ length: n }, (_, i) => i);
-    const recent = new Set([...inUse, ...s.houses.slice(-6)].map((h) => h[k]));
-    const live = new Set(inUse.map((h) => h[k]));
-    const best = xs.filter((i) => !recent.has(i));
-    const ok = xs.filter((i) => !live.has(i));
-    return pick(s, best.length ? best : ok.length ? ok : xs);
-  };
   const tongues = Array.from({ length: TONGUE_COUNT }, (_, i) => i);
   const spare = tongues.filter((i) => !inUse.some((h) => h.tongue === i));
   const h: House = {
-    id: s.houses.length, name: houseName(s), color: freeOf(HOUSE_COLOURS, "color"), sigil: freeOf(SIGIL_COUNT, "sigil"),
-    pattern: Math.floor(rnd(s) * 6), tongue: o.tongue ?? pick(s, spare.length ? spare : tongues),
+    id: s.houses.length, name: houseName(s), ...freshArms(s), tongue: o.tongue ?? pick(s, spare.length ? spare : tongues),
     founded: s.t, fallen: null, power: o.power ?? range(s, 25, 50), parent: o.parent ?? null, head: null, base: "", ways: {} as House["ways"], arms: [], founder: null, free: null, joined: null, heads: [], land: [], right: o.parent !== undefined && o.parent !== null ? H(s, o.parent).right * 0.45 : range(s, 0.05, 0.16),
   };
   h.base = h.name;
@@ -233,8 +225,6 @@ export function addHouse(s: Realm, o: Partial<Pick<House, "power" | "parent" | "
 export const SPAN = 250 * 12;
 /** Nobody can watch one for longer than this. */
 export const LIMIT = 500 * 12;
-export const HOUSE_COLOURS = 11;
-export const SIGIL_COUNT = 14;
 
 /** How little somebody looks like the parents on paper, 0..1. Real children come out near zero. */
 export function unlike(s: Realm, p: Person): number {

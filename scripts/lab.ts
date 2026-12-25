@@ -2,10 +2,10 @@
 import { createRealm } from "../src/sim/sim";
 import { freshGenes, mixGenes } from "../src/sim/realm";
 import { card, drawCoronet, drawFace, drawCrown, type Expr, type Face } from "../src/stage/portrait";
-import { HOUSE_COLOURS, INK, CREAM } from "../src/stage/palette";
+import { HOUSE_COLOURS, INK, CREAM, type HouseColour } from "../src/stage/palette";
 import { drawSigil, SIGILS } from "../src/stage/sigils";
 import { ICONS, iconPath, type IconName } from "../src/stage/icons";
-const c = document.getElementById("c") as HTMLCanvasElement; const W = 1180, HH = 1250, d = devicePixelRatio; c.width = W * d; c.height = HH * d; c.style.width = W + "px"; const x = c.getContext("2d")!; x.scale(d, d);
+const c = document.getElementById("c") as HTMLCanvasElement; const W = 1180, HH = 1720, d = devicePixelRatio; c.width = W * d; c.height = HH * d; c.style.width = W + "px"; const x = c.getContext("2d")!; x.scale(d, d);
 const s = createRealm(+(location.hash.slice(1) || 5));
 const at = (px: number, py: number, size: number, f: () => void) => { x.save(); x.translate(px, py); x.scale(size / 100, size / 100); f(); x.restore(); };
 const face = (i: number, o: Partial<Face> = {}): Face => ({ genes: freshGenes(s), sex: i % 2 ? "f" : "m", age: 30, colour: HOUSE_COLOURS[i % 11], expr: "calm", dress: "noble", scar: false, seed: i * 13 + 1, ...o });
@@ -17,6 +17,8 @@ E.forEach((e, i) => { frame(14 + i * 116, 246, 100, face(1, { genes: g, expr: e 
 for (let i = 0; i < 5; i++) frame(14 + i * 116, 710, 100, face(i, { genes: mixGenes(s, g, h), age: 22, sex: i % 2 ? "f" : "m", colour: HOUSE_COLOURS[3] }));
 (["royal", "heir", "cloister", "stranger"] as const).forEach((k, i) => frame(14 + (i + 5) * 116, 710, 100, face(i + 7, { dress: k, age: 35, scar: i === 0 })));
 frame(14 + 9 * 116, 710, 100, face(12, { dress: "cloister", age: 35 }));
-SIGILS.forEach((_, i) => { const k = HOUSE_COLOURS[i % 11]; x.fillStyle = k.main; x.fillRect(14 + i * 82, 830, 74, 86); at(20 + i * 82, 842, 62, () => drawSigil(x, i, CREAM, k.main)); });
+const badge = (i: number, k: HouseColour, px: number, py: number, z: number) => { x.fillStyle = k.main; x.fillRect(px, py, z, z * 1.16); at(px + z * 0.08, py + z * 0.16, z * 0.84, () => drawSigil(x, i, CREAM, k.dark)); };
+SIGILS.forEach((_, i) => badge(i, HOUSE_COLOURS[i % HOUSE_COLOURS.length], 14 + (i % 14) * 82, 1250 + Math.floor(i / 14) * 94, 74));
+SIGILS.forEach((_, i) => badge(i, HOUSE_COLOURS[(i * 5) % HOUSE_COLOURS.length], 14 + (i % 40) * 29, 1634 + Math.floor(i / 40) * 34, 25));
 x.save(); x.translate(80, 1000); drawCrown(x, 120, "#d6333f"); x.restore(); x.save(); x.translate(200, 1000); drawCrown(x, 50, "#d6333f"); x.restore(); (["duke", "lord"] as const).forEach((k, i) => { x.save(); x.translate(80, 1070 + i * 60); drawCoronet(x, 120, k, "#2c6fd1"); x.restore(); x.save(); x.translate(200, 1070 + i * 60); drawCoronet(x, 34, k, "#2c6fd1"); x.restore(); });
 (Object.keys(ICONS) as IconName[]).forEach((n, i) => { x.save(); x.translate(270 + (i % 18) * 50, 940 + Math.floor(i / 18) * 60); x.scale(1.6, 1.6); x.fillStyle = INK; x.fill(iconPath(n)); x.restore(); });

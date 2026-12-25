@@ -1305,13 +1305,14 @@ export class Stage {
     const hung = this.banners();
     this.hang = { x: hung.length ? hung[hung.length - 1].x + hung[0].w + 14 : 0, y: Math.max(0, ...hung.map((b) => b.len)) + 14 };
     for (const b of hung) {
-      const col = HOUSE_COLOURS[b.h.color], key = `${b.h.id}|${b.h.name}`;
+      // Painted at the length it hangs, near enough, so that the badge is never squashed.
+      const tall = Math.max(100, Math.round((120 * b.len) / b.w / 15) * 15), col = HOUSE_COLOURS[b.h.color], key = `${b.h.id}|${b.h.name}|${tall}`;
       let sp = this.bannerSprites.get(key);
       if (!sp) {
-        sp = document.createElement("canvas"); sp.width = 120; sp.height = 300;
+        sp = document.createElement("canvas"); sp.width = 120; sp.height = tall;
         const g = sp.getContext("2d")!;
-        drawArms(g, b.h, 120, 300);
-        g.fillStyle = CREAM; g.fillRect(8, 0, 4, 300); g.fillRect(108, 0, 4, 300);
+        drawArms(g, b.h, 120, tall);
+        g.fillStyle = CREAM; g.fillRect(8, 0, 4, tall); g.fillRect(108, 0, 4, tall);
         this.bannerSprites.set(key, sp);
       }
       const { x, w, len } = b;
@@ -1326,7 +1327,7 @@ export class Stage {
       c.globalAlpha = this.house === null || this.house === b.h.id ? 1 : 0.35;
       outline(4, 4); c.fillStyle = dark > 0.5 ? "#000" : alpha(INK, 0.9); c.fill();
       c.save(); outline(0, 0); c.clip();
-      for (let y = 0; y < len; y += 3) c.drawImage(sp, 0, (y / len) * 300, 120, (3 / len) * 300 + 1, x + wave(y) - 1, y, w + 2, 3.6);
+      for (let y = 0; y < len; y += 3) c.drawImage(sp, 0, (y / len) * tall, 120, (3 / len) * tall + 1, x + wave(y) - 1, y, w + 2, 3.6);
       // Folds of light.
       for (let y = 0; y < len; y += 3) { const l = Math.cos(y * 0.055 - this.now * 2.3 + b.h.id) * (y / len); c.fillStyle = l > 0 ? `rgba(255,255,255,${l * 0.12})` : `rgba(0,0,0,${-l * 0.16})`; c.fillRect(x - 6, y, w + 12, 3.2); }
       c.restore();
