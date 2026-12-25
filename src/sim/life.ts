@@ -1,5 +1,5 @@
 import {
-  addBond, addPerson, addThread, adult, ageOf, alive, chest, bond, dropThread, emit, headOf, houseRel, living, livingHouses, opinion, P, ref, related, spouseOf, threadsOf,
+  addBond, addPerson, addThread, adult, ageOf, alive, ancestors, chest, bond, dropThread, emit, headOf, houseRel, living, livingHouses, opinion, P, ref, related, spouseOf, threadsOf,
 } from "./realm";
 import { chance, clamp, pick, range } from "./rng";
 import { expect, stray, tickBlood, tickPregnancy, unmask, courting } from "./blood";
@@ -108,12 +108,42 @@ function contest(s: Realm, x: Person, y: Person, free: Person[], line: Id[]): bo
   return true;
 }
 
-/** Land needs an heir. If nobody at court will do, some other great family always has a cousin. */
+/** Land needs an heir. If nobody at court will do, some other great family always has a cousin: a child of theirs who grew up out of sight. */
 function match(s: Realm, x: Person) {
-  const h = livingHouses(s).filter((q) => q.id !== x.house && q.id !== x.birthHouse && headOf(s, q.id)).sort((a, b) => houseRel(s, x.house, b.id) - houseRel(s, x.house, a.id) || b.power - a.power)[0];
-  if (!h) return;
-  const y = addPerson(s, { house: h.id, sex: x.sex === "m" ? "f" : "m", age: clamp(ageOf(s, x) + range(s, -7, 3), 18, 38), like: headOf(s, h.id)!.genes });
+  const hs = livingHouses(s).filter((q) => q.id !== x.house && q.id !== x.birthHouse && headOf(s, q.id)).sort((a, b) => houseRel(s, x.house, b.id) - houseRel(s, x.house, a.id) || b.power - a.power);
+  if (!hs.length) return;
+  const age = clamp(ageOf(s, x) + range(s, -7, 3), 18, 38), sex = x.sex === "m" ? "f" : "m";
+  // A few years either way is better than coming from nowhere.
+  const ages = [0, -2, 2, -4, 4, -6, 6].map((d) => age + d).filter((a) => a >= 18 && a <= 40);
+  let y: Person | null = null;
+  for (const alone of [false, true]) for (const h of hs) for (const a of ages) {
+    if (y) break;
+    const from = parentsFor(s, h.id, s.t - Math.round(a * 12), x, alone);
+    if (from) y = addPerson(s, { house: h.id, sex, age: a, ...from });
+  }
+  y ??= addPerson(s, { house: hs[0].id, sex, age, like: headOf(s, hs[0].id)!.genes });
   if (canMarry(s, x, y)) marry(s, x, y, clamp(0.4 + opinion(s, x, y) / 140 + range(s, -0.2, 0.2)), []);
+}
+/**
+ * Who in this house could have had a child then without it changing anything for anybody: not a monarch or next in
+ * line, not close kin of whoever is asking, and with room between their other children. A couple, or somebody on their own.
+ */
+function parentsFor(s: Realm, h: Id, born: number, x: Person, alone: boolean): { father: Id | null; mother: Id | null } | null {
+  const near = ancestors(s, x.id, 2), line = lineOfSuccession(s);
+  const ours = (p: Person) => p.house === h || p.birthHouse === h;
+  const could = (p: Person) => {
+    const old = (born - p.born) / 12, kin = [...ancestors(s, p.id, 1).keys()];
+    return old > 17 && old < (p.sex === "f" ? 44 : 60) && (p.died === null || p.died > born) && !line.includes(p.id) && kin.every((q) => !near.has(q) && P(s, q).crowned === null)
+      && !s.people.some((c) => (c.mother === p.id || c.father === p.id) && Math.abs(c.born - born) < 10);
+  };
+  // Whoever has been least in view is the likeliest to have a child nobody mentioned.
+  const seen = (...ids: Id[]) => ids.reduce((n, q) => n + P(s, q).fame, 0);
+  if (alone) {
+    const p = s.people.filter((p) => ours(p) && could(p) && !s.unions.some((u) => (u.a === p.id || u.b === p.id) && u.start <= born && (u.end === null || u.end > born))).sort((a, b) => seen(a.id) - seen(b.id) || a.id - b.id)[0];
+    return p ? { father: p.sex === "m" ? p.id : null, mother: p.sex === "f" ? p.id : null } : null;
+  }
+  const u = s.unions.filter((u) => { const a = P(s, u.a), b = P(s, u.b); return ours(a) && a.sex !== b.sex && u.endHow !== "annulled" && u.start + 9 <= born && (u.end === null || u.end > born) && could(a) && could(b); }).sort((a, b) => seen(a.a, a.b) - seen(b.a, b.b) || a.id - b.id)[0];
+  return u ? (P(s, u.a).sex === "m" ? { father: u.a, mother: u.b } : { father: u.b, mother: u.a }) : null;
 }
 
 function tickIllness(s: Realm, t: ThreadOf<"illness">) {

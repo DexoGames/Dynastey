@@ -26,6 +26,7 @@ export interface Branch {
   hub: Id | null;
   /** The parent whose family this is drawn in, and the other one if they sit together. */
   from: Id | null; other: Id | null;
+  /** Or only the house, if nobody knows more than that. A branch of another family has no crest of its own, just the shield above its founder. */
   crest: Id | null;
   /** How far below the couple the children's shared rail runs. */
   rail: number;
@@ -310,7 +311,7 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
     if (q !== null) {
       const o = otherOf(p, q);
       branches.push({ child: p.id, hub: unitOf.get(q)!.anchor, from: q, other: o !== null && unitOf.get(o) === unitOf.get(q) ? o : null, crest: null, rail: rails.get(p.id) ?? RAIL, far: !hung });
-    } else if (crests.has(p.birthHouse)) branches.push({ child: p.id, hub: null, from: null, other: null, crest: p.birthHouse, rail: rails.get(p.id) ?? RAIL, far: unitOf.get(p.id)!.anchor !== p.id });
+    } else if (crests.has(p.birthHouse) || (s.houses[p.birthHouse].founder !== p.id && spots.has(s.houses[p.birthHouse].founder ?? -1) && !hung)) branches.push({ child: p.id, hub: null, from: null, other: null, crest: p.birthHouse, rail: rails.get(p.id) ?? RAIL, far: unitOf.get(p.id)!.anchor !== p.id });
   }
   const couples = tied.map((u): Couple => {
     const seats = unitOf.get(u.a)!.seats;

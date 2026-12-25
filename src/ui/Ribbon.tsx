@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { SPAN, type Player } from "../player";
 import { called, H, P, yearOf } from "../sim/realm";
+import { roman } from "../sim/names";
 import type { Id } from "../sim/types";
 import { HOUSE_COLOURS, CREAM, mix } from "../stage/palette";
 import s from "./Ribbon.module.css";
@@ -41,9 +42,11 @@ export function Ribbon({ player, onGo }: { player: Player; onGo: (t: number, id:
       <canvas ref={ref} aria-hidden="true" />
       {reigns.map((x) => {
         const a = x.start / span, b = Math.min(shown, x.end ?? shown) / span, p = P(r, x.who);
-        const room = (b - a) * wide, lines = called(p).replace(/ (?=[IVX]+$)/, "\u00a0").split(" ");
+        const room = (b - a) * wide, whole = p.regnal > 1 ? `${p.name} ${roman(p.regnal)}` : p.name;
+        // Everybody down here wore the crown, so the name is enough. The number goes too if there is no room for it.
+        const short = [whole, p.name].find((n) => room > need(n.length));
         const label = `${called(p)}${x.epithet && x.end !== null && x.end <= shown ? ` ${x.epithet}` : ""}, ${yearOf(r, x.start)}${x.end !== null && x.end <= shown ? `-${yearOf(r, x.end)}` : ""}`;
-        return <button key={x.start + "-" + x.who} style={{ left: `${a * 100}%`, width: `${Math.max(0.5, (b - a) * 100)}%` }} onClick={() => onGo(x.start, x.who)} aria-label={label} data-tip={label}>{room > need(Math.max(...lines.map((l) => l.length))) && <span className={room > need(called(p).length) ? undefined : s.tight}>{lines.join(" ")}</span>}</button>;
+        return <button key={x.start + "-" + x.who} style={{ left: `${a * 100}%`, width: `${Math.max(0.5, (b - a) * 100)}%` }} onClick={() => onGo(x.start, x.who)} aria-label={label} data-tip={label}>{short && <span>{short}</span>}</button>;
       })}
     </nav>
   );

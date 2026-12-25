@@ -457,6 +457,27 @@ describe("the tree", () => {
   });
 });
 
+describe("where people come from", () => {
+  it("marries lords to somebody's child, not to a stranger, and never breaks a family to do it", () => {
+    let known = 0, all = 0;
+    for (const r of realms) for (const u of r.unions) for (const [p, o] of [[P(r, u.a), P(r, u.b)], [P(r, u.b), P(r, u.a)]]) {
+      if (p.house === o.house && p.birthHouse === o.birthHouse) continue;
+      all++;
+      if (p.father !== null || p.mother !== null) known++;
+      for (const q of [p.father, p.mother]) if (q !== null) expect(p.born - P(r, q).born, `${P(r, q).name} and ${p.name}`).toBeGreaterThan(15 * 12);
+    }
+    expect(known / all).toBeGreaterThan(0.7);
+  });
+  it("draws a line to somewhere for nearly everybody who has married away", () => {
+    let lost = 0, all = 0;
+    for (const r of realms) {
+      const { spots, branches } = computeLayout(r, new Map()), from = new Set(branches.map((b) => b.child));
+      for (const p of r.people) if (p.died === null && spots.has(p.id)) { all++; if (!from.has(p.id)) lost++; }
+    }
+    expect(lost / all).toBeLessThan(0.05);
+  });
+});
+
 describe("who gets seen", () => {
   it("draws the living wherever they are, and anybody who is asked about, without a crush", () => {
     for (const seed of [5, 77, 1234]) {

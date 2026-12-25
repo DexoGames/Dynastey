@@ -80,6 +80,8 @@ export class Stage {
   tail: Id | null = null;
   house: Id | null = null;
   hover: Id | null = null;
+  /** The parents of whoever is being pointed at, as far as anybody has been told, and the colour of the line to them. */
+  private parents = new Map<Id, string>();
   mood = { dark: 0, sick: 0, gold: 0 };
   sick = 0;
   w = 1; h = 1; dpr = 1;
@@ -643,7 +645,8 @@ export class Stage {
     const n = this.nodes.get(b.child);
     if (!n) return null;
     let from: Pt | null = null, base = 0;
-    if (b.crest !== null) { const o = this.crests.get(b.crest); if (o) { from = { x: o.x, y: o.y + 34 }; base = o.y; } }
+    if (b.crest !== null) { const o = this.crests.get(b.crest); if (o) { from = { x: o.x, y: o.y + 34 }; base = o.y; }
+      else { const f = this.nodes.get(H(this.realm!, b.crest).founder ?? -1); if (f) { from = { x: f.x, y: f.y - 32 * f.ts - 17 }; base = from.y - b.rail; } } }
     else if (b.from !== null) {
       const p = this.nodes.get(b.from);
       const cp = b.other !== null ? this.pairs.get(b.from < b.other ? `${b.from}-${b.other}` : `${b.other}-${b.from}`) : undefined;
@@ -691,6 +694,7 @@ export class Stage {
     }
     // Point at somebody, and their own parents and children stand out.
     const eye = this.hover ?? this.selected;
+    this.parents.clear();
     const drawn: { b: Branch; pts: Pt[]; col: string; w: number; k: number; a: number }[] = [];
     for (const b of L.branches) {
       const pts = this.path(b);
@@ -701,6 +705,7 @@ export class Stage {
       const focus = this.house === null || this.houseOf(p) === this.house;
       const mine = eye !== null && (b.child === eye || b.from === eye || b.other === eye);
       const col = mix(hc.main, mix("#b3aa98", "#4b423c", dark), live ? 0 : 0.8);
+      if (b.child === eye) for (const q of [b.from, b.other]) if (q !== null) this.parents.set(q, hc.main);
       drawn.push({ b, pts, col, w: b.far ? (mine ? 3.6 : live ? 2.8 : 2) : live ? 5 : 3, k: this.grown.get(b.child) ?? 0, a: n.alpha * (b.far ? (mine ? 1 : eye === null && live ? 0.7 : 0.34) : eye !== null && !mine ? 0.42 : 1) * (focus ? 1 : 0.22) });
     }
     // Whoever still carries the name goes on top, so the stem is the family's colour.
@@ -927,13 +932,14 @@ export class Stage {
     c.globalAlpha = n.alpha * (focus ? 1 : 0.25) * (1 - n.stone * 0.22) * this.clear(n, 40);
     c.translate(n.x, n.y + bob);
     c.rotate(n.rot);
-    const sc = n.scale * (1 - n.stone * 0.14) * (this.hover === n.id || this.selected === n.id ? 1.07 : 1);
+    const theirs = this.parents.get(n.id);
+    const sc = n.scale * (1 - n.stone * 0.14) * (this.hover === n.id || this.selected === n.id || theirs ? 1.07 : 1);
     c.scale(sc, sc);
     const r = size / 2;
 
     if (king && this.mood.dark < 0.5) this.rays(c, r);
     // Hard offset shadow: gold for the crown, ink for the rest.
-    c.fillStyle = king ? GOLD : p.id === this.selected ? CREAM : dark > 0.5 ? "#000000" : INK;
+    c.fillStyle = theirs ?? (king ? GOLD : p.id === this.selected ? CREAM : dark > 0.5 ? "#000000" : INK);
     card(c, p.sex, -r + 5, -r + 5, size);
     c.fill();
     c.save();
@@ -968,7 +974,7 @@ export class Stage {
     // Name plate. Grows as the camera pulls back, so it stays legible.
     const fs = clamp(8.2 / this.cam.z, 10.5, 15.5) * (n.ts < 1 ? 1.24 : 1);
     const born = s.startYear + Math.floor(p.born / 12);
-    if (gone) this.tag(c, called(p), 0, r + 12, mix("#cfc7b8", "#3a322d", dark), mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
+    if (gone) this.tag(c, called(p), 0, r + 12, theirs ? INK : mix("#cfc7b8", "#3a322d", dark), theirs ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
     else this.tag(c, this.title(p), 0, r + 13, king ? GOLD : free ? CREAM : INK, king ? "#2a1e02" : free ? INK : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
     this.badges(c, p, n, r, gone);
     c.restore();
