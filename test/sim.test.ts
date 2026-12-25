@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createRealm, fork, step } from "../src/sim/sim";
 import { ageOf, called, DRIVES, fond, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
 import { crownOver, holdings, schisms } from "../src/sim/land";
+import { addUp } from "../src/account/stats";
 import { unzip, zip } from "../src/account/zip";
 import { biography } from "../src/sim/biography";
 import { annals } from "../src/sim/annals";
@@ -482,6 +483,46 @@ describe("names and the crown", () => {
       }
     }
     expect(n).toBeGreaterThan(5);
+  });
+});
+
+describe("winnings", () => {
+  const paid = (gold: number, back: number, right: boolean, t = 100) => {
+    const r = run(9, t), q = { kind: "reign", king: r.monarch!, until: t } as const;
+    hand(r).purse = 1000;
+    bet(r, q, right ? r.monarch : null, gold, back);
+    lapse(r);
+    return r;
+  };
+  it("counts what was won on top of the stake, and takes nothing off for losing", () => {
+    const r = paid(50, 180, true), h = hand(r);
+    expect([h.won, h.big, h.purse]).toEqual([130, 130, 1130]);
+    bet(r, { kind: "reign", king: r.monarch!, until: 100 }, null, 1000, 2000);
+    lapse(r);
+    expect([h.won, h.big, h.purse, ...h.score]).toEqual([130, 130, 130, 1, 1]);
+  });
+  it("is judged at 250 years, however long they go on watching", () => {
+    expect(hand(paid(50, 180, true, 3001)).won).toBe(0);
+  });
+  it("adds up a record, whatever a friend's browser sends", () => {
+    expect(addUp({ 1: { won: 340, big: 200, right: 3, wrong: 1, t: 1 }, 2: { won: 60, big: 60, right: 1, wrong: 0, t: 1 }, 3: { won: "lots", big: -4 }, 4: null })).toEqual({ realms: 4, most: 340, big: 200, all: 400, right: 4, bets: 5 });
+  });
+});
+
+describe("family shields", () => {
+  const splits = realms.flatMap((r) => r.log.filter((e) => e.type === "cadet").map((e) => ({ h: H(r, e.houses[0]), from: H(r, e.houses[1]) })));
+
+  it("keeps the badge on most branches, and lets a few be nothing like it", () => {
+    const badge = splits.filter(({ h, from }) => [from, ...from.arms].some((a) => a.sigil === h.sigil)).length / splits.length;
+    expect(splits.length).toBeGreaterThan(40);
+    expect(badge).toBeGreaterThan(0.6);
+    expect(badge).toBeLessThan(0.95);
+  });
+  it("never puts two living houses in the same colour", () => {
+    for (const r of realms) for (const a of r.houses) for (const b of r.houses) {
+      if (a.id >= b.id || Math.max(a.founded, b.founded) >= Math.min(a.fallen ?? r.t, b.fallen ?? r.t)) continue;
+      expect(a.color, `${r.seed}: ${a.name} and ${b.name}`).not.toBe(b.color);
+    }
   });
 });
 

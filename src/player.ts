@@ -1,11 +1,12 @@
 import { createRealm, fork, step } from "./sim/sim";
-import { P, threadsOf } from "./sim/realm";
+import { P, SPAN, threadsOf } from "./sim/realm";
 import { crownOver, schisms } from "./sim/land";
 import { isFree, powers } from "./sim/lords";
 import type { Happening, Id, Question, Realm, Word } from "./sim/types";
 import { bet, betOn, hear, lapse, same, till, type Settled } from "./sim/bets";
 import { callHome, give, hand, tell, words } from "./sim/meddle";
 import { Bookie } from "./bookie";
+import { finish } from "./account/stats";
 import { store, type Game } from "./shelf";
 import type { Stage } from "./stage/stage";
 
@@ -15,7 +16,7 @@ import type { Stage } from "./stage/stage";
  * time, so nobody sees a crown move before they have seen the last head fall.
  */
 export const SPEEDS = [1, 3, 8] as const;
-export const SPAN = 250 * 12;
+export { SPAN };
 const MONTH = 0.15;
 /** Years before a realm is worth keeping, and seconds between one save and the next. */
 const KEEP = 10, EVERY = 5;
@@ -78,6 +79,8 @@ export class Player {
   id = Date.now();
   private savedAt = 0;
   private savedT = -1;
+  /** Thrown away, so it is not to be saved again on the way out. */
+  binned = false;
   /** The browser would not take the last save. */
   unsaved = false;
 
@@ -192,6 +195,7 @@ export class Player {
     this.bookie.reset();
     this.now = null;
     this.month = 0;
+    this.binned = false;
     this.done = this.endless = this.paused = this.held = false;
     if (g) this.recall(g); else this.fresh();
     this.tag();
@@ -226,7 +230,7 @@ export class Player {
 
   // ---- saving. It happens by itself, whenever there is nothing left to say.
   save() {
-    if (this.queue.length || this.now || this.wishes.length || this.realm.t < KEEP * 12) return;
+    if (this.binned || this.queue.length || this.now || this.wishes.length || this.realm.t < KEEP * 12) return;
     this.savedAt = performance.now();
     this.savedT = this.realm.t;
     const id = this.id;
@@ -262,7 +266,7 @@ export class Player {
 
   private advance() {
     const s = this.realm, st = this.stage!;
-    if (s.t >= SPAN && !this.endless) { this.done = true; this.save(); this.changed(); return; }
+    if (s.t >= SPAN && !this.endless) { this.done = true; finish(this.id, this.hand); this.save(); this.changed(); return; }
     if (performance.now() - this.savedAt > EVERY * 1000) this.save();
     const were = s.people.map((p) => p.house), all = step(s);
     if (all.some((e) => !e.quiet)) were.forEach((h, id) => { if (P(s, id).house !== h) st.worn.set(id, h); });

@@ -223,6 +223,8 @@ export function addHouse(s: Realm, o: Partial<Pick<House, "power" | "parent" | "
   s.houses.push(h);
   return h;
 }
+/** How long a realm is, in months. It can be watched for longer, but this is where it is judged. */
+export const SPAN = 250 * 12;
 export const HOUSE_COLOURS = 11;
 export const SIGIL_COUNT = 14;
 

@@ -15,7 +15,12 @@
 .yours { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 30px; }
 .yours p { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-family: var(--font-display); font-size: 1.05rem; }
 .yours p:first-child svg { color: var(--love); }
-.yours .gold { color: var(--gold); }
+/* What they made out of it. */
+.won { display: grid; justify-items: center; gap: 6px; font-size: 0.8rem; color: var(--bone-dim); }
+.won p { display: flex; align-items: center; gap: 12px; font-family: var(--font-display); font-size: clamp(1.5rem, 4vw, 2.3rem); line-height: 1; color: var(--gold); }
+.won b { font-weight: 400; }
+.won em { font-style: normal; font-weight: 700; color: var(--bone); }
+.won .top { padding: 3px 10px; background: var(--gold); color: var(--ink); }
 
 /* Who went furthest, for better or worse. */
 .feats { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 10px; }

@@ -6,3 +6,11 @@
 
 .prompt { color: var(--bone-dim); font-size: 0.8rem; text-decoration: underline; text-underline-offset: 3px; min-height: 40px; }
 .prompt:hover { color: var(--bone); }
+
+/* How the betting has gone, alone or next to a friend's. */
+.stats { display: grid; grid-template-columns: 1fr auto; gap: 9px 18px; margin: 14px 0 20px; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.two { grid-template-columns: 1fr auto auto; }
+.stats span { color: var(--bone-dim); }
+.stats b, .stats i { justify-self: end; font-style: normal; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.stats:not(.two) b, .stats .ahead { color: var(--gold); }
+.none { font-size: 0.8rem; }

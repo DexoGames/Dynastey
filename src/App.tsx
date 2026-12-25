@@ -128,7 +128,7 @@ export function App({ player }: { player: Player }) {
         <Scene onWrite={player.ready && !desk && !slip ? write : undefined} beside={picked !== null || house !== null} realm={r} holder={holder} event={desk || slip ? null : player.now} onPick={show} onSkip={() => player.skip()} />
         {big && <Map player={player} house={house} onHouse={lordOf} big onBig={() => setBig(false)} />}
         {player.done && <Epilogue key={player.id} player={player} onNew={() => fresh()} />}
-        {library && <Library player={player} onOpen={resume} onClose={() => shelf(false)} />}
+        {library && <Library player={player} onOpen={resume} onNew={() => fresh()} onClose={() => shelf(false)} />}
       </main>
       <Side player={player} onPick={show} onSee={see} onWrite={write} map={<Map player={player} house={house} onHouse={lordOf} onBig={() => setBig(!big)} />} />
       <Ribbon player={player} onGo={(t, id) => stage?.gotoMonth(t, id)} />

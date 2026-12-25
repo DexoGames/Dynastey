@@ -18,15 +18,31 @@ export interface Cover {
   up?: number;
   /** The account's copy has got further than the one here, if there is one here at all. */
   away?: boolean;
+  /** A favourite, which stays until it is deleted. */
+  fav?: boolean;
+  /** The account has not been told yet that they changed their mind about it. */
+  owed?: boolean;
 }
+/** How many realms stay without being asked to, and how many favourites there can be. The database counts too. */
+export const RECENT = 3, FAVOURITES = 10;
 
+const latest = (a: Cover, b: Cover) => b.at - a.at;
 const wait = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+
+/** Everything was kept before there were favourites, and nobody should lose any of it. */
+async function carryOver(db: IDBDatabase) {
+  if (localStorage.getItem("dynastey:favourites")) return;
+  const t = db.transaction("covers", "readwrite"), covers = t.objectStore("covers"), all = covers.getAll();
+  all.onsuccess = () => { for (const c of (all.result as Cover[]).sort(latest).slice(RECENT, RECENT + FAVOURITES)) covers.put({ ...c, fav: true, owed: true }); };
+  await new Promise<void>((ok, no) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error); });
+  localStorage.setItem("dynastey:favourites", "1");
+}
 
 let opened: Promise<IDBDatabase> | null = null;
 const open = () => (opened ??= new Promise((ok, no) => {
   const r = indexedDB.open("dynastey", 1);
   r.onupgradeneeded = () => { r.result.createObjectStore("covers", { keyPath: "id" }); r.result.createObjectStore("games", { keyPath: "id" }); };
-  r.onsuccess = () => ok(r.result);
+  r.onsuccess = () => carryOver(r.result).then(() => ok(r.result), () => ok(r.result));
   r.onerror = () => no(r.error);
 }));
 /** Reads the cover of a realm and writes in the same breath, so nothing else can get in between. */
@@ -45,6 +61,9 @@ export function readFor(id: string | null) {
   try { if (id) localStorage.setItem(WHO, id); else localStorage.removeItem(WHO); } catch { /* asked again next time */ }
 }
 
+/** Somebody else's are left out. */
+const theirs = (c: Cover) => !c.owner || c.owner === who || (who === null && !c.away);
+
 /** People and houses are looked up by number, so a list with gaps in it works as well as a full one. */
 export function cover({ id, realm: r }: Game, at = Date.now()): Cover {
   const people: Realm["people"] = [], houses: Realm["houses"] = [];
@@ -61,23 +80,34 @@ export async function store(g: Game): Promise<boolean> {
   try {
     await change(g.id, (old, covers, games) => {
       if (old && old.realm.t > g.realm.t) return; // another tab or device has taken it further
-      covers.put({ ...cover(g), owner: old?.owner ?? who ?? undefined, up: old?.up });
+      covers.put({ ...cover(g), owner: old?.owner ?? who ?? undefined, up: old?.up, fav: old?.fav, owed: old?.owed });
       games.put(g);
+      if (old) return;
+      // A new one takes the place of the oldest. What is in the account is for the account to clear out: it knows about every device.
+      const all = covers.getAll();
+      all.onsuccess = () => {
+        for (const c of (all.result as Cover[]).filter((x) => theirs(x) && !x.fav && x.id !== g.id).sort(latest).slice(RECENT - 1))
+          if (who === null || c.up === undefined) { covers.delete(c.id); games.delete(c.id); }
+      };
     });
     kept(g.id);
     return true;
   } catch { return false; }
 }
 /** Puts a realm from the account on the shelf, or only its cover until somebody wants to read it. */
-export const receive = (c: Cover, g?: Game) => change(c.id, (old, covers, games) => { if (old && old.realm.t > c.realm.t) return; covers.put(c); if (g) games.put(g); });
-/** Writes down that the account has it too. */
-export const note = (id: number, owner: string, up: number) => change(id, (old, covers) => { if (old) covers.put({ ...old, owner, up }); });
+export const receive = (c: Cover, g?: Game) => change(c.id, (old, covers, games) => { if (old && old.realm.t > c.realm.t) return; covers.put({ ...c, ...(old?.owed && { fav: old.fav, owed: true }) }); if (g) games.put(g); });
+/** Writes down that the account has it too, and whether it is a favourite there. */
+export const note = (id: number, owner: string, up: number, fav?: boolean) => change(id, (old, covers) => { if (old) covers.put({ ...old, owner, up, fav: old.owed ? old.fav : fav ?? old.fav }); });
+/** Makes it a favourite, or stops. */
+export const mark = (id: number, fav: boolean) => change(id, (old, covers) => { if (old) covers.put({ ...old, fav, owed: true }); });
+/** The account has heard, and this is how it left it. They may have changed their mind again since. */
+export const heeded = (id: number, asked: boolean, fav: boolean) => change(id, (old, covers) => { if (old && !!old.fav === asked) covers.put({ ...old, fav, owed: undefined }); });
 
-/** The latest first, or nothing if this browser does not keep anything. Somebody else's are left out. */
+/** The latest first, or nothing if this browser does not keep anything. */
 export async function covers(): Promise<Cover[] | null> {
   try {
     const all = await wait<Cover[]>((await open()).transaction("covers").objectStore("covers").getAll());
-    return all.filter((c) => !c.owner || c.owner === who || (who === null && !c.away)).sort((a, b) => b.at - a.at);
+    return all.filter(theirs).sort(latest);
   } catch { return null; }
 }
 export async function fetchGame(id: number): Promise<Game | null> {

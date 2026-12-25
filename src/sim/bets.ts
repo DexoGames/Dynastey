@@ -1,4 +1,4 @@
-import { alive, P } from "./realm";
+import { alive, P, SPAN } from "./realm";
 import { hand } from "./meddle";
 import type { Bet, Happening, Id, Question, Realm } from "./types";
 
@@ -63,6 +63,7 @@ function close(s: Realm, b: Bet, how: Verdict): Settled {
   const h = hand(s), got = how === "won" ? b.pays : how === "void" ? b.gold : 0;
   h.bets = h.bets.filter((x) => x !== b);
   h.purse += got;
+  if (how === "won" && s.t <= SPAN) { h.won = (h.won ?? 0) + b.pays - b.gold; h.big = Math.max(h.big ?? 0, b.pays - b.gold); }
   if (how !== "void") h.score[how === "won" ? 0 : 1]++;
   return { bet: b, how };
 }

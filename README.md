@@ -38,11 +38,11 @@ The seed is in the URL (`/#mira`), so a link always replays the same realm.
 
 Drag and scroll to explore, click a person for their story so far, click a banner to see what a house is like, click **Follow** to keep them in shot, click a mark in the chronicle to see what led to it, click the strip along the bottom to visit a reign.
 
-When the 250 years are up, the end screen has the records, the best stories of the realm, every monarch and every house. Click any face to read their life and the stories they were part of, or any shield to read the history of a house: where it came from, how much land it held and when, who led it, and what became of it.
+When the 250 years are up, the end screen says how much you won from betting (losses are not taken off, so a bold late bet still counts), and has the records, the best stories of the realm, every monarch and every house. Click any face to read their life and the stories they were part of, or any shield to read the history of a house: where it came from, how much land it held and when, who led it, and what became of it.
 
 ## Your realms
 
-Realms save themselves once ten years have passed, and carry on where you left them when you come back. **L** (or the books in the corner) lists them all, with finished ones kept to read again. They are stored in your browser. Sign in with the account shared by every dexo.games site and they follow you to other devices too, up to 20 of them.
+Realms save themselves once ten years have passed, and carry on where you left them when you come back. **L** (or the books in the corner) lists them. The last 3 stay by themselves, and a new one takes the place of the oldest. Star a realm to keep it for good, up to 10. They are stored in your browser. Sign in with the account shared by every dexo.games site and they follow you to other devices too, with your betting record, which friends can see next to theirs.
 
 ## Your hand in it
 
@@ -96,7 +96,7 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 - `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes (men are square cards and women are arched), `chart.ts` draws the map.
 - `src/player.ts`: holds back results and reveals them one beat at a time. Pace lives in `beat()`.
 - `src/shelf.ts`: saved realms, in IndexedDB. A save is the whole realm plus how much of it you have been told, taken when a month has finished playing out.
-- `src/account`: the dexo.games account. `sync.ts` keeps the shelf in step with it: the browser always has the realm being played, and the account catches up every three minutes and whenever the page is left. If two copies differ, the one that has got further wins. The `dexo-account` files are built by the Accounts project, which also has the database (`realms`), so don't edit them here. To try it without the real one, see "Trying it locally" in the Accounts README.
+- `src/account`: the dexo.games account. `sync.ts` keeps the shelf in step with it: the browser always has the realm being played, and the account catches up every three minutes and whenever the page is left. If two copies differ, the one that has got further wins. The account decides which realms make way for new ones, because it hears about favourites from every device. The `dexo-account` files are built by the Accounts project, which also has the database (`realms`), so don't edit them here. To try it without the real one, see "Trying it locally" in the Accounts README.
 - `src/ui`: everything around the tree.
 - `/lab.html` (dev only): contact sheet of portraits, crests and icons.
 - In dev, the console has `ff(1200)` to jump to a month and `until(e => e.type === "war")` to jump to an event.

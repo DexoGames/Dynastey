@@ -392,6 +392,9 @@ export interface Hand {
   heat: number;
   /** Bets that went right, and bets that did not. */
   score: [number, number];
+  /** What bets have paid on top of their stakes, and the most any one did. What is lost is not taken off, so a bold bet late on can only help. */
+  won?: number; // not there in realms from before it was counted
+  big?: number;
   sent: number;
 }
 

@@ -17,7 +17,7 @@ import type { Hand, Happening, Id, Person, Realm, Secret, ThreadOf, Word } from 
  */
 export const AWAY = 16;
 export const PURSE = 100;
-export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, bets: [], gifts: {}, minds: [], lies: [], back: 0, letters: {}, heat: 0, score: [0, 0], sent: 0 });
+export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, bets: [], gifts: {}, minds: [], lies: [], back: 0, letters: {}, heat: 0, score: [0, 0], won: 0, big: 0, sent: 0 });
 
 // ---- ravens ------------------------------------------------------------------
 

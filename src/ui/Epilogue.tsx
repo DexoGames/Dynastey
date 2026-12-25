@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { best as bestBut } from "../account/stats";
 import type { Player } from "../player";
 import { biography } from "../sim/biography";
 import { kin, moments, records, stories, type Feat, type Story } from "../sim/legend";
-import { PURSE } from "../sim/meddle";
 import { roman } from "../sim/names";
 import { called, H, P, traitsOf, yearOf } from "../sim/realm";
 import type { Happening, Id, Realm } from "../sim/types";
@@ -21,6 +21,7 @@ export function Epilogue({ player, onNew }: { player: Player; onNew: () => void 
   const feats = useMemo(() => records(r), [r, r.t]), best = useMemo(() => stories(r, null, 6), [r, r.t]);
   // What the audience did to them all.
   const h = player.hand, dead = [...new Set(player.told.filter((e) => e.how && player.blame.has(e.id)).map((e) => e.who[0]))];
+  const bets = h.score[0] + h.score[1], won = h.won ?? 0, record = useMemo(() => bestBut(player.id), [player]);
   const heads = r.reigns.filter((x, i) => r.reigns.findIndex((y) => y.who === x.who) === i);
   // Coming back to the front, find the same place again.
   const place = useRef(0);
@@ -46,11 +47,14 @@ export function Epilogue({ player, onNew }: { player: Player; onNew: () => void 
         ))}
       </ol>}
       {who !== null ? <Life key={who} realm={r} id={who} go={go} onClose={() => setOpen(null)} /> : house !== null ? <House key={house} realm={r} id={house} go={go} onClose={() => setOpen(null)} /> : <>
-        {(h.sent > 0 || h.purse !== PURSE || h.score[0] + h.score[1] > 0) && <div className={s.yours}>
+        {bets > 0 && h.won !== undefined && <div className={s.won}>
+          <p><Icon name="coin" size={34} /><b>{won.toLocaleString("en-GB")}</b> won</p>
+          <span>{h.score[0]} of {bets} {bets === 1 ? "bet" : "bets"} went your way</span>
+          {record !== null && <em className={cx(won > record && s.top)}>{won > record ? "Your best yet" : `Your best is ${record.toLocaleString("en-GB")}`}</em>}
+        </div>}
+        {(h.sent > 0 || dead.length > 0) && <div className={s.yours}>
           {h.sent > 0 && <p title="Letters sent"><Icon name="raven" size={24} />{h.sent}</p>}
           {dead.length > 0 && <p title="Dead because of you"><Icon name="skull" size={22} />{dead.slice(0, 8).map((id) => <Portrait key={id} realm={r} id={id} size={34} onPick={go.who} />)}{dead.length > 8 && <span>+{dead.length - 8}</span>}</p>}
-          {h.score[0] + h.score[1] > 0 && <p title="Bets won">{h.score[0]} of {h.score[0] + h.score[1]} bets won</p>}
-          <p title="Your coins" className={s.gold}><Icon name="coin" size={22} />{h.purse}</p>
         </div>}
         <Feats realm={r} feats={feats} go={go} />
         <Families realm={r} go={go} />
