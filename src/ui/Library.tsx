@@ -72,7 +72,7 @@ export function Library({ player, onOpen, onNew, onClose }: { player: Player; on
       {(list === null || player.unsaved) && <p>This browser is not letting the game save.</p>}
       {list?.length === 0 && !player.unsaved && <p>None yet. A realm is saved once it is 10 years old.</p>}
       {list?.some(stuck) && <p>Your account is full. Marked realms are only in this browser.</p>}
-      {rest.length > 0 && <div className={s.group}><h3>Latest</h3><p>A new realm replaces the oldest of {RECENT}. Star one to keep it.</p><ul>{rest.map(row)}</ul></div>}
+      {rest.length > 0 && <div className={s.group}><h3>Latest</h3>{rest.length <= RECENT && <p>{rest.length} of {RECENT}</p>}<ul>{rest.map(row)}</ul></div>}
       {favs.length > 0 && <div className={s.group}><h3>Favourites</h3><p>{favs.length} of {FAVOURITES}</p><ul>{favs.map(row)}</ul></div>}
       {stats.realms > 0 && <dl className={s.stats} aria-label="Your betting">{LINES.map((x) => <div key={x.label}><dt>{x.label}</dt><dd>{x.of(stats)}</dd></div>)}</dl>}
       <SignInPrompt />

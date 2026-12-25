@@ -710,7 +710,7 @@ export class Stage {
       const focus = this.house === null || this.houseOf(p) === this.house;
       const mine = eye !== null && (b.child === eye || b.from === eye || b.other === eye);
       const col = mix(hc.main, mix("#b3aa98", "#4b423c", dark), live ? 0 : 0.8);
-      drawn.push({ b, pts, col, w: b.far ? (mine ? 3.4 : 2) : live ? 5 : 3, k: this.grown.get(b.child) ?? 0, a: n.alpha * (b.far ? (mine ? 1 : 0.34) : eye !== null && !mine ? 0.42 : 1) * (focus ? 1 : 0.22) });
+      drawn.push({ b, pts, col, w: b.far ? (mine ? 3.6 : live ? 2.8 : 2) : live ? 5 : 3, k: this.grown.get(b.child) ?? 0, a: n.alpha * (b.far ? (mine ? 1 : eye === null && live ? 0.7 : 0.34) : eye !== null && !mine ? 0.42 : 1) * (focus ? 1 : 0.22) });
     }
     // Whoever still carries the name goes on top, so the stem is the family's colour.
     drawn.sort((p, q) => (p.b.far ? 0 : 1) - (q.b.far ? 0 : 1) || p.a - q.a || p.w - q.w);

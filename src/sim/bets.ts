@@ -64,7 +64,7 @@ function close(s: Realm, b: Bet, how: Verdict): Settled {
   h.bets = h.bets.filter((x) => x !== b);
   h.purse += got;
   if (how === "won" && s.t <= SPAN) { h.won = (h.won ?? 0) + b.pays - b.gold; h.big = Math.max(h.big ?? 0, b.pays - b.gold); }
-  if (how !== "void") h.score[how === "won" ? 0 : 1]++;
+  if (how !== "void" && s.t <= SPAN) h.score[how === "won" ? 0 : 1]++;
   return { bet: b, how };
 }
 

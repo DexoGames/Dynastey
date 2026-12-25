@@ -1,5 +1,5 @@
 import { createRealm, fork, step } from "./sim/sim";
-import { P, SPAN, threadsOf } from "./sim/realm";
+import { LIMIT, P, SPAN, threadsOf } from "./sim/realm";
 import { crownOver, schisms } from "./sim/land";
 import { isFree, powers } from "./sim/lords";
 import type { Happening, Id, Question, Realm, Word } from "./sim/types";
@@ -16,7 +16,7 @@ import type { Stage } from "./stage/stage";
  * time, so nobody sees a crown move before they have seen the last head fall.
  */
 export const SPEEDS = [1, 3, 8] as const;
-export { SPAN };
+export { LIMIT, SPAN };
 const MONTH = 0.15;
 /** Years before a realm is worth keeping, and seconds between one save and the next. */
 const KEEP = 10, EVERY = 5;
@@ -266,7 +266,7 @@ export class Player {
 
   private advance() {
     const s = this.realm, st = this.stage!;
-    if (s.t >= SPAN && !this.endless) { this.done = true; finish(this.id, this.hand); this.save(); this.changed(); return; }
+    if (s.t >= (this.endless ? LIMIT : SPAN)) { this.done = true; if (!this.endless) finish(this.id, this.hand); this.save(); this.changed(); return; }
     if (performance.now() - this.savedAt > EVERY * 1000) this.save();
     const were = s.people.map((p) => p.house), all = step(s);
     if (all.some((e) => !e.quiet)) were.forEach((h, id) => { if (P(s, id).house !== h) st.worn.set(id, h); });

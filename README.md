@@ -38,7 +38,7 @@ The seed is in the URL (`/#mira`), so a link always replays the same realm.
 
 Drag and scroll to explore, click a person for their story so far, click a banner to see what a house is like, click **Follow** to keep them in shot, click a mark in the chronicle to see what led to it, click the strip along the bottom to visit a reign.
 
-When the 250 years are up, the end screen says how much you won from betting (losses are not taken off, so a bold late bet still counts), and has the records, the best stories of the realm, every monarch and every house. Click any face to read their life and the stories they were part of, or any shield to read the history of a house: where it came from, how much land it held and when, who led it, and what became of it.
+When the 250 years are up, you can keep watching until 500. The end screen says how much you won from betting (losses are not taken off, so a bold late bet still counts), and has the records, the best stories of the realm, every monarch and every house. Click any face to read their life and the stories they were part of, or any shield to read the history of a house: where it came from, how much land it held and when, who led it, and what became of it.
 
 ## Your realms
 

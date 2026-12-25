@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { best as bestBut } from "../account/stats";
-import type { Player } from "../player";
+import { LIMIT, type Player } from "../player";
 import { biography } from "../sim/biography";
 import { kin, moments, records, stories, type Feat, type Story } from "../sim/legend";
 import { roman } from "../sim/names";
@@ -60,7 +60,7 @@ export function Epilogue({ player, onNew }: { player: Player; onNew: () => void 
         <Families realm={r} go={go} />
         <Shelf realm={r} list={best} go={go} />
       </>}
-      <div className={s.go}><button className={s.main} onClick={onNew}>New realm</button><button onClick={() => player.goOn()}>Keep watching</button></div>
+      <div className={s.go}><button className={s.main} onClick={onNew}>New realm</button>{r.t < LIMIT && <button onClick={() => player.goOn()}>Keep watching</button>}</div>
     </section>
   );
 }
