@@ -1,4 +1,4 @@
-import { addBond, addThread, adult, alive, bond, dropThread, emit, H, headOf, houseRel, isParent, livingHouses, opinion, P, shiftRel, threadsOf } from "./realm";
+import { addBond, addThread, adult, alive, bond, dropThread, emit, H, headOf, houseRel, isParent, livingHouses, opinion, P, shiftRel, threadsOf, since, relKey } from "./realm";
 import { chance, clamp } from "./rng";
 import { say } from "./acts";
 import { authority, crownOver, holdings, hops, r$, seatOf } from "./land";
@@ -24,17 +24,15 @@ export const feudOf = (s: Realm, a: Id, b: Id): Feud | null => feuds(s).find((f)
 export const otherSide = (f: Feud, h: Id): Id => (f.houses[0] === h ? f.houses[1] : f.houses[0]);
 
 /** Give the head of a house the title that goes with its land. */
-export function dub(s: Realm, h: Id): Person | null {
+export function dub(s: Realm, h: Id) {
   const p = headOf(s, h), n = holdings(s, h).length;
-  if (!p) return null;
+  if (!p) return;
   // A title is easier to get than to lose.
   if (n) p.rank = n >= DUKE || (p.rank === "duke" && n === DUKE - 1) ? "duke" : "lord"; else delete p.rank;
-  return p;
 }
 
 // ---- keeping count ---------------------------------------------------------
 
-const key = (a: Id, b: Id) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 /** What one family can do to another, and how long it takes to live down. */
 const HARM: Partial<Record<EventType, number>> = {
   raid: 0.24, jilt: 0.24, annul: 0.26, betray: 0.22, foiled: 0.2, ambush: 0.3, deposed: 0.3, usurp: 0.3, rebel: 0.18, secede: 0.18, war: 0.2, cadet: 0.26, exile: 0.16, jail: 0.12, challenge: 0.14,
@@ -47,7 +45,7 @@ export function tally(s: Realm, e: Happening) {
   const [a, b] = [P(s, e.who[0]), P(s, e.who[1])], killed = e.how !== undefined && a.killer === b.id;
   const [x, y] = e.type === "cadet" ? [e.houses[0], e.houses[1]] : [a.house, b.house];
   if (x === y || H(s, x).fallen !== null || H(s, y).fallen !== null) return;
-  const hurt = killed ? 0.42 : HARM[e.type] ?? 0, heal = BALM[e.type] ?? 0, k = key(x, y);
+  const hurt = killed ? 0.42 : HARM[e.type] ?? 0, heal = BALM[e.type] ?? 0, k = relKey(x, y);
   if (!hurt && !heal) return;
   const f = feudOf(s, x, y);
   s.wrongs[k] = clamp((s.wrongs[k] ?? 0) + hurt - heal, 0, 1.4);
@@ -59,7 +57,7 @@ export function tally(s: Realm, e: Happening) {
   }
   const [p, q] = [headOf(s, x), headOf(s, y)];
   if (!hurt || s.wrongs[k] < 0.62 || !p || !q || !holdings(s, x).length || !holdings(s, y).length || isParent(p, q) || isParent(q, p)) return;
-  const past = s.log.filter((o) => o.id !== e.id && !o.secret && s.t - o.t < 12 * 30 && o.who.length > 1 && (HARM[o.type] !== undefined || o.how) && key(P(s, o.who[0]).house, P(s, o.who[1]).house) === k).slice(-2).map((o) => o.id);
+  const past = s.log.filter((o) => o.id !== e.id && !o.secret && s.t - o.t < 12 * 30 && o.who.length > 1 && (HARM[o.type] !== undefined || o.how) && relKey(P(s, o.who[0]).house, P(s, o.who[1]).house) === k).slice(-2).map((o) => o.id);
   const n = emit(s, "feud", { who: [q, p], houses: [y, x], causes: [...past, e.id], heat: 5.2, text: say(s, [
     "{h0} and {h1} are enemies now.", "{0} forbids the name {h1} at dinner. It is a feud now.", "{0} and {1} stop pretending. {h0} and {h1} are at each other's throats.", "{h0} takes down every gift {h1} ever sent. The feud is official.",
   ]) });
@@ -69,7 +67,7 @@ export function tally(s: Realm, e: Happening) {
 function settle(s: Realm, f: Feud, cause: Id, how: "wed" | "talk" | "time" | "gone") {
   dropThread(s, f);
   const [a, b] = f.houses, years = Math.max(1, Math.round((s.t - f.start) / 12)), n = Math.max(f.heads[0].length, f.heads[1].length), dead = f.lost[0] + f.lost[1];
-  s.wrongs[key(a, b)] = 0.1;
+  s.wrongs[relKey(a, b)] = 0.1;
   if (how === "gone") {
     const [lost, left] = H(s, a).fallen !== null ? [a, b] : [b, a], q = headOf(s, left);
     if (H(s, left).fallen !== null || !q) return;
@@ -127,16 +125,14 @@ export function tickLords(s: Realm) {
 
 // ---- what lords do about it --------------------------------------------------
 
-const since = (s: Realm, months: number, f: (e: Happening) => boolean) => { for (let i = s.log.length - 1; i >= 0 && s.t - s.log[i].t < months; i--) if (f(s.log[i])) return true; return false; };
 
 /** They stop answering letters from the crown, or start again. */
 export function bow(s: Realm, l: Person, king: Person, causes: (Id | null | undefined)[], beaten = false) {
   const seat = seatOf(s, l.house), h = H(s, l.house);
-  const e = emit(s, "kneel", { who: [l, king], houses: [l.house, king.house], causes: [h.free, ...causes], heat: 5.2, text: beaten ? say(s, ["{0} has lost, and kneels to {1}.", "{0} kneels to {1}. {1} takes {his1} time about saying rise."])
+  emit(s, "kneel", { who: [l, king], houses: [l.house, king.house], causes: [h.free, ...causes], heat: 5.2, text: beaten ? say(s, ["{0} has lost, and kneels to {1}.", "{0} kneels to {1}. {1} takes {his1} time about saying rise."])
     : say(s, ["{0} kneels to {1}, and starts paying again.", seat ? `{0} brings ${r$(seat)} back under {1}'s crown.` : "{0} kneels to {1}."]) });
   h.free = null;
   shiftRel(s, l.house, king.house, beaten ? -0.05 : 0.25);
-  return e;
 }
 
 export function barons(s: Realm, add: Add) {

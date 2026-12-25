@@ -1,7 +1,7 @@
 import { createContext, Fragment, useContext, useEffect, useRef, type CSSProperties } from "react";
 import { ICONS, type IconName } from "../stage/icons";
 import { card, drawCoronet, drawFace, drawCrown, type Expr } from "../stage/portrait";
-import { drawArms } from "../stage/heraldry";
+import { drawArms, shieldPath } from "../stage/heraldry";
 import { HOUSE_COLOURS, INK, mix } from "../stage/palette";
 import { ageOf, H, P } from "../sim/realm";
 import type { House, Id, Realm } from "../sim/types";
@@ -38,7 +38,6 @@ export function Portrait({ realm, id, size = 40, expr, crown, rank, label, onPic
   const age = ageOf(realm, p);
   const key = [realm.seed, id, e, crown, h.color, age < 4 ? -Math.floor(age) : Math.floor(age / 4), p.scar, p.standing, p.returned].join();
   const ref = useCanvas(size, size, key, (c) => {
-    c.clearRect(0, 0, size, size);
     c.save();
     c.scale(size / 100, size / 100);
     drawFace(c, { genes: p.genes, sex: p.sex, age, colour: HOUSE_COLOURS[h.color], pattern: h.pattern, expr: e, dress: crown ? "royal" : p.standing === "cloister" ? "cloister" : "noble", scar: p.scar, seed: id }, true);
@@ -52,27 +51,27 @@ export function Portrait({ realm, id, size = 40, expr, crown, rank, label, onPic
 }
 
 export function Crown({ size, jewel }: { size: number; jewel: string }) {
-  const ref = useCanvas(size, size, jewel, (c) => { c.clearRect(0, 0, size, size); c.translate(size / 2, size * 0.92); drawCrown(c, size * 0.82, jewel); });
+  const ref = useCanvas(size, size, jewel, (c) => { c.translate(size / 2, size * 0.92); drawCrown(c, size * 0.82, jewel); });
   return <canvas ref={ref} className={s.crown} style={{ width: size, height: size }} aria-hidden="true" />;
 }
 
 function Coronet({ size, rank, jewel }: { size: number; rank: "duke" | "lord"; jewel: string }) {
-  const ref = useCanvas(size, size, rank + jewel, (c) => { c.clearRect(0, 0, size, size); c.translate(size / 2, size * 0.92); drawCoronet(c, size * 0.86, rank, jewel); });
+  const ref = useCanvas(size, size, rank + jewel, (c) => { c.translate(size / 2, size * 0.92); drawCoronet(c, size * 0.86, rank, jewel); });
   return <canvas ref={ref} className={s.crown} style={{ width: size, height: size }} aria-hidden="true" />;
 }
 
 export function Shield({ house, size = 40 }: { house: House; size?: number }) {
   const h = size * 1.12;
   const ref = useCanvas(size, h, `${house.id}${house.name}${house.fallen}`, (c) => {
-    c.clearRect(0, 0, size, h);
     c.scale(size / 86, size / 86);
     c.translate(43, 46);
-    const path = () => { c.beginPath(); c.moveTo(-38, -42); c.lineTo(38, -42); c.lineTo(38, 4); c.lineTo(24, 28); c.lineTo(0, 44); c.lineTo(-24, 28); c.lineTo(-38, 4); c.closePath(); };
-    c.save(); path(); c.clip(); c.translate(-38, -42); drawArms(c, house, 76, house.arms.length ? 80 : 74, house.fallen === null || house.joined !== null ? 0 : 0.75); c.restore();
-    path(); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
+    c.save(); shieldPath(c); c.clip(); c.translate(-38, -42); drawArms(c, house, 76, house.arms.length ? 80 : 74, house.fallen === null || house.joined !== null ? 0 : 0.75); c.restore();
+    shieldPath(c); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
   });
   return <canvas ref={ref} style={{ width: size, height: h, display: "block" }} aria-hidden="true" />;
 }
+
+export const Shut = ({ className, onClose }: { className: string; onClose: () => void }) => <button className={className} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>;
 
 /** Renders [p12|Name] and [h3|Name] as links in their house's colours. [r5|Name] is a place. */
 export function Prose({ realm, text, onPick, dark = true }: { realm: Realm; text: string; onPick?: (id: Id) => void; dark?: boolean }) {

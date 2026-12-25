@@ -1,11 +1,11 @@
-import { alive, closeKin, emit, P, siblings, threadsOf } from "./realm";
+import { alive, closeKin, emit, P, threadsOf, widowed } from "./realm";
 import { clamp, chance, int, rnd } from "./rng";
 import { candidates, type Candidate } from "./storylets";
 import { stake } from "./acts";
 import { aimOf, nemesis, serves } from "./aims";
 import { feudOf } from "./lords";
 import { lineOfSuccession } from "./succession";
-import type { Phase, Realm } from "./types";
+import type { Phase, Realm, Id } from "./types";
 
 /**
  * The drama manager. It never invents an event and never rigs an outcome: it
@@ -45,7 +45,7 @@ const WARLIKE = new Set(["rebel", "return", "pretender"]);
 const HABITS = new Set(["flatter", "isolate", "longing", "jealous", "ally", "confront", "inquire", "mend", "plot", "duel", "affair", "whisper", "insult", "squabble", "favoured", "betrothal", "rumour", "hint", "raid", "seize", "grant", "peace"]);
 const NOVEL_SPAN = 0.989;
 
-export function score(s: Realm, c: Candidate, ideal: number, line = lineOfSuccession(s)): number {
+function score(s: Realm, c: Candidate, ideal: number, line: Id[]): number {
   const d = s.director;
   const fit = Math.exp(-(((c.heat - ideal) / 2.4) ** 2));
   // Payoff: old causes are worth more than fresh ones, and long chains more than short.
@@ -101,8 +101,8 @@ export function direct(s: Realm) {
   let i = 0;
   while (i < top.length - 1 && (r -= w[i]) > 0) i++;
   d.picks.push({
-    t: s.t, phase: d.phase, want: ideal, chosen: i, total: all.length,
-    options: top.slice(0, 5).map((x) => ({ type: x.c.type, who: x.c.who.map((p) => p.id), score: x.v, heat: x.c.heat })),
+    want: ideal, chosen: i, total: all.length,
+    options: top.slice(0, 5).map((x) => ({ type: x.c.type, who: x.c.who.map((p) => p.id), score: x.v })),
   });
   if (d.picks.length > 6) d.picks.shift();
   d.used[top[i].c.type] = (d.used[top[i].c.type] ?? 0) + 1;
@@ -123,7 +123,7 @@ export function tickProphecy(s: Realm, from: number) {
       if (q.kind === "house" && crowned && crowned.house === q.house) hit = e.id;
       if (q.kind === "kin" && P(s, q.who).killer !== undefined && e.who[0] === q.who) {
         const k = P(s, P(s, q.who).killer!);
-        if (closeKin(s, k, P(s, q.who)) || siblings(k, P(s, q.who))) hit = e.id;
+        if (closeKin(s, k, P(s, q.who)) || widowed(s, k, P(s, q.who))) hit = e.id;
       }
       if (q.kind === "kin" && !alive(P(s, q.who)) && hit === null) broke = true;
       if (q.kind === "never" && crowned?.id === q.who) broke = true;

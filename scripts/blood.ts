@@ -1,10 +1,9 @@
 import { createRealm, step } from "../src/sim/sim";
-import { adult, alive, P } from "../src/sim/realm";
+import { adult, alive, P, plain } from "../src/sim/realm";
 
 /** How children come into the world, who knows about it, and what comes of it. Pass a seed to read the stories. */
 const N = 40, YEARS = 250, one = Number(process.argv[2]);
 const c: Record<string, number> = {}, bump = (k: string, n = 1) => (c[k] = (c[k] ?? 0) + n), ages: number[] = [];
-const strip = (x: string) => x.replace(/\[[phr]\d+\|([^\]]+)\]/g, "$1");
 for (let k = 1; k <= (one ? 1 : N); k++) {
   const s = createRealm(one || k * 7919);
   while (s.t < YEARS * 12) step(s);
@@ -18,7 +17,7 @@ for (let k = 1; k <= (one ? 1 : N); k++) {
     if (p.crowned !== null) bump("+crowned");
     if (one) {
       console.log(`\n${p.name}, really ${P(s, x.other!).name}'s`);
-      for (const q of s.log) if (q.id >= x.event && q.who.includes(p.id) && (q.id === x.event || ["hint", "whisper", "reveal", "owned", "confess", "rumour", "lovechild", "legitimise", "claim", "challenge", "coronation", "homecoming", "blackmail"].includes(q.type) || (q.how && q.who[0] === p.id))) console.log(`  ${s.startYear + Math.floor(q.t / 12)} ${q.quiet ? "(unseen) " : ""}${strip(q.text)}`);
+      for (const q of s.log) if (q.id >= x.event && q.who.includes(p.id) && (q.id === x.event || ["hint", "whisper", "reveal", "owned", "confess", "rumour", "lovechild", "legitimise", "claim", "challenge", "coronation", "homecoming", "blackmail"].includes(q.type) || (q.how && q.who[0] === p.id))) console.log(`  ${s.startYear + Math.floor(q.t / 12)} ${q.quiet ? "(unseen) " : ""}${plain(q.text)}`);
     }
   }
 }

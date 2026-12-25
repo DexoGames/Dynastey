@@ -15,13 +15,6 @@ export const chance = (s: Rng, p: number) => rnd(s) < p;
 export const pick = <T>(s: Rng, xs: readonly T[]): T => xs[Math.floor(rnd(s) * xs.length)];
 export const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
-export function weighted<T>(s: Rng, xs: readonly T[], w: (x: T) => number): T {
-  const ws = xs.map((x) => Math.max(0, w(x)));
-  let r = rnd(s) * ws.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < xs.length; i++) if ((r -= ws[i]) <= 0) return xs[i];
-  return xs[xs.length - 1];
-}
-
 /** Stateless hash, for choices that must not disturb the simulation. */
 export function hash(...ns: number[]): number {
   let h = 2166136261;

@@ -19,10 +19,10 @@ export function fresh(s: Realm, base?: Drives, hold = 0.45): Drives {
     const own = clamp(0.5 + (rnd(s) + rnd(s) - 1) * 0.46);
     d[k] = base ? base[k] * hold + own * (1 - hold) : own;
   }
-  for (let i = 0; i < (chance(s, 0.4) ? 3 : 2); i++) jolt(s, d, pick(s, DRIVES), range(s, 0.2, 0.42) * (chance(s, 0.5) ? 1 : -1));
+  for (let i = 0; i < (chance(s, 0.4) ? 3 : 2); i++) jolt(d, pick(s, DRIVES), range(s, 0.2, 0.42) * (chance(s, 0.5) ? 1 : -1));
   return d;
 }
-const jolt = (_s: Realm, d: Drives, k: Drive, v: number) => { d[k] = clamp(d[k] + v, 0.03, 0.97); };
+const jolt = (d: Drives, k: Drive, v: number) => { d[k] = clamp(d[k] + v, 0.03, 0.97); };
 
 /** Traits come mostly whole from one side or the other, with a few surprises. */
 export function born(s: Realm, a: Person, b: Person): Drives {
@@ -32,7 +32,7 @@ export function born(s: Realm, a: Person, b: Person): Drives {
     // What is inherited is what the parent was born with, not what life made of them.
     d[k] = clamp(0.5 + (from.nature[k] - 0.5) * 0.74 + (rnd(s) + rnd(s) - 1) * 0.17);
   }
-  for (let i = 0; i < (chance(s, 0.45) ? 2 : 1); i++) jolt(s, d, pick(s, DRIVES), range(s, 0.18, 0.4) * (chance(s, 0.5) ? 1 : -1));
+  for (let i = 0; i < (chance(s, 0.45) ? 2 : 1); i++) jolt(d, pick(s, DRIVES), range(s, 0.18, 0.4) * (chance(s, 0.5) ? 1 : -1));
   // Now and then somebody arrives who is like nobody at all.
   if (chance(s, 0.2)) for (const k of [pick(s, DRIVES), pick(s, DRIVES)]) d[k] = d[k] > 0.5 ? range(s, 0.04, 0.16) : range(s, 0.84, 0.96);
   return d;
@@ -70,7 +70,7 @@ export function upbringing(s: Realm) {
         if (Math.abs(moved) > 0.002) learn(c, p.id, k, moved);
       }
       // Harsh hands are remembered.
-      if (p.drives.mercy < 0.25 && p.drives.temper > 0.6 && chance(s, 0.14)) addBond(s, c.id, p.id, "grudge", 0.22, s.log.length - 1);
+      if (p.drives.mercy < 0.25 && p.drives.temper > 0.6 && chance(s, 0.14)) addBond(s, c.id, p.id, "grudge", 0.22, -1);
     }
     const ways = H(s, away ? c.ward! : c.house).ways;
     for (const k of DRIVES) pullTo(c, k, ways[k], 0.02 * soft * Math.abs(ways[k] - 0.5) * 2);

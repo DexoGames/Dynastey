@@ -35,7 +35,7 @@ const POWER = new Set<Happening["type"]>(["secede", "kneel", "defect", "coronati
 export interface Asking { q: Question; who: Id[]; now: Id[]; t: number; hushed?: boolean }
 
 export class Player {
-  realm: Realm;
+  realm!: Realm;
   stage: Stage | null = null;
   told: Happening[] = [];
   /** The map as announced: who holds each region, and who kneels to a second crown. */
@@ -68,13 +68,7 @@ export class Player {
   private last = 0;
   private subs = new Set<() => void>();
 
-  constructor(seed: number) {
-    this.realm = createRealm(seed);
-    hand(this.realm);
-    this.queue = [...this.realm.log];
-    this.left = 1.8;
-    this.redraw();
-  }
+  constructor(seed: number) { this.reseed(seed); }
   get hand() { return hand(this.realm); }
   get ready() { return this.realm.t >= this.hand.back && !this.wishes.length; }
 
@@ -128,6 +122,7 @@ export class Player {
   }
   private cash(xs: Settled[]) {
     if (!xs.length) return;
+    for (const x of xs) if (x.bet.pick !== null) x.bet = { ...x.bet, pick: this.face(x.bet.on, x.bet.pick) };
     for (const x of xs) { const id = x.bet.pick ?? (x.bet.on.kind === "reign" ? x.bet.on.king : null); if (id !== null && x.how !== "lost") this.stage?.coins(id, false); }
     this.settled.push(...xs);
     this.tag();
@@ -155,7 +150,7 @@ export class Player {
   private recrown() {
     this.crowns = schisms(this.realm).map((t) => ({ king: t.king, houses: [...t.houses] }));
     const r = this.realm;
-    this.lords = powers(r).filter((p) => !p.rival).map((p) => ({ who: p.id, house: p.house, rank: p.rank ?? "lord", to: isFree(r, p.house) ? null : crownOver(r, p.house)?.king ?? r.monarch }));
+    this.lords = powers(r).filter((p) => !p.rival).map((p) => ({ who: p.id, house: p.house, rank: p.rank ?? "lord", to: isFree(r, p.house) ? null : crownOver(r, p.house)?.king ?? r.monarch ?? r.reigns[r.reigns.length - 1].who }));
     if (this.stage) { this.stage.rivals = new Set(this.crowns.map((t) => t.king)); this.stage.lords = new Map(this.lords.map((l) => [l.who, l])); }
   }
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
@@ -185,7 +180,6 @@ export class Player {
     this.month = 0;
     this.done = this.endless = this.paused = false;
     this.stage?.load(this.realm);
-    this.recrown();
     this.changed();
   }
   setSpeed(n: number) { this.speed = n; this.paused = this.held = false; this.changed(); }
@@ -231,7 +225,7 @@ export class Player {
         if (e.was) st.before.set(e.was.child, e.was);
         if (e.type === "newhouse") for (const p of s.people) if (p.birthHouse === e.houses[0]) st.unborn.add(p.id);
       }
-      for (const p of s.people) if (p.died === s.t && !all.some((e) => e.quiet && e.who[0] === p.id)) st.undead.add(p.id);
+      for (const p of s.people) if (p.died === s.t && es.some((e) => e.how && e.who[0] === p.id)) st.undead.add(p.id);
       const fresh = new Set(es.map((e) => e.id));
       for (const t of s.threads) if (fresh.has(t.cause) && t.kind !== "pregnancy") st.hiddenThreads.add(t.id);
       this.queue.push(...es);
@@ -244,8 +238,8 @@ export class Player {
     this.now = e;
     this.told.push(e);
     this.heard.add(e.id);
-    this.wonder(e);
     this.cash(hear(s, e));
+    this.wonder(e);
     this.tag();
     const b = e.type === "raven" || e.type === "coin" ? 1 : Math.max(0, ...e.causes.map((c) => this.blame.get(c) ?? 0)) * (e.type === "saga" ? 1 : 0.78);
     if (b > 0.25) this.blame.set(e.id, b);
@@ -277,15 +271,21 @@ export class Player {
     st.hiddenThreads.clear();
     if (s.monarch !== null && st.crown.mode !== "fly") { st.crown.mode = "on"; st.crown.holder = s.monarch; }
     st.sync();
+    this.cash(lapse(s));
     // Anything that ended without a word.
     this.asking = this.asking.filter((a) => (a.q.kind === "war" ? s.threads.some((t) => t.kind === "war" && t.cause === (a.q as { cause: Id }).cause) : a.q.kind === "reign" && a.q.king === s.monarch));
-    this.cash(lapse(s));
+    // So can one side of a war.
+    for (const a of this.asking) {
+      const w = a.q.kind === "war" ? threadsOf(s, "war").find((t) => t.cause === (a.q as { cause: Id }).cause) : undefined;
+      if (!w) continue;
+      const on = a.who.map((id) => w.sides.some((x) => x.first === id));
+      a.who = a.who.filter((_, i) => on[i]);
+      a.now = a.now.filter((_, i) => on[i]);
+    }
     if (this.loud) this.bookie.askWar(s);
     if (this.bookie.stale(s, this.loud)) { this.bookie.ask(s); this.loud = false; }
   }
   private loud = false;
-  get contested(): boolean { return this.realm.monarch === null && threadsOf(this.realm, "war").length > 0; }
-  byWho(id: Id) { return this.told.filter((e) => e.who.includes(id)); }
 }
 export const seedFromHash = () => { const n = parseInt(location.hash.slice(1), 36); return Number.isFinite(n) && n > 0 ? n % 2147483647 : 0; };
 export const newSeed = () => 1 + Math.floor(Math.random() * 60466175);

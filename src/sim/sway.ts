@@ -135,7 +135,6 @@ export function whisperers(s: Realm, add: Add) {
     if (a.kind !== "sway" || a.about !== k.id || q.standing !== "free" || !adult(s, q)) continue;
     // Being agreeable is a job like any other.
     if (!lately("flatter", 44, q.id) && !lately("flatter", 40)) add("flatter", [q, k], 0.1 + q.drives.charm * 0.4 + q.drives.guile * 0.2 - spine(s, k) * 0.2, 2.6, [a.cause], () => {
-      a.tried++; a.last = s.t;
       const e = emit(s, "flatter", { who: [q, k], houses: [q.house], causes: [a.cause], heat: 2.6, text: say(s, ["{0} laughs at all of {1}'s jokes. There are not many.", "{0} loses to {1} at chess, slowly and well.", "{0} remembers the name of {1}'s first horse.", "{0} tells {1} the others do not deserve {him1}.", "{0} sits up all night with {1}, agreeing."]) });
       const wise = k.drives.guile > 0.62 && chance(s, k.drives.guile - 0.4);
       if (!wise) addBond(s, k.id, q.id, "friend", 0.34 + q.drives.charm * 0.36, e.id);
@@ -143,7 +142,6 @@ export function whisperers(s: Realm, add: Add) {
     // The other way up is to push somebody else down.
     const near = living(s).filter((z) => z.id !== q.id && z.id !== k.id && z.standing === "free" && adult(s, z) && !isParent(q, z) && !isParent(z, q)).map((z) => ({ z, v: strings(s, z, k).reduce((n, x) => n + x.v, 0) })).sort((x, y) => y.v - x.v)[0];
     if (near && near.v > 0.2 && !lately("isolate", 80, q.id) && !lately("isolate", 70)) add("isolate", [q, k, near.z], q.drives.guile * 0.55 + (1 - q.honour) * 0.25 - 0.1, 4.2, [a.cause], () => {
-      a.tried++; a.last = s.t;
       const z = near.z, e = emit(s, "isolate", { who: [q, k, z], houses: [q.house, z.house], causes: [a.cause], heat: 4.2, secret: true, text: say(s, ["{0} tells {1} what {2} says behind {his1} back. {2} never said it.", "{2}'s letters to {1} keep getting lost. {0} carries the post.", "{0} is so sorry to be the one to tell {1} about {2}."]) });
       for (const b of s.bonds) if (b.a === k.id && b.b === z.id && b.kind !== "grudge") b.str *= 0.5;
       const u = unionOf(s, k);

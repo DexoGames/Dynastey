@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { DEATH_ICON, EVENT_ICON, type IconName } from "../stage/icons";
+import { DEATH_ICON, iconOf } from "../stage/icons";
 import { H, P, called, threadsOf, yearOf } from "../sim/realm";
 import { words } from "../sim/meddle";
 import type { Happening, Id, Realm, Word } from "../sim/types";
@@ -7,19 +7,18 @@ import { isScene } from "../player";
 import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Scene.module.css";
 
-interface Props { realm: Realm; holder: Id | null; event: Happening | null; secs: number; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean; onWrite?: (w: Word) => void }
+interface Props { realm: Realm; holder: Id | null; event: Happening | null; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean; onWrite?: (w: Word) => void }
 
 /** Small beats get a subtitle. Large ones get a title card cut for the occasion. */
-export function Scene({ realm, holder, event: e, secs, onPick, onSkip, beside, onWrite }: Props) {
+export function Scene({ realm, holder, event: e, onPick, onSkip, beside, onWrite }: Props) {
   if (!e) return null;
   const w = onWrite && e.secret ? words(realm).find((x) => x.event === e.id) : undefined;
   const quill = w && <button className={s.quill} onClick={(q) => { q.stopPropagation(); onWrite!(w); }} aria-label="Tell somebody" title="Tell somebody"><Icon name="raven" size={24} /></button>;
-  const style = { "--secs": `${Math.max(0.6, secs)}s` } as CSSProperties;
   if (!isScene(e)) {
-    const icon: IconName = e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type];
+    const icon = iconOf(e);
     return (
       <div className={cx(s.dock, beside && s.beside)} key={e.id}>
-        <div className={cx(s.sub, e.secret && s.secret)} style={style}>
+        <div className={cx(s.sub, e.secret && s.secret)}>
           <span className={s.chip}><Icon name={e.secret ? "mask" : icon} size={17} /></span>
           <p><Prose realm={realm} text={e.text} onPick={onPick} /></p>
           {quill}
@@ -27,7 +26,7 @@ export function Scene({ realm, holder, event: e, secs, onPick, onSkip, beside, o
       </div>
     );
   }
-  return <div className={cx(s.dock, beside && s.beside)} key={e.id} style={style} onClick={onSkip}><Card realm={realm} holder={holder} e={e} onPick={onPick} />{quill}</div>;
+  return <div className={cx(s.dock, beside && s.beside)} key={e.id} onClick={onSkip}><Card realm={realm} holder={holder} e={e} onPick={onPick} />{quill}</div>;
 }
 
 const COLD: Partial<Record<Happening["type"], string>> = {
@@ -42,7 +41,7 @@ function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e
   const [a, b] = e.who;
   const A = a !== undefined ? P(realm, a) : null;
   const col = a !== undefined ? colourOf(realm, a) : null;
-  const tint = { "--c": col?.main ?? "#e8b923", "--cd": col?.dark ?? "#5c430a", "--cl": col?.light ?? "#ffe08a" } as CSSProperties;
+  const tint = { "--c": col?.main ?? "#e8b923", "--cd": col?.dark ?? "#5c430a" } as CSSProperties;
 
   if (e.type === "war") {
     const w = threadsOf(realm, "war").find((t) => t.cause === e.id);
@@ -50,10 +49,10 @@ function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e
     return (
       <article className={cx(s.card, s.versus)}>
         <div className={s.sides}>
-          {e.who.map((id, i) => {
+          {e.who.map((id) => {
             const c = colourOf(realm, id), side = w?.sides.find((x) => x.claimant === id);
             return (
-              <div key={id} className={s.side} style={{ "--c": c.main, "--cd": c.dark, "--i": i, flexGrow: side ? 0.6 + side.start / total : 1 } as CSSProperties}>
+              <div key={id} className={s.side} style={{ "--c": c.main, "--cd": c.dark, flexGrow: side ? 0.6 + side.start / total : 1 } as CSSProperties}>
                 <Portrait realm={realm} id={id} size={92} expr="angry" crown={holder === id || P(realm, id).rival} />
                 <h2>{P(realm, id).name}</h2>
                 <div className={s.allies}>{side?.houses.map((h) => <Shield key={h} house={H(realm, h)} size={22} />)}</div>
@@ -135,13 +134,13 @@ function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e
   if (e.type === "saga") {
     return (
       <article className={cx(s.card, s.saga)}>
-        <div className={s.cast}>{e.who.slice(0, 3).map((id) => <Portrait key={id} realm={realm} id={id} size={54} />)}{!e.who.length && e.houses.map((h) => <Shield key={h} house={H(realm, h)} size={50} />)}</div>
+        <div className={s.cast}>{e.who.slice(0, 3).map((id) => <Portrait key={id} realm={realm} id={id} size={54} />)}</div>
         <div className={s.body}><h2>{e.title}</h2>{line}</div>
       </article>
     );
   }
   if (e.type === "plague") return <article className={cx(s.card, s.plague)}><h2>{e.title}</h2>{line}</article>;
-  const icon: IconName = e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type];
+  const icon = iconOf(e);
   return (
     <article className={cx(s.card, s.scandal, e.secret && s.hushed)} style={tint}>
       <span className={s.how}><Icon name={icon} size={46} /></span>

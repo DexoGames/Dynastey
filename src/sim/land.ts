@@ -1,5 +1,5 @@
 import {
-  addBond, addThread, adult, alive, bond, closeKin, dropThread, emit, H, headOf, houseRel, isParent, livingHouses, membersOf, opinion, P, shiftRel, spouseOf, threadsOf,
+  addBond, addThread, adult, alive, bond, dropThread, emit, H, headOf, houseRel, isParent, livingHouses, membersOf, opinion, P, shiftRel, spouseOf, threadsOf, since,
 } from "./realm";
 import { chance, clamp, int, pick, range } from "./rng";
 import { kill, say, stake } from "./acts";
@@ -151,10 +151,9 @@ export function take(s: Realm, r: Region, h: Id | null, e: Happening | null) {
 const borders = (s: Realm, r: Region, h: Id) => r.near.some((x) => s.regions[x].holder === h);
 
 /** A house is gone. What touches the heir's land can be kept. The rest is anybody's. */
-export function inheritLand(s: Realm, from: Id, to: Id | null, e: Happening, all = false): Region[] {
-  const mine = holdings(s, from), landless = to !== null && !holdings(s, to).length, loose: Region[] = [];
-  for (const r of mine) { if (to !== null && (all || landless || borders(s, r, to))) take(s, r, to, e); else { take(s, r, null, e); loose.push(r); } }
-  return loose;
+export function inheritLand(s: Realm, from: Id, to: Id | null, e: Happening, all = false) {
+  const mine = holdings(s, from), landless = to !== null && !holdings(s, to).length;
+  for (const r of mine) take(s, r, to !== null && (all || landless || borders(s, r, to)) ? to : null, e);
 }
 /** Whoever leaves takes the far side with them. */
 export function splitLand(s: Realm, from: Id, to: Id, half: boolean, e: Happening) {
@@ -233,16 +232,18 @@ function tickSchism(s: Realm, t: Schism) {
   if (fit && seat) return;
   const next = H(s, k.house).fallen === null && k.house !== king.house ? headOf(s, k.house) : null;
   endSchism(s, t);
-  if (!next || !seat) { emit(s, "kneel", { who: next ? [king, next] : [king], houses: [king.house], causes: [t.cause], heat: 5.4, text: say(s, ["{0} is the only monarch again.", "There is one crown again, and {0} has it."]) }); return; }
+  if (!next || !seat) { const more = schisms(s).length > 0; emit(s, "kneel", { who: next ? [next, king] : [king], houses: [king.house], causes: [t.cause], heat: 5.4, title: more ? "One crown fewer" : undefined, text: say(s, more ? (next ? ["{1} has one rival crown fewer.", "One second crown is gone, and {1} still has another to deal with."] : ["{0} has one rival crown fewer.", "One second crown is gone, and {0} still has another to deal with."]) : next ? ["{1} is the only monarch again.", "There is one crown again, and {1} has it."] : ["{0} is the only monarch again.", "There is one crown again, and {0} has it."]) }); return; }
   // A crown is easier to inherit than to give back.
   const spine = next.drives.ambition * 0.5 + next.drives.valour * 0.3 - next.drives.faith * 0.1 + (H(s, k.house).power - H(s, king.house).power) / 220 - authority(s) * 0.3 - opinion(s, next, king) / 260 + 0.12;
   if (next.id !== k.id && next.standing === "free" && spine > 0.2) {
-    const e = emit(s, "secede", { who: [next, k, king], houses: [next.house], causes: [t.cause], heat: 6, text: say(s, [`{0} is crowned in ${r$(seat)} after {1}. There are still two monarchs.`, `{0} takes {1}'s crown in ${r$(seat)}, and does not kneel to {2}.`]) });
+    const more = schisms(s).length > 0;
+    const e = emit(s, "secede", { who: [next, k, king], houses: [next.house], causes: [t.cause], heat: 6, title: more ? "Three crowns" : undefined, text: say(s, [`{0} is crowned in ${r$(seat)} after {1}. There are still ${more ? "three" : "two"} monarchs.`, `{0} takes {1}'s crown in ${r$(seat)}, and does not kneel to {2}.`]) });
     raiseCrown(s, next, t.houses, e);
   } else yieldTo(s, next, king, t.cause);
 }
 function yieldTo(s: Realm, x: Person, king: Person, cause: Id) {
-  const e = emit(s, "kneel", { who: [x, king], houses: [x.house, king.house], causes: [cause], heat: 6.4, text: say(s, ["{0} kneels to {1}. There is one crown again.", "{0} melts down the second crown, and sends {1} the gold.", "{0} gives up the crown, and keeps the land. {1} calls that a victory."]) });
+  const more = schisms(s).length > 0;
+  const e = emit(s, "kneel", { who: [x, king], houses: [x.house, king.house], causes: [cause], heat: 6.4, title: more ? "One crown fewer" : undefined, text: say(s, [more ? "{0} kneels to {1}. One crown fewer." : "{0} kneels to {1}. There is one crown again.", more ? "{0} melts down {his0} crown, and sends {1} the gold." : "{0} melts down the second crown, and sends {1} the gold.", "{0} gives up the crown, and keeps the land. {1} calls that a victory."]) });
   shiftRel(s, x.house, king.house, 0.3);
   const child = spare(s, x.house);
   if (child && king.drives.mercy < 0.6) giveWard(s, child, king, e.id, true);
@@ -250,10 +251,9 @@ function yieldTo(s: Realm, x: Person, king: Person, cause: Id) {
 
 // ---- what people do about it -----------------------------------------------
 
-const since = (s: Realm, months: number, f: (e: Happening) => boolean) => { for (let i = s.log.length - 1; i >= 0 && s.t - s.log[i].t < months; i--) if (f(s.log[i])) return true; return false; };
 const wins = (s: Realm, a: Person, b: Person) => { const x = H(s, a.house).power * (0.7 + a.drives.valour * 0.5), y = H(s, b.house).power * (0.7 + b.drives.valour * 0.5) * 1.1; return chance(s, x ** 1.4 / (x ** 1.4 + y ** 1.4)); };
 /** Can this person act for their house at all? */
-const able = (s: Realm, p: Person | null): p is Person => !!p && adult(s, p) && p.standing === "free";
+const able = (s: Realm, p: Person | null): p is Person => !!p && alive(p) && adult(s, p) && p.standing === "free";
 
 export function lands(s: Realm, add: Add) {
   if (s.monarch === null) return;
@@ -370,11 +370,11 @@ export function lands(s: Realm, add: Add) {
   // Far enough away, and strong enough, a lord starts to wonder what the difference is.
   const rivals = schisms(s);
   if (!war && rivals.length < 2) for (const l of lords) {
-    if (l === king || l.house === king.house || crownOver(s, l.house) || since(s, 12 * 12, (e) => e.type === "secede" && e.who.includes(l.id))) continue;
+    if (l.house === king.house || crownOver(s, l.house) || since(s, 12 * 12, (e) => e.type === "secede" && e.who.includes(l.id))) continue;
     const seat = seatOf(s, l.house), mine = holdings(s, l.house), word = sworn(s, l.id, king.id), g = bond(s, l.id, king.id, "grudge");
     // Nobody goes from paying taxes to wearing a crown in one step. They have to have managed without one first.
     if (!isFree(s, l.house) || s.t - s.log[H(s, l.house).free!].t < 12 * 9) continue;
-    if (!seat || mine.length < 2 || membersOf(s, l.house).length < 2 || closeKin(s, l, king) && isParent(king, l)) continue;
+    if (!seat || mine.length < 2 || membersOf(s, l.house).length < 2 || isParent(king, l)) continue;
     const v = l.drives.ambition * 0.55 + l.drives.valour * 0.18 + (g?.str ?? 0) * 0.25 - opinion(s, l, king) / 280 + (H(s, l.house).power - H(s, king.house).power) / 110 + hops(s, seat, cap) * 0.05 + stake(s, l.id) * 0.15 - s.weary * 0.2 - rule * 0.45 - (word ? l.honour * 0.35 : 0) - 0.16;
     add("secede", [l, king], v, 8, [g?.cause], () => {
       const e = emit(s, "secede", { who: [l, king], houses: [l.house], causes: [g?.cause, H(s, l.house).free], heat: 8.2, title: rivals.length ? "Three crowns" : "Two crowns", text: say(s, [`{0} is crowned in ${r$(seat)}, and will not kneel to {1}.`, `{0} orders a crown in ${r$(seat)}. {1} already has one.`, `{0} stops sending taxes to {1}, and starts signing as monarch in ${r$(seat)}.`]) });
@@ -396,7 +396,7 @@ export function lands(s: Realm, add: Add) {
     if (!war && age > 24) add("kneel", [x, king], 0.05 + tilt * 0.7 + x.drives.guile * 0.2 + king.drives.mercy * 0.2 - x.drives.ambition * 0.3 + opinion(s, x, king) / 250, 6.4, [t.cause], () => { endSchism(s, t); yieldTo(s, x, king, t.cause); });
     // Vassals look over the fence.
     for (const l of lords) {
-      if (l === king || l === x || l.house === king.house || since(s, 72, (e) => e.type === "defect" && e.who[0] === l.id)) continue;
+      if (l === x || l.house === king.house || since(s, 72, (e) => e.type === "defect" && e.who[0] === l.id)) continue;
       const with2 = t.houses.includes(l.house);
       if (!with2 && (crownOver(s, l.house) || !holdings(s, l.house).some((r) => t.houses.some((h) => borders(s, r, h))))) continue;
       const [from, to] = with2 ? [x, king] : [king, x], word = sworn(s, l.id, from.id);

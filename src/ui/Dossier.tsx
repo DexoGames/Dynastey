@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Player } from "../player";
-import { DEATH_ICON, EVENT_ICON, type IconName } from "../stage/icons";
+import { DEATH_ICON, iconOf, type IconName } from "../stage/icons";
 import { ageOf, called, H, headOf, P, spouseOf, traitsOf, yearOf } from "../sim/realm";
 import { feuds, isFree, otherSide } from "../sim/lords";
 import { biography, madeBy } from "../sim/biography";
@@ -9,7 +9,7 @@ import { aimOf } from "../sim/aims";
 import { betOn } from "../sim/bets";
 import type { Slipped } from "./Bets";
 import type { AimKind, Happening, Id } from "../sim/types";
-import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
+import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield, Shut } from "./bits";
 import s from "./Dossier.module.css";
 
 const WANTS: Record<AimKind, [IconName, string]> = {
@@ -46,14 +46,14 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip
           {lord && <em>{r.regions.filter((x) => player.land[x.id] === lord.house).map((x) => x.name).join(", ")}</em>}
           <p className={s.span}><span>{dead ? `${yearOf(r, p.born)}-${yearOf(r, p.died!)}` : Math.floor(ageOf(r, p))}</span>{dead && p.how && <Icon name={DEATH_ICON[p.how]} size={15} />}<Shield house={H(r, p.house)} size={20} /><b>{H(r, p.house).name}</b></p>
         </div>
-        <button className={s.close} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
+        <Shut className={s.close} onClose={onClose} />
       </header>
       <div className={s.body} key={id}>
       {story && <p className={s.story}><Prose realm={r} text={story} onPick={onPick} /></p>}
       {ageOf(r, p) >= 3 && <div className={s.traits}>{traitsOf(p, 4).map((t) => {
         const from = madeBy(r, p, t.drive, t.high);
         const why = from && ("who" in from ? `${from.how === "blood" ? "Inherited from" : "Learned from"} ${P(r, from.who).name}` : "Life did this");
-        return <span key={t.label} title={why ?? undefined}>{t.label}{from && ("who" in from ? <Portrait realm={r} id={from.who} size={20} expr="calm" onPick={onPick} title={false} /> : <Icon name={r.log[from.event].how ? DEATH_ICON[r.log[from.event].how!] : EVENT_ICON[r.log[from.event].type]} size={13} />)}</span>;
+        return <span key={t.label} title={why ?? undefined}>{t.label}{from && ("who" in from ? <Portrait realm={r} id={from.who} size={20} expr="calm" onPick={onPick} title={false} /> : <Icon name={iconOf(r.log[from.event])} size={13} />)}</span>;
       })}{lord?.to === null && <span className={s.word}>Independent</span>}{ageOf(r, p) >= 18 && (p.honour < 0.28 || p.honour > 0.85) && <span className={s.word}>{p.honour < 0.28 ? "Faithless" : "True to their word"}</span>}</div>}
       {(sp || kids.length > 0) && <div className={s.kin}>{sp && <><Portrait realm={r} id={sp.id} size={38} onPick={onPick} /><Icon name="ring" size={18} /></>}{kids.map((k) => <Portrait key={k.id} realm={r} id={k.id} size={30} onPick={onPick} />)}</div>}
       {aim && aim.grip > 0.25 && <div className={cx(s.ties, s.aim)}>
@@ -68,7 +68,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip
       {real && real.other !== null && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>{p.trueMother !== null ? "Parents:" : "Father:"}</span>{p.trueMother !== null && <Portrait realm={r} id={p.trueMother} size={34} onPick={onPick} />}<Portrait realm={r} id={real.other} size={34} onPick={onPick} /></div>}
       {!real && !p.raised && !dead && p.doubt > 0.25 && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Father in doubt</span></div>}
       {imp && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Impostor</span></div>}
-      {life.length > 0 && <ol className={s.life}>{life.map((e) => <li key={e.id}><button onClick={() => onSee(e)} aria-label={`Go to ${yearOf(r, e.t)}`}><Icon name={e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]} size={13} />{yearOf(r, e.t)}</button><p><Prose realm={r} text={e.text} onPick={onPick} /></p></li>)}</ol>}
+      {life.length > 0 && <ol className={s.life}>{life.map((e) => <li key={e.id}><button onClick={() => onSee(e)} aria-label={`Go to ${yearOf(r, e.t)}`}><Icon name={iconOf(e)} size={13} />{yearOf(r, e.t)}</button><p><Prose realm={r} text={e.text} onPick={onPick} /></p></li>)}</ol>}
       </div>
       {!dead && <div className={s.do}>
         <button className={cx(s.follow, following && s.on)} onClick={onFollow} aria-pressed={following}>{following ? "Following" : "Follow"}</button>
@@ -84,7 +84,7 @@ export function HouseCard({ player, id, onPick, onClose }: { player: Player; id:
   const r = player.realm, st = player.stage, h = H(r, id), head = headOf(r, id), c = houseColour(h);
   const us = r.people.filter((p) => p.house === id && (p.died === null || st?.undead.has(p.id)) && !st?.unborn.has(p.id)).sort((a, b) => Number(b.id === head?.id) - Number(a.id === head?.id) || a.born - b.born);
   const lord = player.lords.find((l) => l.house === id), land = r.regions.filter((x) => player.land[x.id] === id), foes = h.fallen === null ? feuds(r).filter((f) => f.houses.includes(id) && !st?.hiddenThreads.has(f.id)) : [];
-  const seats = r.reigns.filter((x) => H(r, x.house).id === id).length;
+  const seats = r.reigns.filter((x) => x.house === id).length;
   return (
     <section className={cx(s.dossier, s.house)} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={h.name}>
       <header>
@@ -93,7 +93,7 @@ export function HouseCard({ player, id, onPick, onClose }: { player: Player; id:
           <h2>{h.name}</h2>
           <p className={s.span}>{yearOf(r, h.founded)}{h.fallen !== null && `-${yearOf(r, h.fallen)}`}{seats > 0 && <span className={s.seats}><Icon name="crown" size={15} />{seats}</span>}</p>
         </div>
-        <button className={s.close} onClick={onClose} aria-label="Close"><svg width="12" height="12" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
+        <Shut className={s.close} onClose={onClose} />
       </header>
       {land.length > 0 && <p className={s.land}>{land.map((x) => x.name).join(", ")}</p>}
       <div className={s.traits}>{manner(h, 3).map((t) => <span key={t.label}>{t.label}</span>)}{isFree(r, id) && lord?.to === null && <span className={s.word}>Independent</span>}</div>

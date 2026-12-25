@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { Player } from "../player";
-import { DEATH_ICON, EVENT_ICON } from "../stage/icons";
+import { iconOf } from "../stage/icons";
 import { biography } from "../sim/biography";
 import { kin, moments, records, stories, type Feat, type Story } from "../sim/legend";
 import { PURSE } from "../sim/meddle";
@@ -10,7 +10,6 @@ import type { Happening, Id, Realm } from "../sim/types";
 import { colourOf, cx, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Epilogue.module.css";
 
-const iconOf = (e: Happening) => (e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]);
 const span = (a: number, b: number) => (a === b ? `${a}` : `${a}-${b}`);
 
 /** The curtain: every head that wore it, and the stories nobody planned. */

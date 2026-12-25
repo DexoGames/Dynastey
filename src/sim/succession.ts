@@ -31,6 +31,7 @@ export function lineOfSuccession(s: Realm, from: Id | null = s.monarch, limit = 
   if (s.law === "chosen" && s.chosenHeir !== null && fit(P(s, s.chosenHeir)) && s.chosenHeir !== from) {
     out.push(s.chosenHeir);
     seen.add(s.chosenHeir);
+    walk(s.chosenHeir);
   }
   walk(from);
   const house = P(s, from).house;
@@ -53,4 +54,3 @@ export function lineOfSuccession(s: Realm, from: Id | null = s.monarch, limit = 
   }
   return out.slice(0, limit);
 }
-export const rankOf = (s: Realm, id: Id) => lineOfSuccession(s).indexOf(id);

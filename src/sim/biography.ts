@@ -42,7 +42,7 @@ const MEANT: Partial<Record<EventType, (Line | null)[]>> = {
   survived: [({ x }) => x && [4.8, `Survived ${p$(x)}'s attempt on {his} life`]],
   maimed: [({ x }) => x && [4, `Scarred by ${p$(x)}`]],
   haunt: [({ x }) => x && [4.4, `Haunted by ${p$(x)}`]],
-  confess: [({ e, x }) => x && (e.was ? [5, `Kept ${p$(x)}'s secret to the end`] : [6, `Confessed to killing ${p$(x)}`])],
+  confess: [({ e, x }) => x && (e.who.length > 2 ? [5, `Kept ${p$(x)}'s secret to the end`] : [6, `Confessed to killing ${p$(x)}`])],
   reveal: [({ e, me, x }) => (x && e.was && e.was.child !== me.id ? [4.4, `Told everyone about ${p$(x)}`] : null)],
   owned: [({ x }) => x && [5.4, `Stood up for ${p$(x)}`]],
   favourite: [null, ({ x }) => x && [4.8, `Became ${p$(x)}'s favourite`]],

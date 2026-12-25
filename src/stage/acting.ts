@@ -11,7 +11,7 @@ export function perform(st: Stage, e: Happening, secs: number) {
   const [a, b, d] = e.who;
   const at = (id: Id | undefined): Pt => (id === undefined ? { x: st.cam.x, y: st.cam.y } : st.pos(id));
   const col = (id: Id | undefined) => (id === undefined ? HOUSE_COLOURS[0] : HOUSE_COLOURS[H(s, P(s, id).house).color]);
-  const A = at(a), B = at(b);
+  const A = at(a), B = at(b), mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
   const toward = (from: Pt, to: Pt, v: number): [number, number] => { const l = Math.hypot(to.x - from.x, to.y - from.y) || 1; return [((to.x - from.x) / l) * v, ((to.y - from.y) / l) * v]; };
   const lunge = (id: Id, to: Pt, v = 420) => { const [x, y] = toward(st.pos(id), to, v); st.kick(id, x, y, x > 0 ? 3 : -3); };
   const confetti = (p: Pt, cs: string[], n = 34) => fx.emit("rect", p.x, p.y - 20, n, { colours: cs, speed: 260, up: 190, g: 420, life: 2.2, size: 5, drag: 1.3 });
@@ -39,9 +39,8 @@ export function perform(st: Stage, e: Happening, secs: number) {
       break;
     }
     case "wedding": case "elope": {
-      const m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
       st.emote(a, "glad", 4); st.emote(b, "glad", 4); st.pop(a, 4); st.pop(b, 4);
-      fx.fly("ring", { x: m.x, y: m.y - 150 }, () => ({ x: (st.pos(a).x + st.pos(b).x) / 2, y: st.pos(a).y }), 0.6, { size: 34, fill: GOLD, arc: 0, spin: 6.28, hit: () => {
+      fx.fly("ring", { x: mid.x, y: mid.y - 150 }, () => ({ x: (st.pos(a).x + st.pos(b).x) / 2, y: st.pos(a).y }), 0.6, { size: 34, fill: GOLD, arc: 0, spin: 6.28, hit: () => {
         const q = { x: (st.pos(a).x + st.pos(b).x) / 2, y: st.pos(a).y };
         confetti(q, [col(a).main, col(b).main, CREAM, GOLD], e.heat > 5 ? 60 : 30);
         fx.emit("petal", q.x, q.y - 90, 18, { colours: ["#ffd3de", "#fff", LOVE], speed: 60, g: 40, life: 3, size: 6, spread: 190, drag: 1 });
@@ -50,9 +49,8 @@ export function perform(st: Stage, e: Happening, secs: number) {
       break;
     }
     case "courtship": case "rival": {
-      const T = B;
       st.emote(a, "love", 3);
-      fx.fly("heart", A, () => st.pos(b), 0.75, { size: 28, fill: LOVE, arc: 80, hit: () => { fx.emit("heart", T.x, T.y - 20, 6, { colours: [LOVE, "#ffb0c5"], speed: 60, up: 70, life: 1.3, size: 9 }); st.pop(b, 3); } });
+      fx.fly("heart", A, () => st.pos(b), 0.75, { size: 28, fill: LOVE, arc: 80, hit: () => { fx.emit("heart", B.x, B.y - 20, 6, { colours: [LOVE, "#ffb0c5"], speed: 60, up: 70, life: 1.3, size: 9 }); st.pop(b, 3); } });
       if (e.type === "rival" && d !== undefined) { st.emote(d, "angry", 3); st.kick(d, 0, 0, 5); }
       break;
     }
@@ -68,10 +66,9 @@ export function perform(st: Stage, e: Happening, secs: number) {
       break;
     }
     case "annul": case "jilt": {
-      const m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
       st.kick(a, A.x < B.x ? -260 : 260, 0, 4); st.kick(b, A.x < B.x ? 260 : -260, 0, -4);
-      fx.emit("shard", m.x, m.y, 24, { colours: [CREAM, "#d8cfbd", col(a).main, col(b).main], speed: 210, g: 260, life: 1.6, size: 8 });
-      fx.slam("broken", m.x, m.y - 10, 44, BLOOD, () => fx.bump(5)); st.emote(b, "grief", 5); st.emote(a, "angry", 2);
+      fx.emit("shard", mid.x, mid.y, 24, { colours: [CREAM, "#d8cfbd", col(a).main, col(b).main], speed: 210, g: 260, life: 1.6, size: 8 });
+      fx.slam("broken", mid.x, mid.y - 10, 44, BLOOD, () => fx.bump(5)); st.emote(e.type === "jilt" ? a : b, "grief", 5); st.emote(e.type === "jilt" ? b : a, "angry", 2);
       break;
     }
     case "insult":
@@ -81,7 +78,7 @@ export function perform(st: Stage, e: Happening, secs: number) {
     case "friends": case "pact":
       if (e.type === "pact") { st.emote(a, "sly", 4); st.emote(b, "sly", 4); } else { st.emote(a, "glad", 3); st.emote(b, "glad", 3); }
       lunge(a, B, 170); lunge(b, A, 170);
-      fx.slam("hands", (A.x + B.x) / 2, (A.y + B.y) / 2, 40, e.type === "pact" ? "#6b6657" : "#4fc98a", () => fx.ring((A.x + B.x) / 2, (A.y + B.y) / 2, e.type === "pact" ? INK : "#4fc98a", 60), { dy: -60, from: 1.6 });
+      fx.slam("hands", mid.x, mid.y, 40, e.type === "pact" ? "#6b6657" : "#4fc98a", () => fx.ring(mid.x, mid.y, e.type === "pact" ? INK : "#4fc98a", 60), { dy: -60 });
       break;
     case "plot": st.emote(a, "sly", 6); st.kick(a, 0, 0, 1.5); break;
     case "foiled":
@@ -112,7 +109,7 @@ export function perform(st: Stage, e: Happening, secs: number) {
       const X = e.type === "reveal" ? B : A;
       fx.bump(8); st.emote(a, e.type === "reveal" ? "angry" : "grief", 4); st.emote(b, "fear", 5);
       spotlight(st, X, Math.max(1.8, secs)); 
-      fx.slam("horn", A.x - 46, A.y - 40, 40, GOLD, () => undefined, { dx: -120, dy: 0, from: 1.5 }); st.kick(e.type === "reveal" ? b : a, 0, 0, 10);
+      fx.slam("horn", A.x - 46, A.y - 40, 40, GOLD, () => undefined, { dx: -120, dy: 0 }); st.kick(e.type === "reveal" ? b : a, 0, 0, 10);
       break;
     }
     case "disinherit": case "law": case "legitimise":
@@ -145,12 +142,11 @@ export function perform(st: Stage, e: Happening, secs: number) {
     case "rebel": st.emote(a, "angry", 5); fx.slam("flag", A.x, A.y - 60, 52, col(a).main, () => { fx.bump(6); fx.ring(A.x, A.y, col(a).main); }); break;
     case "war": {
       fx.bump(13);
-      if (s.monarch === null || st.crown.mode === "float") st.crown.mode = "float";
+      if (s.monarch === null) st.crown.mode = "float";
       for (const id of e.who) { const p = at(id); st.emote(id, "angry", 6); st.pop(id, 3); fx.ring(p.x, p.y, col(id).main, 110, 0.1, 8); }
       break;
     }
     case "battle": {
-      const mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
       lunge(a, B, 260); lunge(b, A, 200);
       fx.slam("swords", mid.x, mid.y, 66, CREAM, () => {
         fx.bump(8); fx.emit("spark", mid.x, mid.y, 14, { colours: ["#fff3c4", GOLD], speed: 240, life: 0.6, size: 4 });
@@ -159,15 +155,15 @@ export function perform(st: Stage, e: Happening, secs: number) {
       break;
     }
     case "raid": case "seize":
-      if (b !== undefined && e.type === "raid") { lunge(a, B, 170); fx.slam("swords", (A.x + B.x) / 2, (A.y + B.y) / 2, 40, CREAM, () => { fx.bump(3); st.emote(b, "angry", 4); }, { delay: 0.25 }); }
+      if (b !== undefined && e.type === "raid") { lunge(a, B, 170); fx.slam("swords", mid.x, mid.y, 40, CREAM, () => { fx.bump(3); st.emote(b, "angry", 4); }, { delay: 0.25 }); }
       st.emote(a, "glad", 3); st.pop(a, 3); break;
     case "revolt": st.emote(a, e.land ? "grief" : "angry", 4); st.kick(a, 150, 0); if (b !== undefined) st.emote(b, "glad", 4); break;
     case "secede": fx.bump(8); fx.ring(A.x, A.y, col(a).main, 110, 0, 7); st.pop(a, 7); st.emote(a, "glad", 5); if (b !== undefined && s.people[b].died === null) st.emote(b, "angry", 5); break;
     case "unbound": fx.bump(5); fx.ring(A.x, A.y, col(a).main, 90, 0, 6); fx.slam("broken", A.x, A.y - 56, 40, CREAM, () => fx.bump(2)); st.pop(a, 5); st.emote(a, "glad", 4); if (b !== undefined) st.emote(b, "angry", 4); break;
-    case "feud": st.emote(a, "angry", 5); if (b !== undefined) { st.emote(b, "angry", 5); fx.slam("swords", (A.x + B.x) / 2, (A.y + B.y) / 2, 52, CREAM, () => fx.bump(4), { delay: 0.2 }); } break;
-    case "peace": st.emote(a, "glad", 5); if (b !== undefined) { st.emote(b, "glad", 5); fx.slam("hands", (A.x + B.x) / 2, (A.y + B.y) / 2, 48, CREAM, () => fx.bump(2), { delay: 0.2 }); } break;
+    case "feud": st.emote(a, "angry", 5); if (b !== undefined) { st.emote(b, "angry", 5); fx.slam("swords", mid.x, mid.y, 52, CREAM, () => fx.bump(4), { delay: 0.2 }); } break;
+    case "peace": st.emote(a, "glad", 5); if (b !== undefined) { st.emote(b, "glad", 5); fx.slam("hands", mid.x, mid.y, 48, CREAM, () => fx.bump(2), { delay: 0.2 }); } break;
     case "duke": fx.ring(A.x, A.y, GOLD, 70, 0, 5); st.pop(a, 4); st.emote(a, "glad", 4); break;
-    case "kneel": st.kick(a, 0, 240); if (b !== undefined) st.emote(b, "glad", 4); break;
+    case "kneel": if (b !== undefined) { st.kick(a, 0, 240); st.emote(b, "glad", 4); } break;
     case "defect": st.emote(a, "sly", 4); if (b !== undefined) st.emote(b, "glad", 4); if (d !== undefined) st.emote(d, "angry", 4); break;
     case "betray":
       fx.bump(6); st.emote(a, "sly", 5); if (b !== undefined) st.emote(b, "angry", 5); if (d !== undefined) st.emote(d, "glad", 4);
@@ -196,35 +192,33 @@ export function perform(st: Stage, e: Happening, secs: number) {
       break;
     }
     case "extinct": {
-      const cr = st.crests.get(P(s, a).birthHouse), p = cr ?? A, hc = HOUSE_COLOURS[H(s, e.houses[0]).color];
+      const cr = st.crests.get(e.houses[0]), p = cr ?? A, hc = HOUSE_COLOURS[H(s, e.houses[0]).color];
       if (cr) { cr.vr = 6; cr.vs = -3; }
       fx.bump(6); fx.emit("shard", p.x, p.y, 30, { colours: [hc.main, hc.dark, "#8d867a"], speed: 200, up: 60, g: 520, life: 1.6, size: 9 });
       fx.emit("smoke", p.x, p.y, 14, { colours: ["#6b6057", "#3b332d"], speed: 60, up: 40, life: 2.2, size: 17 }); fx.emit("spark", p.x, p.y, 24, { colours: ["#ff7a2a", GOLD], speed: 110, up: 90, life: 1.6, size: 4 });
       break;
     }
     case "tourney": {
-      const m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
       lunge(a, B, 620); lunge(b, A, 420); st.emote(a, "glad", 3); st.emote(b, "fear", 1.6);
-      fx.fly("lance", A, () => m, 0.35, { size: 40, fill: col(a).main, arc: 0, point: true, hit: () => { fx.bump(5); fx.emit("shard", m.x, m.y, 20, { colours: ["#c99a5b", "#8a6238", CREAM], speed: 300, g: 420, life: 1, size: 6 }); st.kick(b, ...toward(m, st.pos(b), 480), 12); } });
-      fx.fly("lance", B, () => m, 0.35, { size: 40, fill: col(b).main, arc: 0, point: true });
+      fx.fly("lance", A, () => mid, 0.35, { size: 40, fill: col(a).main, arc: 0, point: true, hit: () => { fx.bump(5); fx.emit("shard", mid.x, mid.y, 20, { colours: ["#c99a5b", "#8a6238", CREAM], speed: 300, g: 420, life: 1, size: 6 }); st.kick(b, ...toward(mid, st.pos(b), 480), 12); } });
+      fx.fly("lance", B, () => mid, 0.35, { size: 40, fill: col(b).main, arc: 0, point: true });
       break;
     }
     case "duel": {
-      const m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
       st.emote(a, "angry", 4); st.emote(b, "angry", 4);
-      for (let i = 0; i < 3; i++) fx.act(0.3, () => undefined, { delay: 0.15 + i * 0.32, hitAt: 0.4, hit: () => { lunge(a, B, 300); lunge(b, A, 300); fx.bump(5); fx.emit("spark", m.x, m.y, 16, { colours: ["#fff", GOLD], speed: 340, life: 0.45, size: 4 }); } });
-      fx.slam("swords", m.x, m.y - 10, 58, "#d9dde2", () => undefined, { hold: 1.1 });
+      for (let i = 0; i < 3; i++) fx.act(0.3, () => undefined, { delay: 0.15 + i * 0.32, hitAt: 0.4, hit: () => { lunge(a, B, 300); lunge(b, A, 300); fx.bump(5); fx.emit("spark", mid.x, mid.y, 16, { colours: ["#fff", GOLD], speed: 340, life: 0.45, size: 4 }); } });
+      fx.slam("swords", mid.x, mid.y - 10, 58, "#d9dde2", () => undefined, { hold: 1.1 });
       break;
     }
     case "squabble": lunge(a, B, 130); st.emote(a, "angry", 3); st.emote(b, "angry", 4); speech(A, ["MINE!", "LIAR!", "HA!", "NO!"][e.id % 4]); break;
     case "favoured": st.emote(a, "glad", 3); st.emote(b, "glad", 4); st.pop(b, 3); if (d !== undefined) st.emote(d, "grief", 5); break;
     case "claim": st.emote(a, "sly", 5); if (d !== undefined) st.emote(d, "sly", 5); st.pop(a, 2); break;
-    case "backing": case "oath": case "homecoming": st.emote(a, "calm", 3); lunge(a, B, 110); fx.fly("flag", A, () => st.pos(b), 0.7, { size: 24, fill: col(a).main, arc: 46 }); break;
+    case "backing": case "oath": case "homecoming": st.emote(a, "calm", 3); if (b !== undefined) { lunge(a, B, 110); fx.fly("flag", A, () => st.pos(b), 0.7, { size: 24, fill: col(a).main, arc: 46 }); } break;
     case "challenge": st.emote(a, "angry", 6); st.emote(b, "fear", 5); lunge(a, B, 240); fx.ring(A.x, A.y, col(a).main, 110); fx.bump(6); break;
     case "deposed": st.emote(a, "grief", 6); st.emote(b, "calm", 4); st.crown.mode = "float"; st.kick(a, 0, 150, 3); break;
     case "accord": st.emote(a, "calm", 4); st.emote(b, "glad", 4); if (d !== undefined) st.emote(d, "angry", 6); fx.slam("scroll", A.x, A.y - 60, 48, CREAM, () => undefined, { hold: 1.4 }); break;
     case "betrothal": fx.fly("ring", A, () => st.pos(b), 0.8, { size: 22, fill: CREAM, arc: 46 }); break;
-    case "oathbreak": case "slighted": case "default": st.emote(a, e.type === "slighted" ? "angry" : "sly", 5); st.emote(b, "angry", 5); fx.slam("broken", (A.x + B.x) / 2, (A.y + B.y) / 2, 34, "#8d867a", () => undefined); break;
+    case "oathbreak": case "slighted": case "default": st.emote(a, e.type === "slighted" ? "angry" : "sly", 5); st.emote(b, "angry", 5); fx.slam("broken", mid.x, mid.y, 34, "#8d867a", () => undefined); break;
     case "raven": {
       // The first of the pair is somebody opening it. The second is what they made of it.
       if (d === undefined) { st.emote(a, "calm", 4); if (b !== undefined) st.emote(b, "fear", 4); fx.emit("smoke", A.x, A.y - 30, 7, { colours: ["#55504a", INK], speed: 30, up: 60, life: 1.2, size: 8 }); break; }
@@ -234,23 +228,23 @@ export function perform(st: Stage, e: Happening, secs: number) {
     case "coin": for (let i = 0; i < 6; i++) fx.fly("coin", { x: A.x + 260 - i * 14, y: A.y + 220 }, () => st.pos(a), 0.7, { size: 16, fill: GOLD, arc: 90 + i * 8, spin: 6, delay: i * 0.08, hit: i === 5 ? () => { st.pop(a, 4); st.emote(a, "glad", 4); } : undefined }); break;
     case "sway": case "puppet":
       st.emote(a, "sly", 7); st.emote(b, "calm", 6);
-      fx.slam("strings", B.x, B.y - 74, 52, CREAM, () => { st.kick(b, 0, -40, 1.5); fx.ring(B.x, B.y, INK, 60); }, { from: 1.7, hold: 1.6, dy: -90 });
+      fx.slam("strings", B.x, B.y - 74, 52, CREAM, () => { st.kick(b, 0, -40, 1.5); fx.ring(B.x, B.y, INK, 60); }, { hold: 1.6, dy: -70 });
       break;
     case "outdone": st.emote(a, "sly", 5); st.emote(b, "angry", 5); st.kick(b, ...toward(A, B, 170), 2); lunge(a, d !== undefined ? st.pos(d) : B, 130); break;
     case "flatter": st.emote(a, "glad", 4); st.emote(b, "glad", 4); lunge(a, B, 100); speech(A, ["HA HA!", "SO TRUE", "GENIUS", "BRAVO"][e.id % 4], INK, CREAM); fx.emit("petal", B.x, B.y - 34, 7, { colours: [GOLD, CREAM], speed: 50, up: 40, life: 1.5, size: 6 }); break;
     case "isolate": st.emote(a, "sly", 5); if (d !== undefined) st.emote(d, "grief", 5); lunge(a, B, 110); speech(A, "PSST", INK, CREAM); break;
-    case "defy": st.emote(a, "angry", 6); st.emote(b, "fear", 6); st.kick(b, ...toward(A, B, 260), 3); speech(A, "NO.", "#e0202e", CREAM); fx.slam("strings", (A.x + B.x) / 2, (A.y + B.y) / 2 - 20, 46, "#8d867a", () => { fx.bump(6); fx.emit("smoke", (A.x + B.x) / 2, (A.y + B.y) / 2, 8, { colours: [CREAM, "#8d867a"], speed: 90, up: 20, life: 0.8, size: 7 }); }, { rot: 0.5 }); break;
+    case "defy": st.emote(a, "angry", 6); st.emote(b, "fear", 6); st.kick(b, ...toward(A, B, 260), 3); speech(A, "NO.", "#e0202e", CREAM); fx.slam("strings", mid.x, mid.y - 20, 46, "#8d867a", () => { fx.bump(6); fx.emit("smoke", mid.x, mid.y, 8, { colours: [CREAM, "#8d867a"], speed: 90, up: 20, life: 0.8, size: 7 }); }, { rot: 0.5 }); break;
     case "reckon": st.emote(a, "angry", 5); st.emote(b, "fear", 6); fx.slam("scroll", B.x, B.y - 60, 44, CREAM, () => fx.bump(4), { hold: 1.2 }); break;
     case "forge": st.emote(a, "sly", 7); fx.slam("quill", A.x, A.y - 62, 48, CREAM, () => fx.emit("smoke", A.x, A.y - 40, 6, { colours: [INK], speed: 60, up: -10, g: 120, life: 0.9, size: 5 }), { rot: -0.3, hold: 1.4 }); break;
     case "fooled": st.emote(a, "grief", 6); st.emote(b, "fear", 5); fx.slam("scroll", A.x, A.y - 60, 40, "#8d867a", () => undefined, { rot: 0.4 }); break;
     case "longing": st.emote(a, "love", 6); if (d !== undefined && b !== undefined) st.emote(b, "glad", 4); fx.act(1.6, (c, k) => { const p = st.pos(a); c.globalAlpha = 1 - k; fx.icon(c, "heart", p.x + Math.sin(k * 7) * 8, p.y - 46 - k * 34, 22 + k * 6, LOVE); }); break;
     case "jealous": st.emote(a, "angry", 6); if (d !== undefined) { st.emote(d, "glad", 5); st.emote(b, "love", 4); } fx.emit("smoke", A.x, A.y - 34, 7, { colours: ["#4fa35c", "#2e6b3a"], speed: 30, up: 60, life: 1.1, size: 9 }); st.kick(a, 0, 0, 3); break;
-    case "choose": if (d !== undefined) { st.emote(a, "love", 5); st.emote(b, "love", 6); st.emote(d, "grief", 7); lunge(a, B, 170); lunge(b, A, 170); st.kick(d, ...toward(A, st.pos(d), 170), 1.5); fx.slam("heart", (A.x + B.x) / 2, (A.y + B.y) / 2 - 24, 34, LOVE, () => undefined, { dy: -50 }); fx.slam("broken", st.pos(d).x, st.pos(d).y - 58, 30, "#8d867a", () => undefined, { delay: 0.5 }); } break;
+    case "choose": if (d !== undefined) { st.emote(a, "love", 5); st.emote(b, "love", 6); st.emote(d, "grief", 7); lunge(a, B, 170); lunge(b, A, 170); st.kick(d, ...toward(A, st.pos(d), 170), 1.5); fx.slam("heart", mid.x, mid.y - 24, 34, LOVE, () => undefined, { dy: -50 }); fx.slam("broken", st.pos(d).x, st.pos(d).y - 58, 30, "#8d867a", () => undefined, { delay: 0.5 }); } break;
     case "found": st.emote(a, "angry", 5); if (b !== undefined) st.emote(b, "fear", 5); fx.slam("letter", b !== undefined ? B.x : A.x, (b !== undefined ? B.y : A.y) - 60, 42, CREAM, () => fx.bump(4), { hold: 1 }); break;
     case "aim": case "takeup": st.emote(a, "angry", 5); st.pop(a, 3); if (b !== undefined && e.type === "aim") st.flash(b, "#ffffff", 0.6); if (e.type === "takeup") fx.fly("flag", B, () => st.pos(a), 0.8, { size: 26, fill: col(b).main, arc: 60 }); break;
-    case "ally": st.emote(a, "sly", 4); if (b !== undefined) { st.emote(b, "sly", 4); lunge(a, B, 150); lunge(b, A, 150); fx.slam("hands", (A.x + B.x) / 2, (A.y + B.y) / 2, 34, "#4fc98a", () => undefined, { dy: -50 }); } break;
+    case "ally": st.emote(a, "sly", 4); if (b !== undefined) { st.emote(b, "sly", 4); lunge(a, B, 150); lunge(b, A, 150); fx.slam("hands", mid.x, mid.y, 34, "#4fc98a", () => undefined, { dy: -50 }); } break;
     case "confront": st.emote(a, "angry", 6); st.emote(b, "fear", 4); lunge(a, B, 220); speech(A, "YOU!", "#e0202e", CREAM); fx.bump(3); break;
-    case "amends": case "mend": st.emote(a, "calm", 5); if (b !== undefined) { st.emote(b, "glad", 4); lunge(a, B, 110); lunge(b, A, 110); } fx.emit("petal", (A.x + B.x) / 2, (A.y + B.y) / 2 - 20, 10, { colours: [CREAM, "#4fc98a"], speed: 50, up: 40, life: 1.8, size: 6 }); break;
+    case "amends": case "mend": st.emote(a, "calm", 5); if (b !== undefined) { st.emote(b, "glad", 4); lunge(a, B, 110); lunge(b, A, 110); } fx.emit("petal", mid.x, mid.y - 20, 10, { colours: [CREAM, "#4fc98a"], speed: 50, up: 40, life: 1.8, size: 6 }); break;
     case "renounce": case "sated": st.emote(a, e.type === "sated" ? "grief" : "calm", 5); fx.emit("petal", A.x, A.y - 24, 6, { colours: [CREAM], speed: 40, up: 30, life: 1.6, size: 6 }); break;
     case "inquire": st.emote(a, "sly", 4); speech(A, "?", INK, CREAM); break;
     case "suspect": st.emote(a, "angry", 5); st.emote(b, "fear", 5); speech(A, "?!", "#e0202e", CREAM); break;
@@ -258,8 +252,8 @@ export function perform(st: Stage, e: Happening, secs: number) {
     case "favourite": st.emote(a, "love", 4); st.emote(b, "glad", 5); st.pop(b, 4); break;
     case "ward": st.emote(a, "grief", 5); st.emote(b, "calm", 3); st.kick(a, ...toward(A, B, 200), 2); break;
     case "rumour": st.emote(a, "sly", 5); st.emote(b, "fear", 4); speech(A, "PSST", INK, CREAM); if (d !== undefined) st.emote(d, "angry", 5); break;
-    case "parley": st.emote(a, "calm", 4); st.emote(b, "calm", 4); fx.slam("goblet", (A.x + B.x) / 2, (A.y + B.y) / 2, 36, GOLD, () => undefined); break;
-    case "ambush": st.emote(a, "sly", 7); st.emote(b, "fear", 6); spotlight(st, { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, Math.max(2, secs)); fx.slam("dagger", B.x, B.y - 60, 44, "#d9dde2", () => fx.bump(8), { rot: 3.14 }); break;
+    case "parley": st.emote(a, "calm", 4); st.emote(b, "calm", 4); fx.slam("goblet", mid.x, mid.y, 36, GOLD, () => undefined); break;
+    case "ambush": st.emote(a, "sly", 7); st.emote(b, "fear", 6); spotlight(st, mid, Math.max(2, secs)); fx.slam("dagger", B.x, B.y - 60, 44, "#d9dde2", () => fx.bump(8), { rot: 3.14 }); break;
     case "changed": case "grown": { const turned = P(s, a).turned; st.pop(a, 3); if (e.type === "changed" && turned) st.emote(a, turned.drive === "mercy" || turned.drive === "temper" ? (turned.high === (turned.drive === "temper") ? "angry" : "glad") : "calm", 5); if (b !== undefined) st.emote(b, "glad", 3); break; }
     case "inherit": st.emote(a, "glad", 3); st.pop(a, 3); if (e.who.length > 2) st.emote(b, "angry", 5); fx.slam("shield", A.x, A.y - 60, 40, col(a).main, () => undefined); break;
     case "unite": {
@@ -307,7 +301,7 @@ function death(st: Stage, e: Happening, secs: number) {
   switch (how) {
     case "axe":
       st.emote(a, "fear", 1); if (b !== undefined) st.emote(b, "calm", 3);
-      fx.slam("axe", A.x + 4, A.y + 8, 92, "#d9dde2", () => { fx.bump(15); fx.splat(A.x, A.y + 16, BLOOD, 52, 2.4); fx.emit("drop", A.x, A.y + 14, 18, { colours: [BLOOD, "#7d0e1b"], speed: 280, up: 120, g: 700, life: 1, size: 5 }); }, { rot: 0.5, dy: -230, from: 2.2, hold: 1.2 });
+      fx.slam("axe", A.x + 4, A.y + 8, 92, "#d9dde2", () => { fx.bump(15); fx.splat(A.x, A.y + 16, BLOOD, 52, 2.4); fx.emit("drop", A.x, A.y + 14, 18, { colours: [BLOOD, "#7d0e1b"], speed: 280, up: 120, g: 700, life: 1, size: 5 }); }, { rot: 0.5, dy: -70, hold: 1.2 });
       break;
     case "dagger": drop("dagger", "#d9dde2", () => { fx.splat(A.x + 6, A.y + 4, BLOOD, 38); fx.emit("drop", A.x, A.y, 10, { colours: [BLOOD], speed: 200, up: 80, g: 600, life: 0.8, size: 4 }); }, { rot: 3.5 }); break;
     case "poison":
@@ -317,7 +311,7 @@ function death(st: Stage, e: Happening, secs: number) {
       if (how === "fall") { st.kick(a, 60, -420, 14); fx.act(0.9, () => undefined, { hitAt: 0.7, hit: () => { jolt(13); fx.emit("smoke", A.x, A.y + 36, 16, { colours: ["#a79d8a", "#cfc7b8"], speed: 170, life: 0.9, size: 12 }); } }); break; }
       if (how === "vanished") { fx.emit("smoke", A.x, A.y, 24, { colours: ["#b9b2c9", "#7d7596", "#d8d4e4"], speed: 70, up: 16, life: 2.6, size: 18 }); fx.slam("question", A.x, A.y - 6, 50, CREAM, () => undefined, { dy: -40, from: 1.2, hold: 1.4 }); break; }
       if (how === "hunt") { fx.fly("arrow", { x: A.x + 480, y: A.y - 260 }, () => st.pos(a), 0.32, { size: 46, fill: "#c99a5b", arc: 0, point: true, hit: () => { jolt(9); fx.splat(A.x, A.y, BLOOD, 30); } }); break; }
-      if (how === "drown") { fx.act(2, (c, k) => { const q = st.pos(a), y = q.y + 40 - easeOut(Math.min(1, k * 1.7)) * 84; c.globalAlpha = k > 0.75 ? (1 - k) * 4 : 0.85; c.save(); c.beginPath(); c.rect(q.x - 48, q.y - 44, 96, 88); c.clip(); c.fillStyle = "#2c6fd1"; c.beginPath(); c.moveTo(q.x - 50, q.y + 60); for (let x = -50; x <= 50; x += 6) c.lineTo(q.x + x, y + Math.sin(x * 0.14 + k * 16) * 5); c.lineTo(q.x + 50, q.y + 60); c.fill(); c.restore(); }); fx.emit("coin", A.x, A.y, 0, { colours: [CREAM] }); break; }
+      if (how === "drown") { fx.act(2, (c, k) => { const q = st.pos(a), y = q.y + 40 - easeOut(Math.min(1, k * 1.7)) * 84; c.globalAlpha = k > 0.75 ? (1 - k) * 4 : 0.85; c.save(); c.beginPath(); c.rect(q.x - 48, q.y - 44, 96, 88); c.clip(); c.fillStyle = "#2c6fd1"; c.beginPath(); c.moveTo(q.x - 50, q.y + 60); for (let x = -50; x <= 50; x += 6) c.lineTo(q.x + x, y + Math.sin(x * 0.14 + k * 16) * 5); c.lineTo(q.x + 50, q.y + 60); c.fill(); c.restore(); }); break; }
       const ic: IconName = how === "goose" ? "goose" : how === "pie" ? "pie" : how === "bath" ? "bath" : "lance";
       fx.fly(ic, { x: A.x - 420, y: A.y - 60 }, () => st.pos(a), 0.45, { size: how === "goose" ? 74 : 60, fill: how === "goose" ? "#fff" : how === "pie" ? "#d99a35" : CREAM, arc: 110, spin: 0.8, hit: () => { jolt(10); if (how === "goose") fx.emit("feather", A.x, A.y, 26, { colours: ["#fff", CREAM], speed: 200, g: 60, life: 2.4, size: 8 }); else if (how === "bath") fx.emit("drop", A.x, A.y, 30, { colours: ["#4d9fe0", "#9ed0f5"], speed: 260, up: 130, g: 600, life: 1.1, size: 6 }); else fx.emit("shard", A.x, A.y, 24, { colours: ["#d99a35", "#8a5636", "#a3202a"], speed: 240, up: 60, g: 500, life: 1.2, size: 7 }); } });
       break;

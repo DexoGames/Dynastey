@@ -141,7 +141,7 @@ function endReign(s: Realm) {
 function epithetFor(s: Realm, p: Person, start: number): string {
   const years = (s.t - start) / 12;
   const during = s.log.slice(-400).filter((e) => e.t >= start && e.who.includes(p.id));
-  const n = (t: EventType) => during.filter((e) => e.type === t && e.who[0] !== undefined).length;
+  const n = (t: EventType) => during.filter((e) => e.type === t).length;
   const wives = s.unions.filter((u) => u.a === p.id || u.b === p.id).length;
   const kids = childrenOf(s, p.id).length;
   const d = p.drives;
@@ -160,7 +160,7 @@ function epithetFor(s: Realm, p: Person, start: number): string {
     ["the Scarred", p.scar ? 4.5 : 0],
     ["the Unlucky", p.how === "pie" || p.how === "goose" || p.how === "bath" ? 9.5 : 0],
     ["the Twice Dead", p.returned !== undefined ? 9 : 0],
-    ["the Conqueror", n("warend") > 0 && d.valour > 0.6 ? 6 : 0],
+    ["the Conqueror", during.some((e) => e.type === "warend" && e.side?.won && e.who[0] === p.id) && d.valour > 0.6 ? 6 : 0],
     ["the Pious", d.faith > 0.78 ? 3.5 : 0],
     ["the Godless", d.faith < 0.22 ? 3.4 : 0],
     ["the Cruel", d.mercy < 0.22 ? 3.8 : 0],
@@ -266,8 +266,8 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   p.bastard = false;
   p.disinherited = false;
   p.ward = null;
-  p.regnal = 1 + s.reigns.filter((r) => P(s, r.who).name === p.name && P(s, r.who).sex === p.sex).length;
-  if (s.monarch !== null && s.monarch !== p.id && alive(P(s, s.monarch))) P(s, s.monarch).former = true;
+  // Somebody coming back keeps the number they had.
+  if (!p.regnal) p.regnal = 1 + new Set(s.reigns.map((r) => r.who).filter((id) => P(s, id).name === p.name && P(s, id).sex === p.sex)).size;
   for (const x of s.reigns) if (x.who !== p.id && alive(P(s, x.who))) P(s, x.who).former = true;
   delete p.former;
   p.crowned = s.t;

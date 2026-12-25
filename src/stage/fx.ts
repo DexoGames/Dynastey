@@ -59,7 +59,7 @@ export class Fx {
       c.stroke();
     }, { delay });
   }
-  splat(x: number, y: number, colour = BLOOD, size = 40, hold = 2.2, delay = 0) {
+  splat(x: number, y: number, colour = BLOOD, size = 40, hold = 2.2) {
     size *= 0.5;
     const pts = Array.from({ length: 22 }, (_, i) => ({ a: (i / 22) * 6.283 + R() * 0.16, r: i % 2 ? 0.45 + R() * 0.18 : 0.7 + R() * 0.55 }));
     const drops = Array.from({ length: 7 }, () => ({ a: R() * 6.283, d: 1.05 + R() * 0.75, s: 0.05 + R() * 0.1 }));
@@ -75,8 +75,7 @@ export class Fx {
         c.arc(x + Math.cos(d.a) * d.d * g, y + Math.sin(d.a) * d.d * g + age * 5, d.s * g, 0, 6.283);
         c.fill();
       }
-      c.globalAlpha = 1;
-    }, { delay });
+    });
   }
   icon(c: C, name: IconName, x: number, y: number, size: number, fill: string, rot = 0, outline: string | null = INK) {
     c.save();
@@ -97,23 +96,21 @@ export class Fx {
   /** Something heavy drops out of nowhere and lands. */
   slam(name: IconName, x: number, y: number, size: number, fill: string, hit: () => void, o: { rot?: number; from?: number; hold?: number; delay?: number; dx?: number; dy?: number } = {}) {
     size *= 0.7;
-    const fall = 0.26, from = Math.min(1.5, o.from ?? 1.5), hold = o.hold ?? 0.9, life = fall + hold;
+    const fall = 0.26, from = o.from ?? 1.5, hold = o.hold ?? 0.9, life = fall + hold;
     const rot = o.rot ?? 0;
     this.act(life, (c, _k, age) => {
       const k = Math.min(1, age / fall), e = easeIn(k), out = Math.max(0, (age - fall - hold * 0.7) / (hold * 0.3));
       c.globalAlpha = Math.min(1, k * 2) * (1 - out);
       const wob = age > fall ? Math.sin((age - fall) * 46) * Math.exp(-(age - fall) * 9) * 0.08 : 0;
-      this.icon(c, name, x + (o.dx ?? 0) * (1 - e), y + Math.max(-70, o.dy ?? -56) * (1 - e), size * (from - (from - 1) * e), fill, rot + (1 - e) * (o.dx ? 0 : -0.7) + wob);
-      c.globalAlpha = 1;
+      this.icon(c, name, x + (o.dx ?? 0) * (1 - e), y + (o.dy ?? -56) * (1 - e), size * (from - (from - 1) * e), fill, rot + (1 - e) * (o.dx ? 0 : -0.7) + wob);
     }, { hit, hitAt: fall / life, delay: o.delay });
   }
-  fly(name: IconName, a: { x: number; y: number }, b: () => { x: number; y: number }, dur: number, o: { size?: number; fill?: string; arc?: number; spin?: number; point?: boolean; hit?: () => void; delay?: number; trail?: string } = {}) {
+  fly(name: IconName, a: { x: number; y: number }, b: () => { x: number; y: number }, dur: number, o: { size?: number; fill?: string; arc?: number; spin?: number; point?: boolean; hit?: () => void; delay?: number } = {}) {
     let px = a.x, py = a.y;
     this.act(dur, (c, k) => {
       const e = easeInOut(k), q = b();
       const x = a.x + (q.x - a.x) * e, y = a.y + (q.y - a.y) * e - Math.sin(e * Math.PI) * (o.arc ?? 60);
       const rot = o.point ? Math.atan2(y - py, x - px) + Math.PI / 4 : (o.spin ?? 0) * e;
-      if (o.trail && R() < 0.5) this.emit("spark", x, y, 1, { colours: [o.trail], speed: 14, life: 0.5, size: 3 });
       px = x;
       py = y;
       this.icon(c, name, x, y, o.size ?? 26, o.fill ?? CREAM, rot);

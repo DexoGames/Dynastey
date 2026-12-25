@@ -2,7 +2,7 @@ import {
   addBond, addPerson, addThread, adult, ageOf, alive, chest, bond, dropThread, emit, headOf, houseRel, living, livingHouses, opinion, P, related, spouseOf, threadsOf,
 } from "./realm";
 import { chance, clamp, pick, range } from "./rng";
-import { expect, stray, tickBlood, tickPregnancy, unmask } from "./blood";
+import { expect, stray, tickBlood, tickPregnancy, unmask, courting } from "./blood";
 import { addSecret, chooseRegent, kill, marry, canMarry, say, sentence, stake } from "./acts";
 import { importance, present, summon } from "./relevance";
 import { heirOf } from "./houses";
@@ -79,7 +79,7 @@ function heads(s: Realm): Set<Id> {
 function settleDown(s: Realm, crowd: number) {
   const line = lineOfSuccession(s).slice(0, 2), lords = heads(s);
   const free = living(s).filter((p) => p.standing === "free" && p.union === null && adult(s, p) && ageOf(s, p) < (lords.has(p.id) ? 50 : 40) && p.id !== s.monarch && !line.includes(p.id) && !betrothed(s, p.id)
-    && !s.threads.some((t) => (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "affair" && (t.a === p.id || t.b === p.id))));
+    && !courting(s, p));
   for (const x of free) {
     const lord = lords.has(x.id);
     if (x.union !== null || !chance(s, lord ? 0.12 : 0.09 * (0.4 + crowd))) continue;
@@ -109,11 +109,11 @@ function tickIllness(s: Realm, t: ThreadOf<"illness">) {
     return;
   }
   // The dying talk.
-  const sec = s.secrets.find((x) => x.open && (x.kind === "bastard" ? x.subject !== p.id && x.known.includes(p.id) && alive(P(s, x.subject)) && P(s, x.subject).standing !== "away" : x.subject === p.id));
+  const sec = s.secrets.find((x) => x.open && (x.kind === "bastard" ? x.subject !== p.id && x.known.includes(p.id) && alive(P(s, x.subject)) && P(s, x.subject).standing !== "away" : x.kind === "murder" && x.subject === p.id));
   if (sec && chance(s, 0.55)) {
     sec.open = false;
     const about = P(s, sec.subject);
-    if (sec.kind === "bastard" && about.id !== p.id && sec.other !== null) {
+    if (sec.kind === "bastard" && sec.other !== null) {
       const e = emit(s, "confess", { who: [p, about, sec.other], causes: [sec.event, t.cause], heat: 7.5, title: "A deathbed confession", text: sec.other === p.id ? "Dying, {0} asks for {1}, and calls {him1} my child." : "Dying, {0} admits that {1} is {2}'s child." });
       unmask(s, sec, e, p);
       kill(s, p, ageOf(s, p) > 58 ? "age" : "illness", { causes: [t.cause, e.id] });
@@ -130,7 +130,7 @@ function tickIllness(s: Realm, t: ThreadOf<"illness">) {
 
 function tickCourtship(s: Realm, t: ThreadOf<"courtship">) {
   const x = P(s, t.target);
-  t.suitors = t.suitors.filter((q) => alive(P(s, q.who)) && canMarry(s, x, P(s, q.who)));
+  t.suitors = t.suitors.filter((q) => canMarry(s, x, P(s, q.who)));
   if (!t.suitors.length || x.standing !== "free") return dropThread(s, t);
   for (const q of t.suitors) {
     const y = P(s, q.who);
@@ -221,7 +221,7 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
     if (seen) {
       addBond(s, v.id, by.id, "grudge", 0.85, e.id);
       if (by.id !== s.monarch) sentence(s, by, e.id, 0.58, `for trying to murder ${v.name}`);
-    } else if (chance(s, 0.4) && alive(by)) addBond(s, v.id, by.id, "grudge", 0.4, e.id);
+    } else if (chance(s, 0.4)) addBond(s, v.id, by.id, "grudge", 0.4, e.id);
     return;
   }
   // Whoever swore to stand between them sometimes has to.
@@ -253,7 +253,7 @@ function tickRegency(s: Realm, t: ThreadOf<"regency">) {
     dropThread(s, t);
     emit(s, "regency", { who: [c, r], causes: [t.cause], heat: 4.5, text: say(s, ["{0} is sixteen, and rules alone now. {1} steps down.", "{0} comes of age, and dismisses {1}."]) });
     if (r.drives.ambition > 0.6) addBond(s, r.id, c.id, "grudge", 0.35, t.cause);
-  } else if (r.standing !== "free" || !alive(r)) {
+  } else if (r.standing !== "free") {
     const n = chooseRegent(s, c);
     if (n) {
       t.regent = n.id;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { beat, newSeed, Player, seedFromHash, SPEEDS } from "./player";
+import { newSeed, Player, seedFromHash, SPEEDS } from "./player";
 import { Stage } from "./stage/stage";
 import { HOUSE_COLOURS } from "./stage/palette";
 import { H, P } from "./sim/realm";
@@ -96,7 +96,7 @@ export function App() {
 
   const r = player.realm, holder = stage?.crown.holder ?? r.monarch;
   const col = holder !== null ? HOUSE_COLOURS[H(r, P(r, holder).house).color] : null;
-  const accent = col ? { "--accent": col.main, "--accent-deep": col.dark, "--accent-light": col.light } as CSSProperties : undefined;
+  const accent = col ? { "--accent": col.main, "--accent-light": col.light } as CSSProperties : undefined;
 
   return (
     <Unsaid.Provider value={stage?.undead ?? null}><div className={s.app} style={accent}>
@@ -113,7 +113,7 @@ export function App() {
         {picked === null && house !== null && house < r.houses.length && <HouseCard player={player} id={house} onPick={show} onClose={() => pick(null)} />}
         {desk && <Desk key={desk === true ? "new" : JSON.stringify(desk)} player={player} start={desk === true ? null : desk} onClose={() => write(null)} />}
         {slip && <Slip key={JSON.stringify(slip)} player={player} on={slip} onClose={() => stake(null)} />}
-        <Scene onWrite={player.ready && !desk && !slip ? write : undefined} beside={picked !== null || house !== null} realm={r} holder={holder} event={desk || slip ? null : player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />
+        <Scene onWrite={player.ready && !desk && !slip ? write : undefined} beside={picked !== null || house !== null} realm={r} holder={holder} event={desk || slip ? null : player.now} onPick={show} onSkip={() => player.skip()} />
         {big && <Map player={player} house={house} onHouse={lordOf} big onBig={() => setBig(false)} />}
         {player.done && <Epilogue player={player} onNew={() => fresh()} />}
       </main>

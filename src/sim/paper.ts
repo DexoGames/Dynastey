@@ -39,14 +39,13 @@ export function papers(s: Realm, add: Add, line: Id[]) {
     const g = ghost(s, y);
     if (!g) continue;
     add("forge", x === y ? [x, k] : [x, k, y], x.drives.guile * 0.58 + x.drives.ambition * 0.22 + a.grip * 0.2 - x.honour * 0.42 - x.drives.faith * 0.16 + Math.min(0.12, chest(s, y.id) * 0.002), 5.2, [a.cause, coinOf(s, y.id)], () => {
-      a.tried++; a.last = s.t;
       const own = x === y;
       const e = emit(s, "forge", {
         who: own ? [x, g.of] : [x, g.of, y], houses: [y.house], causes: [a.cause, coinOf(s, y.id)], heat: 5.6, secret: true, title: "The ink is wet",
         text: g.blood ? (own ? say(s, ["{0} remembers being {1}'s child. Nobody else does.", "{0} writes a love letter from {1} to {his0} own mother."]) : say(s, ["{0} tells {2} that {his2} real father was {1}. It is not true.", "{0} writes {2} a new father: {1}."]))
           : own ? say(s, ["{0} finds {1}'s last will. The ink is still wet.", "{0} practises {1}'s signature until it is better than {1}'s."]) : say(s, ["{0} writes a new will for {1}. {2} is in it.", "{1} is dead, but {0} can still do {his1} handwriting. {2} gets the crown."]),
       });
-      y.paper = { of: g.of.id, blood: g.blood, by: x.id, str: clamp(g.str + x.drives.guile * 0.16), event: e.id };
+      y.paper = { by: x.id, str: clamp(g.str + x.drives.guile * 0.16) };
       addSecret(s, "forgery", y.id, g.of.id, [x.id], e.id);
     });
   }

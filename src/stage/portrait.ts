@@ -52,12 +52,12 @@ function shape(f: Face): Shape {
   };
 }
 
-function poly(ctx: Ctx, pts: P[], fill: string | null, line = 2.4, stroke = INK) {
+function poly(ctx: Ctx, pts: P[], fill: string | null, line = 2.4) {
   ctx.beginPath();
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
   if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-  if (line) { ctx.lineWidth = line; ctx.strokeStyle = stroke; ctx.stroke(); }
+  if (line) { ctx.lineWidth = line; ctx.strokeStyle = INK; ctx.stroke(); }
 }
 function line(ctx: Ctx, pts: P[], w: number, colour: string) {
   ctx.beginPath();
@@ -158,9 +158,6 @@ export function drawFace(ctx: Ctx, f: Face, withEyes = false) {
   const head: P[] = [[L(w * 0.78), top], [L(w), 40], [L(w * 0.98), 58], [L(j), 69], [L(ch), chin], [R(ch), chin], [R(j), 69], [R(w * 0.98), 58], [R(w), 40], [R(w * 0.78), top]];
   poly(ctx, head, s.skin);
   ctx.save();
-  ctx.beginPath();
-  head.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-  ctx.closePath();
   ctx.clip();
   // The one hard shadow.
   poly(ctx, [[R(w * 0.62), 20], [R(w * 0.5), 46], [R(w * 0.66), 57], [R(w * 0.34), 68], [R(2), chin + 2], [R(40), 100], [R(40), 20]], s.shade, 0);

@@ -1,5 +1,5 @@
 import {
-  addBond, addPerson, addThread, adult, ageOf, alive, bond, childrenOf, dropThread, emit, H, headOf, living, opinion, P, related, siblings, spouseOf, threadsOf, unionOf, unlike,
+  addBond, addPerson, addThread, adult, ageOf, alive, bond, childrenOf, dropThread, emit, H, headOf, living, P, related, siblings, spouseOf, threadsOf, unionOf, unlike, fond, since,
 } from "./realm";
 import { chance, clamp, range } from "./rng";
 import { addSecret, canMarry, kill, marry, say, stake } from "./acts";
@@ -18,8 +18,7 @@ import type { Happening, Id, Person, Realm, Secret, ThreadOf } from "./types";
  */
 export const isBlood = (x: Secret) => x.kind === "bastard" && x.open;
 const word = (p: Person) => (p.sex === "f" ? "daughter" : "son");
-const warmth = (s: Realm, a: Person, b: Person) => opinion(s, a, b) / 100;
-const courting = (s: Realm, p: Person) => s.threads.some((t) => (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "affair" && (t.a === p.id || t.b === p.id)));
+export const courting = (s: Realm, p: Person) => s.threads.some((t) => (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "affair" && (t.a === p.id || t.b === p.id)));
 
 /** How plainly a face contradicts the official story. Nobody can tell with a baby. */
 export function shows(s: Realm, c: Person): number {
@@ -41,8 +40,8 @@ export function stray(s: Realm) {
     if (w.sex !== "f" || ageOf(s, w) > 42 || threadsOf(s, "pregnancy").some((t) => t.mother === w.id)) continue;
     const u = unionOf(s, w), cold = u ? 1 - u.love : 0.6;
     if (!chance(s, 0.013 * cold * (0.25 + w.drives.passion) * (1.25 - w.drives.faith))) continue;
-    const m = free.filter((q) => q.sex === "m" && q.id !== spouseOf(s, w)?.id && ageOf(s, q) < 62 && !related(s, q.id, w.id) && warmth(s, w, q) > 0 && warmth(s, q, w) > 0)
-      .map((q) => ({ q, v: warmth(s, w, q) + warmth(s, q, w) * 0.5 + q.drives.passion * 0.6 + q.drives.charm * 0.4 - q.drives.faith * 0.4 + range(s, 0, 0.5) })).sort((a, b) => b.v - a.v)[0];
+    const m = free.filter((q) => q.sex === "m" && q.id !== spouseOf(s, w)?.id && ageOf(s, q) < 62 && !related(s, q.id, w.id) && fond(s, w, q) > 0 && fond(s, q, w) > 0)
+      .map((q) => ({ q, v: fond(s, w, q) + fond(s, q, w) * 0.5 + q.drives.passion * 0.6 + q.drives.charm * 0.4 - q.drives.faith * 0.4 + range(s, 0, 0.5) })).sort((a, b) => b.v - a.v)[0];
     if (!m || m.v < 0.55 || childrenOf(s, w.id).some((c) => s.t - c.born < 14)) continue;
     expect(s, w, m.q, -1);
     addBond(s, w.id, m.q.id, "love", 0.26, -1);
@@ -63,7 +62,7 @@ function home(s: Realm, m: Person, f: Person): { a: Person; b: Person; v: number
     if (young || kids.length > 3) continue;
     // Kindness, friendship, or simply needing an heir and not having one.
     const want = kids.length ? 0 : 0.3 + Math.max(stake(s, a.id, line), stake(s, b.id, line)) * 0.35 + (ageOf(s, w) > 33 ? 0.12 : 0);
-    const v = 0.08 + want + (a.drives.mercy + b.drives.mercy) * 0.16 + Math.max(warmth(s, a, m), warmth(s, b, m), warmth(s, a, f)) * 0.35 + (a.standing === "away" ? 0.14 : 0) + range(s, 0, 0.12);
+    const v = 0.08 + want + (a.drives.mercy + b.drives.mercy) * 0.16 + Math.max(fond(s, a, m), fond(s, b, m), fond(s, a, f)) * 0.35 + (a.standing === "away" ? 0.14 : 0) + range(s, 0, 0.12);
     if (!best || v > best.v) best = { a, b, v };
   }
   return best;
@@ -81,9 +80,9 @@ function plan(s: Realm, t: ThreadOf<"pregnancy">, m: Person, f: Person) {
   if (h) ways.push({ v: h.v * 0.75 + shame * 0.7 + m.drives.guile * 0.12, run: () => { t.way = "given"; t.to = h.a.id; } });
   if (!spouseOf(s, m) && m.standing === "free") {
     const busy = (q: Person) => q.standing !== "free" || !!betrothed(s, q.id) || (q.id !== f.id && courting(s, q));
-    if (!busy(f) && canMarry(s, m, f)) ways.push({ v: 0.2 + f.honour * 0.35 + warmth(s, f, m) * 0.45 + love * 0.2, run: () => { marry(s, m, f, clamp(0.35 + warmth(s, m, f) * 0.5), [t.cause], say(s, ["{0} marries {1}, rather quickly.", "{0} and {1} marry. The date is moved forward twice."])); } });
-    const y = present(s).filter((q) => q.sex === "m" && q.id !== f.id && adult(s, q) && ageOf(s, q) < 60 && !busy(q) && canMarry(s, m, q)).sort((a, b) => warmth(s, b, m) - warmth(s, a, m))[0];
-    if (y) ways.push({ v: 0.12 + m.drives.guile * 0.28 + warmth(s, y, m) * 0.45 + y.drives.mercy * 0.15 + shame * 0.3, run: () => {
+    if (!busy(f) && canMarry(s, m, f)) ways.push({ v: 0.2 + f.honour * 0.35 + fond(s, f, m) * 0.45 + love * 0.2, run: () => { marry(s, m, f, clamp(0.35 + fond(s, m, f) * 0.5), [t.cause], say(s, ["{0} marries {1}, rather quickly.", "{0} and {1} marry. The date is moved forward twice."])); } });
+    const y = present(s).filter((q) => q.sex === "m" && q.id !== f.id && adult(s, q) && ageOf(s, q) < 60 && !busy(q) && canMarry(s, m, q)).sort((a, b) => fond(s, b, m) - fond(s, a, m))[0];
+    if (y) ways.push({ v: 0.12 + m.drives.guile * 0.28 + fond(s, y, m) * 0.45 + y.drives.mercy * 0.15 + shame * 0.3, run: () => {
       marry(s, m, y, 0.3, [t.cause], say(s, ["{0} marries {1}, rather quickly.", "{0} and {1} marry. The date is moved forward twice."]));
       // He may be kind rather than foolish.
       t.aware = y.drives.mercy + y.drives.guile > 1.05;
@@ -127,7 +126,7 @@ function deliver(s: Realm, t: ThreadOf<"pregnancy">, m: Person, f: Person) {
     });
     if (!cuckoo) return;
     const x = addSecret(s, "bastard", c.id, f.id, [m.id, ...(t.aware ? [husband.id] : [])], e.id);
-    x.hunch = { [f.id]: seen ? 0.6 : 0.35, [husband.id]: soon ? 0.4 : clamp(0.3 - (u.love ?? 0.5) * 0.4) };
+    x.hunch = { [f.id]: seen ? 0.6 : 0.35, [husband.id]: soon ? 0.4 : clamp(0.3 - u.love * 0.4) };
     // Sometimes it is obvious to everyone but the husband.
     if (seen && chance(s, 0.45)) {
       x.told = true;
@@ -137,7 +136,7 @@ function deliver(s: Realm, t: ThreadOf<"pregnancy">, m: Person, f: Person) {
   }
 
   // Out of wedlock, and everyone knows it.
-  const wife = spouseOf(s, f), owns = f.honour * 0.5 + f.drives.mercy * 0.4 + warmth(s, f, m) * 0.3 - (wife ? 0.12 : 0) + range(s, -0.1, 0.1) > 0.4;
+  const wife = spouseOf(s, f), owns = f.honour * 0.5 + f.drives.mercy * 0.4 + fond(s, f, m) * 0.3 - (wife ? 0.12 : 0) + range(s, -0.1, 0.1) > 0.4;
   if (t.way !== "silent" && alive(f) && owns) {
     const c = addPerson(s, { house: H(s, f.house).fallen === null ? f.house : m.house, mother: m.id, father: f.id, bastard: true });
     const e = emit(s, "lovechild", { who: [c, m, f], houses: [c.house], causes, heat: 4.6, text: say(s, [`{1} has a ${word(c)} by {2}, out of wedlock: {0}.`, "{0} is born to {1} and {2}, who are not married.", `{2} has a ${word(c)} with {1}, and gives {him0} his name: {0}.`]) });
@@ -216,7 +215,6 @@ function farewell(s: Realm) {
   }
 }
 
-/** Whoever is holding the paper parents to their word would rather nobody looked too closely. */
 const learn = (x: Secret, id: Id) => { if (!x.known.includes(id)) x.known.push(id); x.told = true; if (x.hunch) delete x.hunch[id]; };
 
 /**
@@ -229,7 +227,7 @@ export function unmask(s: Realm, x: Secret, e: Happening, by: Person) {
   x.open = false;
   x.told = true;
   c.doubt = Math.max(c.doubt, 0.85);
-  if (dad && alive(dad) && dad.id !== by.id && warmth(s, dad, c) + dad.drives.mercy * 0.6 - dad.drives.temper * 0.4 > 0.72) {
+  if (dad && alive(dad) && dad.id !== by.id && fond(s, dad, c) + dad.drives.mercy * 0.6 - dad.drives.temper * 0.4 > 0.72) {
     c.doubt = 0.6;
     emit(s, "owned", { who: [dad, c], houses: [c.house], causes: [e.id], heat: 5, text: say(s, ["{0} says {1} is his, and dares anyone to argue.", "{0} already knew. {1} is still his, he says.", "{0} puts an arm around {1}, and asks who else wants to speak."]) });
     addBond(s, c.id, dad.id, "friend", 0.7, e.id);
@@ -257,7 +255,6 @@ export function scandal(s: Realm, m: Person, cause: Id) {
 }
 /** Free to change their name: nobody's head, spouse or sovereign. */
 const loose = (s: Realm, c: Person) => c.id !== s.monarch && c.union === null && headOf(s, c.house)?.id !== c.id && !childrenOf(s, c.id).length;
-const recent = (s: Realm, months: number, f: (e: Happening) => boolean) => { for (let i = s.log.length - 1; i >= 0 && s.t - s.log[i].t < months; i--) if (f(s.log[i])) return true; return false; };
 
 /** What people might do about it this month. The director picks, as with everything else. */
 export function bloodlines(s: Realm, add: Add) {
@@ -281,7 +278,7 @@ export function bloodlines(s: Realm, add: Add) {
       });
       else if (z.id === dad?.id) add("whisper", [z, c, f], 0.55, 5.6, cause, () => {
         learn(x, z.id);
-        const kind = warmth(s, z, c) * 0.7 + z.drives.mercy * 0.7 - z.drives.temper * 0.5 > 0.3;
+        const kind = fond(s, z, c) * 0.7 + z.drives.mercy * 0.7 - z.drives.temper * 0.5 > 0.3;
         const e = emit(s, "whisper", { who: [z, c, f], houses: [z.house, f.house], causes: cause, heat: 5.6, secret: true, text: kind ? say(s, ["{0} knows {1} is {2}'s child. He tucks {him1} in anyway.", "{0} works out that {1} is not his, and decides that he is wrong."]) : say(s, ["{0} looks at {1}, then at {2}, then at {1} again.", "{0} works out that {1} is {2}'s child, and breaks a chair."]) });
         if (kind) addBond(s, z.id, c.id, "friend", 0.5, e.id);
         else { addBond(s, z.id, c.id, "grudge", 0.4, e.id); addBond(s, z.id, m.id, "grudge", 0.5, e.id); }
@@ -300,7 +297,7 @@ export function bloodlines(s: Realm, add: Add) {
     }
 
     // A real father who cannot say so.
-    if (here(f) && knows(f) && !recent(s, 12 * 7, (e) => e.type === "hint" && e.who[0] === f.id && e.who[1] === c.id)) add("hint", [f, c], 0.25 + f.drives.mercy * 0.45 + warmth(s, f, c) * 0.25 - f.drives.guile * 0.1, 3.2, [x.event], () => {
+    if (here(f) && knows(f) && !since(s, 12 * 7, (e) => e.type === "hint" && e.who[0] === f.id && e.who[1] === c.id)) add("hint", [f, c], 0.25 + f.drives.mercy * 0.45 + fond(s, f, c) * 0.25 - f.drives.guile * 0.1, 3.2, [x.event], () => {
       x.clue = clamp((x.clue ?? 0) + 0.22);
       const e = emit(s, "hint", { who: [f, c], houses: [c.house], causes: x.told ? [x.event] : [], heat: 3.2, text: ageOf(s, c) < 14
         ? say(s, ["{0} gives {1} a pony. Nobody can think why.", "{0} never forgets {1}'s birthday. He forgets everyone else's.", "{0} teaches {1} to ride, and will not say why."])
@@ -313,8 +310,8 @@ export function bloodlines(s: Realm, add: Add) {
       emit(s, "whisper", { who: [m, c, f], causes: [x.event], heat: 5, secret: true, text: c.trueMother !== null ? say(s, ["{0} tells {1} the truth: she is {his1} mother, and {2} is {his1} father."]) : say(s, ["{0} tells {1} who {his1} real father is: {2}.", "{0} gives {1} an old letter from {2}, and leaves the room."]) });
     });
     // The child goes to find out.
-    if (here(c) && knows(c) && here(f) && !recent(s, 12 * 60, (e) => e.type === "hint" && e.who[0] === c.id && e.who[1] === f.id)) add("hint", [c, f], 0.35 + c.drives.passion * 0.3 + c.drives.valour * 0.2, 5.2, [x.event], () => {
-      const yes = f.drives.mercy * 0.6 + f.honour * 0.4 + warmth(s, f, c) * 0.3 > 0.52;
+    if (here(c) && knows(c) && here(f) && !since(s, 12 * 60, (e) => e.type === "hint" && e.who[0] === c.id && e.who[1] === f.id)) add("hint", [c, f], 0.35 + c.drives.passion * 0.3 + c.drives.valour * 0.2, 5.2, [x.event], () => {
+      const yes = f.drives.mercy * 0.6 + f.honour * 0.4 + fond(s, f, c) * 0.3 > 0.52;
       learn(x, f.id);
       x.clue = clamp((x.clue ?? 0) + 0.15);
       const e = emit(s, "hint", { who: [c, f], houses: [c.house, f.house], causes: [x.event], heat: 5.2, secret: true, text: yes ? say(s, ["{0} calls {1} father, once, in private. He cries.", "{0} asks {1} if it is true. They talk until morning."]) : say(s, ["{0} asks {1} if it is true. {1} has {him0} shown out.", "{1} offers {0} money to stop calling him father."]) });
@@ -324,7 +321,7 @@ export function bloodlines(s: Realm, add: Add) {
     // The father claims his own, usually once he needs somebody to leave it all to.
     if (here(f) && knows(f) && c.id !== s.monarch) {
       const heirs = childrenOf(s, f.id).filter((q) => alive(q) && !q.bastard && q.house === f.house).length;
-      add("owned", [f, c], (heirs ? 0 : 0.3) + f.drives.mercy * 0.2 + f.honour * 0.15 + warmth(s, f, c) * 0.25 - (spouseOf(s, f) ? 0.14 : 0) - (dad && alive(dad) ? 0.12 : 0) + (f.id === s.monarch ? 0.06 : 0) + (s.log[x.event].who.includes(f.id) && ageOf(s, c) < 16 ? -0.25 : 0.04), 6.2, [x.event], () => {
+      add("owned", [f, c], (heirs ? 0 : 0.3) + f.drives.mercy * 0.2 + f.honour * 0.15 + fond(s, f, c) * 0.25 - (spouseOf(s, f) ? 0.14 : 0) - (dad && alive(dad) ? 0.12 : 0) + (f.id === s.monarch ? 0.06 : 0) + (s.log[x.event].who.includes(f.id) && ageOf(s, c) < 16 ? -0.25 : 0.04), 6.2, [x.event], () => {
         const e = emit(s, "owned", { who: [f, c], houses: [f.house, c.house], causes: [x.event], heat: 6.2, text: say(s, ["{0} stands up at supper and says that {1} is his child.", "{0} gives {1} his own ring, in front of everyone who matters. {1} is his child."]) });
         unmask(s, x, e, f);
         if (!e.was) return;
@@ -334,7 +331,7 @@ export function bloodlines(s: Realm, add: Add) {
       });
     }
     // The man who raised them has had enough.
-    if (here(dad) && knows(dad) && c.id !== s.monarch) add("reveal", [dad, c, f], 0.2 + dad.drives.temper * 0.4 - dad.drives.mercy * 0.25 - warmth(s, dad, c) * 0.4 + (alive(m) ? 0 : 0.08), 7, [x.event], () => {
+    if (here(dad) && knows(dad) && c.id !== s.monarch) add("reveal", [dad, c, f], 0.2 + dad.drives.temper * 0.4 - dad.drives.mercy * 0.25 - fond(s, dad, c) * 0.4 + (alive(m) ? 0 : 0.08), 7, [x.event], () => {
       const e = emit(s, "reveal", { who: [dad, c, f], houses: [dad.house], causes: [x.event, bond(s, dad.id, c.id, "grudge")?.cause], heat: 7, title: "A question of blood", text: say(s, ["{0} says it at last, in front of everyone: {1} is {2}'s child.", "{0} strikes {1}'s name from the family book, and writes in {2}'s."]) });
       unmask(s, x, e, dad);
       addBond(s, c.id, dad.id, "grudge", 0.5, e.id);

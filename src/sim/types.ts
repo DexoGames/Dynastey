@@ -74,7 +74,7 @@ export interface Person {
   /** How widely it is whispered that their father is somebody else. */
   doubt: number;
   /** A reason to be crowned that somebody made up. They may not know that. */
-  paper?: { of: Id; blood: boolean; by: Id; str: number; event: Id };
+  paper?: { by: Id; str: number };
   /** Crowned on a claim everybody now knows was false, and when they found out. */
   hollow?: Id;
   /** The house raising them as a guest who may not leave. */
@@ -134,7 +134,6 @@ export interface House {
 
 /** Something one person owes another. Breaking it is remembered for longer than keeping it. */
 export interface Vow {
-  id: Id;
   /** fealty: to support `about` for the crown. debt: money. favour: thanks for a crown. */
   kind: "fealty" | "debt" | "favour";
   by: Id;
@@ -216,13 +215,13 @@ export type Thread = {
   /** Somebody thinks the wrong person is on the throne, and is counting friends. */
   | { kind: "claim"; by: Id; against: Id; maker: Id | null; ground: Ground; str: number; backers: Id[]; pace: number }
   /** Two families have promised each other a wedding. */
-  | { kind: "betrothal"; a: Id; b: Id; sworn: [Id, Id] }
+  | { kind: "betrothal"; a: Id; b: Id }
   | { kind: "affair"; a: Id; b: Id }
   | { kind: "pregnancy"; mother: Id; father: Id; due: number;
       /** Her husband was locked up or overseas at the time. */ apart?: boolean;
       way?: "named" | "silent" | "given"; to?: Id; aware?: boolean }
   | { kind: "illness"; who: Id; fatal: boolean; pace: number }
-  | { kind: "war"; name: string; reason: WarReason; sides: WarSide[]; next: number; rounds: number }
+  | { kind: "war"; reason: WarReason; sides: WarSide[]; next: number; rounds: number }
   /** A second crown, and the houses that kneel to it. */
   | { kind: "schism"; king: Id; houses: Id[] }
   | { kind: "regency"; regent: Id; child: Id }
@@ -252,7 +251,7 @@ export type EventType =
   | "rebel" | "war" | "battle" | "betray" | "warend" | "coronation" | "regency" | "usurp" | "cadet"
   | "newhouse" | "extinct" | "tourney" | "plague" | "prophecy" | "fulfilled" | "unfulfilled" | "pretender"
   | "legitimise" | "madness" | "abdicate" | "jail" | "escape" | "execute" | "pardon" | "confess" | "haunt"
-  | "quiet" | "illness" | "recover" | "maimed" | "saga" | "pact" | "epithet"
+  | "quiet" | "illness" | "recover" | "maimed" | "saga" | "pact"
   | "unite" | "inherit" | "squabble" | "favoured" | "claim" | "backing" | "challenge" | "deposed" | "accord"
   | "betrothal" | "oath" | "oathbreak" | "loan" | "repaid" | "default" | "reward" | "slighted" | "favourite"
   | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned"
@@ -299,24 +298,20 @@ export interface Reign {
 }
 
 export interface Saga {
-  id: Id;
   key: string;
   title: string;
   who: Id[];
   houses: Id[];
   events: Id[];
-  t: number;
   size: number;
 }
 
 export type Phase = "calm" | "build" | "peak" | "fallout";
 
 export interface Pick {
-  t: number;
-  phase: Phase;
   /** Heat the director was looking for. */
   want: number;
-  options: { type: string; who: Id[]; score: number; heat: number }[];
+  options: { type: string; who: Id[]; score: number }[];
   chosen: number;
   total: number;
 }
@@ -391,7 +386,6 @@ export interface Hand {
   letters: Record<Id, number>;
   /** How sure the crown is that somebody is out there, 0..1. */
   heat: number;
-  won: number;
   /** Bets that went right, and bets that did not. */
   score: [number, number];
   sent: number;

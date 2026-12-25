@@ -60,7 +60,7 @@ export const EVENT_ICON: Record<EventType, IconName> = {
   betray: "mask", warend: "flag", coronation: "crown", regency: "hands", usurp: "crown", cadet: "shield", newhouse: "shield", extinct: "shield",
   tourney: "lance", plague: "skull", prophecy: "eye", fulfilled: "eye", unfulfilled: "eye", pretender: "question", legitimise: "scroll",
   madness: "spiral", abdicate: "crown", jail: "bars", escape: "tower", execute: "axe", pardon: "hands", confess: "shout", haunt: "ghost",
-  quiet: "leaf", illness: "candle", recover: "sun", maimed: "swords", saga: "thread", pact: "hands", epithet: "crown",
+  quiet: "leaf", illness: "candle", recover: "sun", maimed: "swords", saga: "thread", pact: "hands",
   unite: "shield", inherit: "scroll", squabble: "shout", favoured: "sun", claim: "crown", backing: "flag", challenge: "crown", deposed: "crown", accord: "scroll",
   betrothal: "ring", oath: "hands", oathbreak: "broken", loan: "coin", repaid: "coin", default: "coin", reward: "coin", slighted: "shout", favourite: "sun",
   ward: "tower", homecoming: "boat", rumour: "letter", parley: "goblet", ambush: "dagger", changed: "mask", grown: "sun", hint: "eye", owned: "hands",
@@ -70,6 +70,8 @@ export const EVENT_ICON: Record<EventType, IconName> = {
   sway: "strings", puppet: "strings", outdone: "strings", flatter: "sun", isolate: "mask", defy: "broken", reckon: "scroll", forge: "quill", fooled: "quill", longing: "heart", jealous: "goblet", choose: "heart",
   aim: "eye", ally: "hands", confront: "shout", amends: "hands", mend: "leaf", renounce: "leaf", inquire: "question", suspect: "question", takeup: "flag", sated: "candle",
 };
+
+export const iconOf = (e: { how?: DeathHow; type: EventType }): IconName => (e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]);
 
 const cache = new Map<string, Path2D>();
 export function iconPath(n: IconName): Path2D {

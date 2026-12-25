@@ -17,7 +17,7 @@ import type { Hand, Happening, Id, Person, Realm, Secret, ThreadOf, Word } from 
  */
 export const AWAY = 16;
 export const PURSE = 100;
-export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, bets: [], gifts: {}, minds: [], lies: [], back: 0, letters: {}, heat: 0, won: 0, score: [0, 0], sent: 0 });
+export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, bets: [], gifts: {}, minds: [], lies: [], back: 0, letters: {}, heat: 0, score: [0, 0], sent: 0 });
 
 // ---- ravens ------------------------------------------------------------------
 
@@ -52,7 +52,7 @@ export function hearers(s: Realm, w: Word): Id[] {
 /** Nobody believes the worst of somebody they love, and it takes less to believe it of an enemy. */
 export const believes = (s: Realm, to: Person, w: Word) => {
   const v = opinion(s, to, P(s, w.about)) / 100;
-  return w.kind === "lie" ? v < 0.12 - to.drives.guile * 0.2 + to.drives.temper * 0.15 : v < 0.4 + to.drives.guile * 0.12 || to.id === thirdOf(w, secretOf(s, w), "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined);
+  return w.kind === "lie" ? v < 0.12 - to.drives.guile * 0.2 + to.drives.temper * 0.15 : v < 0.4 + to.drives.guile * 0.12 || to.id === thirdOf(s, w);
 };
 
 const LINE: Record<Word["kind"], string[]> = {
@@ -70,7 +70,7 @@ const LINE: Record<Word["kind"], string[]> = {
 export function tell(s: Realm, to: Id, w: Word): Happening | null {
   const h = hand(s), p = P(s, to), about = P(s, w.about), x = secretOf(s, w), t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined;
   if (s.t < h.back || !hearers(s, w).includes(to) || (("secret" in w) && !x) || (("thread" in w) && !t)) return null;
-  const third = thirdOf(w, x, t), z = P(s, third);
+  const third = thirdOf(s, w), z = P(s, third);
   h.back = s.t + AWAY;
   h.sent++;
   h.letters[to] = (h.letters[to] ?? 0) + 1;
@@ -101,7 +101,7 @@ export type Deed = "tell" | "scheme" | "duel" | "squeeze" | "claim" | "join" | "
  */
 export function deeds(s: Realm, p: Person, w: Word): { deed: Deed; v: number }[] {
   const about = P(s, w.about), like = (q: Person) => opinion(s, p, q) / 100, d = p.drives, king = s.monarch === about.id;
-  const x = secretOf(s, w), t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined, z = P(s, thirdOf(w, x, t));
+  const t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined, z = P(s, thirdOf(s, w));
   const out: { deed: Deed; v: number }[] = [], add = (deed: Deed, v: number) => out.push({ deed, v });
   const bury = d.mercy * 0.36 + like(about) * 0.45 - d.temper * 0.12 - 0.02;
   if (w.kind === "murder" || w.kind === "lie") {
@@ -154,13 +154,18 @@ export function deeds(s: Realm, p: Person, w: Word): { deed: Deed; v: number }[]
   return out.sort((a, b) => b.v - a.v);
 }
 
-const thirdOf = (w: Word, x: Secret | undefined, t: Realm["threads"][number] | undefined): Id =>
-  w.kind === "lie" ? w.dead : x ? x.other! : t?.kind === "plot" ? t.victim : t?.kind === "claim" ? t.against : t?.kind === "affair" ? (t.a === w.about ? t.b : t.a) : t?.kind === "sway" ? t.over : w.about;
+/** The person on the other end of it: the dead, the target, the lover, the father. */
+export function thirdOf(s: Realm, w: Word): Id {
+  if (w.kind === "lie") return w.dead;
+  if ("secret" in w) return s.secrets.find((x) => x.id === w.secret)?.other ?? w.about;
+  const t = s.threads.find((q) => q.id === w.thread);
+  return t?.kind === "plot" ? t.victim : t?.kind === "claim" ? t.against : t?.kind === "affair" ? (t.a === w.about ? t.b : t.a) : t?.kind === "sway" ? t.over : w.about;
+}
 
 function act(s: Realm, p: Person, w: Word, cause: Id) {
   const about = P(s, w.about), x = secretOf(s, w), t = "thread" in w ? s.threads.find((q) => q.id === w.thread) : undefined;
   if (!alive(p) || !alive(about) || ("secret" in w && !x) || ("thread" in w && !t)) return;
-  const z = P(s, thirdOf(w, x, t)), causes = [cause, w.event];
+  const z = P(s, thirdOf(s, w)), causes = [cause, w.event];
   const all = deeds(s, p, w), pick = all.length > 1 && all[0].v - all[1].v < 0.12 && chance(s, 0.35) ? all[1] : all[0];
   switch (pick.deed) {
     case "tell":
@@ -302,7 +307,7 @@ export function tickHand(s: Realm, from: number) {
     // Rooms get searched.
     const held = ["foiled", "jail", "execute", "exile"].includes(e.type) || gone ? e.who[0] : undefined, king = s.monarch !== null ? P(s, s.monarch) : null;
     if (held !== undefined && h.letters[held] && king && held !== king.id && !["raven", "found"].includes(e.type)) {
-      const n = h.letters[held], caught = chance(s, Math.min(0.75, n * (gone && !gone.killer ? 0.12 : 0.3) * (0.6 + king.drives.guile)));
+      const n = h.letters[held], caught = chance(s, Math.min(0.75, n * (gone && gone.killer === undefined ? 0.12 : 0.3) * (0.6 + king.drives.guile)));
       if (gone || caught) delete h.letters[held];
       if (caught) {
         h.heat = clamp(h.heat + 0.22 + n * 0.08);

@@ -1,5 +1,5 @@
 import {
-  addBond, adult, ageOf, alive, bond, childrenOf, closeKin, emit, H, headOf, isParent, living, opinion, P, shiftRel, siblings, spouseOf, threadsOf,
+  addBond, adult, ageOf, alive, bond, childrenOf, closeKin, emit, H, headOf, isParent, living, P, shiftRel, siblings, spouseOf, threadsOf, fond, since, widowed,
 } from "./realm";
 import { chance, clamp, range } from "./rng";
 import { apply, say, stake } from "./acts";
@@ -21,9 +21,7 @@ export const aimOf = (s: Realm, id: Id): Aim | undefined => s.aims.find((a) => a
 export const nemesis = (s: Realm, a: Id, b: Id) => aimOf(s, a)?.foe === b && aimOf(s, b)?.foe === a;
 /** Worth an audience: near the crown, already known, or at the head of a family. */
 const matters = (s: Realm, p: Person) => p.standing !== "away" && (p.fame > 2.4 || stake(s, p.id) > 0.3 || headOf(s, p.house)?.id === p.id);
-const fond = (s: Realm, a: Person, b: Person) => opinion(s, a, b) / 100;
 const drop = (s: Realm, a: Aim) => { s.aims = s.aims.filter((x) => x !== a); };
-const lately = (s: Realm, months: number, f: (e: Happening) => boolean) => { for (let i = s.log.length - 1; i >= 0 && s.t - s.log[i].t < months; i--) if (f(s.log[i])) return true; return false; };
 
 const SAYS: Record<AimKind, string[]> = {
   crown: ["{0} has decided to wear the crown.", "{0} wants the throne, and has stopped hiding it.", "{0} has started practising the signature.", "{0} looks at {1}, and sees a chair with somebody in it."],
@@ -47,14 +45,13 @@ export function want(s: Realm, p: Person, kind: AimKind, about: Id | null, foe: 
   const a: Aim = { who: p.id, kind, about, foe, grip: clamp(grip), since: s.t, cause, tried: 0, last: s.t };
   if (from !== undefined) a.from = from;
   s.aims.push(a);
-  if (from === undefined && matters(s, p) && (kind !== "crown" || !lately(s, 96, (e) => e.type === "aim" && e.who[0] === p.id)) && !lately(s, 20, (e) => e.type === "aim" && e.who[0] === p.id)) {
+  if (from === undefined && matters(s, p) && (kind !== "crown" || !since(s, 96, (e) => e.type === "aim" && e.who[0] === p.id)) && !since(s, 20, (e) => e.type === "aim" && e.who[0] === p.id)) {
     const x = foe !== null ? P(s, foe) : null, y = kind !== "restore" && about !== null ? P(s, about) : null;
     const who = kind === "solve" || kind === "sway" ? [p, y!] : [p, ...(x ? [x] : []), ...(y ? [y] : [])];
-    const lines = SAYS[kind].filter((t) => y || !t.includes("{2}"));
-    if (lines.length && (x || kind === "solve" || kind === "sway")) {
+    if (x || kind === "solve" || kind === "sway") {
       // Most of it nobody hears about. It shows in what they do.
-      const loud = a.grip > 0.5 && (stake(s, p.id) > 0.5 || p.fame > 4.5 || (x !== null && x.id === s.monarch)) && kind !== "guard" && !lately(s, 16, (q) => q.type === "aim" && !q.quiet);
-      const e = emit(s, "aim", { who, houses: [p.house], causes, heat: loud ? 3.5 : 0.4, text: say(s, lines) });
+      const loud = a.grip > 0.5 && (stake(s, p.id) > 0.5 || p.fame > 4.5 || (x !== null && x.id === s.monarch)) && kind !== "guard" && !since(s, 16, (q) => q.type === "aim" && !q.quiet);
+      const e = emit(s, "aim", { who, houses: [p.house], causes, heat: loud ? 3.5 : 0.4, text: say(s, SAYS[kind]) });
       if (!loud) e.quiet = true;
       a.cause = e.id;
     }
@@ -72,7 +69,7 @@ export function appraise(s: Realm, e: Happening) {
   if (e.how && a.died === e.t && a.killer !== undefined) {
     const k = P(s, a.killer), sec = s.secrets.find((x) => x.kind === "murder" && x.other === a.id && x.open);
     for (const q of living(s)) {
-      if (q.id === k.id || !(closeKin(s, q, a) || (bond(s, q.id, a.id, "friend")?.str ?? 0) > 0.5 || (bond(s, q.id, a.id, "love")?.str ?? 0) > 0.4)) continue;
+      if (q.id === k.id || !(closeKin(s, q, a) || widowed(s, q, a) || (bond(s, q.id, a.id, "friend")?.str ?? 0) > 0.5 || (bond(s, q.id, a.id, "love")?.str ?? 0) > 0.4)) continue;
       const love = fond(s, q, a);
       if (love < 0.12) continue;
       if (e.secret && !sec?.known.includes(q.id)) { want(s, q, "solve", a.id, null, 0.26 + love * 0.45 + q.drives.guile * 0.15, [e.id]); continue; }
@@ -94,7 +91,6 @@ export function appraise(s: Realm, e: Happening) {
     case "jilt": hurt(a, b, 0.36); break;
     case "annul": hurt(b, a, 0.36); break;
     case "blackmail": hurt(b, a, 0.34); break;
-    case "choose": case "fooled": break;
     case "betray": hurt(b, a, 0.38); break;
     // Whoever is openly come for starts looking back.
     case "foiled": case "claim": case "rebel": case "confront": if (!e.secret) hurt(b, a, 0.4); break;
@@ -103,13 +99,13 @@ export function appraise(s: Realm, e: Happening) {
     case "whisper": case "reveal": case "confess": {
       const [k, dead] = e.type === "whisper" || e.type === "reveal" ? [b, c] : [a, b];
       if (!k || !dead || dead.killer !== k.id || !alive(k)) break;
-      for (const q of e.type === "whisper" ? [a] : living(s)) if (closeKin(s, q, dead) && q.id !== k.id && fond(s, q, dead) > 0.05) want(s, q, "avenge", dead.id, k.id, 0.5 + q.drives.temper * 0.25 - q.drives.mercy * 0.12, [e.id]);
+      for (const q of e.type === "whisper" ? [a] : living(s)) if ((closeKin(s, q, dead) || widowed(s, q, dead)) && q.id !== k.id && fond(s, q, dead) > 0.05) want(s, q, "avenge", dead.id, k.id, 0.5 + q.drives.temper * 0.25 - q.drives.mercy * 0.12, [e.id]);
       break;
     }
   }
   for (const x of e.land ?? []) {
-    const r = s.regions[x.region], old = e.type === "raid" || e.type === "decree" ? b : e.type === "revolt" ? a : null;
-    if (old && alive(old) && x.to !== null && x.to !== old.house && e.type !== "decree") want(s, old, "restore", r.id, headOf(s, x.to)?.id ?? null, 0.24 + old.drives.ambition * 0.25 + (r.heart === old.house ? 0.24 : 0) + old.drives.temper * 0.12, [e.id]);
+    const r = s.regions[x.region], old = e.type === "raid" ? b : e.type === "revolt" ? a : null;
+    if (old && alive(old) && x.to !== null && x.to !== old.house) want(s, old, "restore", r.id, headOf(s, x.to)?.id ?? null, 0.24 + old.drives.ambition * 0.25 + (r.heart === old.house ? 0.24 : 0) + old.drives.temper * 0.12, [e.id]);
   }
 }
 
@@ -189,7 +185,7 @@ export function bequeathAim(s: Realm, p: Person, cause: Id) {
   if (!a) return;
   drop(s, a);
   if (a.grip < 0.34 || a.kind === "wed" || a.kind === "solve" || a.kind === "sway" || (a.foe !== null && !alive(P(s, a.foe)))) return;
-  const next = living(s).filter((q) => q.id !== a.foe && q.id !== a.about && ageOf(s, q) >= 13 && (closeKin(s, q, p) || (bond(s, q.id, p.id, "friend")?.str ?? 0) > 0.5) && (!aimOf(s, q.id) || aimOf(s, q.id)!.grip < 0.5) && q.standing !== "cloister" && q.standing !== "away" && spouseOf(s, q)?.id !== a.foe)
+  const next = living(s).filter((q) => q.id !== a.foe && q.id !== a.about && ageOf(s, q) >= 13 && (closeKin(s, q, p) || widowed(s, q, p) || (bond(s, q.id, p.id, "friend")?.str ?? 0) > 0.5) && (!aimOf(s, q.id) || aimOf(s, q.id)!.grip < 0.5) && q.standing !== "cloister" && q.standing !== "away" && spouseOf(s, q)?.id !== a.foe)
     .map((q) => ({ q, v: fond(s, q, p) * 0.7 + (a.kind === "crown" ? q.drives.ambition : q.drives.temper * 0.5 + q.drives.valour * 0.5) * 0.5 + (isParent(p, q) ? 0.12 : 0) })).sort((x, y) => y.v - x.v)[0];
   if (!next || next.v < 0.42 || next.q.id === s.monarch && a.kind === "crown") return;
   const q = next.q, foe = a.foe !== null ? P(s, a.foe) : null;
@@ -241,14 +237,12 @@ export function pursuits(s: Realm, add: Add) {
   for (const a of s.aims) {
     const x = P(s, a.who), y = a.foe !== null ? P(s, a.foe) : null, z = a.kind !== "restore" && a.about !== null ? P(s, a.about) : null;
     if (!here(x)) continue;
-    const mark = () => { a.tried++; a.last = s.t; };
-
     // Nobody does this alone if they can help it.
-    if (a.grip > 0.4 && a.kind !== "solve" && a.kind !== "wed" && a.kind !== "sway" && y && !lately(s, 54, (e) => e.type === "ally" && e.who[1] === x.id)) {
+    if (a.grip > 0.4 && a.kind !== "solve" && a.kind !== "wed" && a.kind !== "sway" && y && !since(s, 54, (e) => e.type === "ally" && e.who[1] === x.id)) {
       const q = living(s).filter((p) => here(p) && p.id !== x.id && p.id !== y.id && p.id !== king && !closeKin(s, p, y) && (!aimOf(s, p.id) || aimOf(s, p.id)!.foe === y.id || aimOf(s, p.id)!.grip < 0.36) && (bond(s, p.id, x.id, "friend")?.str ?? 0) < 0.7)
         .map((p) => ({ p, v: fond(s, p, x) - fond(s, p, y) * 0.8 + (aimOf(s, p.id)?.foe === y.id ? 0.35 : 0) })).sort((p, r) => r.v - p.v)[0];
       if (q && q.v > 0.34) add("ally", [q.p, x, y], 0.14 + q.v * 0.35 + x.drives.charm * 0.15, 3.6, [a.cause, aimOf(s, q.p.id)?.cause], () => {
-        mark();
+        a.tried++; a.last = s.t;
         const same = aimOf(s, q.p.id)?.foe === y.id;
         const e = emit(s, "ally", { who: [q.p, x, y], houses: [q.p.house, x.house], causes: [a.cause, aimOf(s, q.p.id)?.cause], heat: 3.6, text: same ? say(s, ["{0} and {1} find out they hate the same person: {2}.", "{0} has a quarrel with {2} too. {1} pours the wine."]) : a.kind === "crown" ? say(s, ["{0} would rather have {1} on the throne, and says so.", "{0} is {1}'s friend first, and {2}'s subject second."]) : say(s, ["{0} takes {1}'s side against {2}.", "{0} tells {1}: whatever happens with {2}, count me in."]) });
         for (const [m, n] of [[q.p, x], [x, q.p]]) addBond(s, m.id, n.id, "friend", 0.55, e.id);
@@ -260,10 +254,9 @@ export function pursuits(s: Realm, add: Add) {
     }
 
     // Saying it to their face.
-    if (here(y) && !war && (a.kind === "avenge" || a.kind === "ruin" || a.kind === "restore" || a.kind === "guard") && !lately(s, 70, (e) => e.type === "confront" && e.who[0] === x.id && e.who[1] === y.id)) {
+    if (here(y) && !war && (a.kind === "avenge" || a.kind === "ruin" || a.kind === "restore" || a.kind === "guard") && !since(s, 70, (e) => e.type === "confront" && e.who[0] === x.id && e.who[1] === y.id)) {
       const land = a.kind === "restore" ? s.regions[a.about!] : null;
       add("confront", [x, y], 0.1 + x.drives.valour * 0.32 + x.honour * 0.16 + a.grip * 0.2 - x.drives.guile * 0.22, 5, [a.cause], () => {
-        mark();
         const e = emit(s, "confront", { who: z && z.id !== x.id ? [x, y, z] : [x, y], houses: [x.house, y.house], causes: [a.cause], heat: 5, text: land ? say(s, [`{0} asks {1} for ${r$(land)} back, in front of everyone.`]) : a.kind === "avenge" && z ? say(s, ["{0} says it to {1}'s face: you killed {2}.", "{0} stops the music, and asks {1} about {2}."]) : a.kind === "guard" && z ? "{0} tells {1} to stay away from {2}." : say(s, ["{0} tells {1}, in front of everyone, exactly what {he0} thinks.", "{0} asks {1} to step outside and explain."]) });
         const sorry = y.drives.mercy * 0.5 + y.honour * 0.34 + y.drives.faith * 0.16 + fond(s, y, x) * 0.5 - y.drives.temper * 0.3 - y.drives.ambition * 0.12 + range(s, -0.15, 0.15);
         if (sorry > 0.42 && !(a.kind === "avenge" && x.drives.temper > 0.72)) {
@@ -295,10 +288,9 @@ export function pursuits(s: Realm, add: Add) {
     // Somebody died, and somebody knows why.
     if (a.kind === "solve" && z) {
       const sec = s.secrets.find((q) => q.kind === "murder" && q.other === z.id && q.open), k = sec ? P(s, sec.subject) : null;
-      if (!sec || !k || lately(s, 14, (e) => (e.type === "inquire" || e.type === "suspect") && e.who[0] === x.id)) continue;
+      if (!sec || !k || since(s, 14, (e) => (e.type === "inquire" || e.type === "suspect") && e.who[0] === x.id)) continue;
       const seen = sec.hunch?.[x.id] ?? 0;
       if (seen < 1) add("inquire", [x, z], 0.2 + x.drives.guile * 0.3 + a.grip * 0.25, 3.4, [a.cause], () => {
-        mark();
         (sec.hunch ??= {})[x.id] = clamp(seen + 0.25 + x.drives.guile * 0.4);
         emit(s, "inquire", { who: [x, z], causes: [a.cause], heat: 3.4, text: say(s, ["{0} asks the servants about {1}'s last night.", "{0} counts the cups from {1}'s last supper. There is one too many.", "{0} pays the doctor twice to say how {1} died."]) });
       });
