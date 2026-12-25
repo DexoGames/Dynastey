@@ -17,11 +17,20 @@
 .square { width: 36px; height: 36px; display: grid; place-items: center; border: 2px solid var(--line-on-black); color: var(--bone-dim); }
 .square:hover { color: var(--bone); border-color: var(--bone); }
 .square.on { background: var(--bone); color: var(--ink); border-color: var(--bone); }
+/* What the account module draws, dressed as on the other dexo.games sites. */
+.account:not([hidden]) { display: flex; }
+.account button { min-height: 36px; padding: 0 8px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--bone); }
+.account button:hover { color: var(--accent-light); }
+/* A chosen username keeps its own capitals. */
+.account button[data-in="yes"] { text-transform: none; letter-spacing: 0; }
+.speed .cycle, .cta svg { display: none; }
 .cta {
     height: 36px; padding: 0 16px; background: var(--accent); border: 2px solid var(--accent); color: #fff; font-weight: 700; font-size: 0.72rem;
     text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; transition: background 0.2s ease, color 0.2s ease, border-color 0.8s ease;
 }
 .cta:hover { background: transparent; color: var(--accent-light); }
+/* Just the picture, so a long username cannot push the rest out. */
+@media (max-width: 1040px) { .account button span { display: none; } }
 @media (max-width: 900px) {
     .nav { grid-template-columns: auto 1fr auto; padding: 0 10px; gap: 10px; }
     .brand { font-size: 0.98rem; }
@@ -30,6 +39,19 @@
     .tools { gap: 6px; }
     .speed button { min-width: 30px; padding: 0 5px; }
     .cta { padding: 0 10px; font-size: 0.62rem; }
+    .account button { padding: 0 5px; }
     .square { display: none; }
+    .books { display: grid; }
 }
-@media (max-width: 420px) { .cta { font-size: 0.58rem; padding: 0 7px; } .speed button { min-width: 27px; font-size: 0.66rem; } }
+@media (max-width: 520px) {
+    .nav { padding: 0 8px; gap: 7px; }
+    .brand { font-size: 0.82rem; }
+    .date b { font-size: 1.05rem; min-width: 0; }
+    .tools { gap: 5px; }
+    .cta { width: 32px; height: 34px; padding: 0; display: grid; place-items: center; }
+    .cta span, .speed .each { display: none; }
+    .cta svg { display: block; }
+    .speed .cycle { display: grid; }
+    .square { width: 32px; height: 34px; }
+    .speed button { height: 30px; min-width: 30px; padding: 0 3px; font-size: 0.68rem; }
+}

@@ -4,7 +4,7 @@ import { H, P, called, threadsOf, yearOf } from "../sim/realm";
 import { words } from "../sim/meddle";
 import type { Happening, Id, Realm, Word } from "../sim/types";
 import { isScene } from "../player";
-import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
+import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield, Worn } from "./bits";
 import s from "./Scene.module.css";
 
 interface Props { realm: Realm; holder: Id | null; event: Happening | null; secs: number; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean; onWrite?: (w: Word) => void }
@@ -67,16 +67,17 @@ function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e
     );
   }
   if ((e.type === "coronation" || e.type === "founding") && A) {
-    const h = H(realm, A.house);
+    // Under the name they are crowned with, whatever they do later in the month.
+    const h = H(realm, e.houses[0]);
     return (
       <article className={cx(s.card, s.crowned)} style={tint}>
         <div className={s.rays} aria-hidden="true" />
-        <Portrait realm={realm} id={A.id} size={104} expr="glad" crown />
+        <Worn.Provider value={null}><Portrait realm={realm} id={A.id} size={104} expr="glad" crown /></Worn.Provider>
         <div className={s.body}>
           <h2>{e.type === "founding" ? realm.name : called(A)}</h2>
           {line}
         </div>
-        <Shield house={h} size={64} />
+        <span className={s.swap}><Shield house={h} size={64} />{e.type === "coronation" && e.houses.length > 1 && <span className={s.shed}><Shield house={H(realm, e.houses[1])} size={64} /></span>}</span>
       </article>
     );
   }

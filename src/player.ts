@@ -1,4 +1,4 @@
-import { createRealm, step } from "./sim/sim";
+import { createRealm, fork, step } from "./sim/sim";
 import { P, threadsOf } from "./sim/realm";
 import { crownOver, schisms } from "./sim/land";
 import { isFree, powers } from "./sim/lords";
@@ -6,6 +6,7 @@ import type { Happening, Id, Question, Realm, Word } from "./sim/types";
 import { bet, betOn, hear, lapse, same, till, type Settled } from "./sim/bets";
 import { callHome, give, hand, tell, words } from "./sim/meddle";
 import { Bookie } from "./bookie";
+import { store, type Game } from "./shelf";
 import type { Stage } from "./stage/stage";
 
 /**
@@ -16,6 +17,8 @@ import type { Stage } from "./stage/stage";
 export const SPEEDS = [1, 3, 8] as const;
 export const SPAN = 250 * 12;
 const MONTH = 0.15;
+/** Years before a realm is worth keeping, and seconds between one save and the next. */
+const KEEP = 10, EVERY = 5;
 
 /** How long a beat deserves, in seconds at normal speed. */
 export function beat(e: Happening): number {
@@ -30,6 +33,9 @@ export const isScene = (e: Happening) => e.heat >= 6.4 || !!e.title || royalWedd
 export interface Lord { who: Id; house: Id; rank: "duke" | "lord"; to: Id | null }
 /** Anything that changes who counts for something. */
 const POWER = new Set<Happening["type"]>(["secede", "kneel", "defect", "coronation", "inherit", "unbound", "duke", "cadet", "newhouse", "unite", "warend"]);
+
+/** Anything else that gives people another name. */
+const NAMING = new Set<Happening["type"]>(["cadet", "unite", "inherit", "owned", "reveal"]);
 
 /** A question going round the court, for as long as it is worth asking. `who` is everybody it could be, and `now` is whoever has taken over from them since. */
 export interface Asking { q: Question; who: Id[]; now: Id[]; t: number; hushed?: boolean }
@@ -68,11 +74,16 @@ export class Player {
   private last = 0;
   private subs = new Set<() => void>();
 
-  constructor(seed: number) {
-    this.realm = createRealm(seed);
-    hand(this.realm);
-    this.queue = [...this.realm.log];
-    this.left = 1.8;
+  /** Which saved game this is. The same realm can be played twice, and go differently. */
+  id = Date.now();
+  private savedAt = 0;
+  private savedT = -1;
+  /** The browser would not take the last save. */
+  unsaved = false;
+
+  constructor(start: number | Game) {
+    this.realm = typeof start === "number" ? createRealm(start) : start.realm;
+    if (typeof start === "number") this.fresh(); else this.recall(start);
     this.redraw();
   }
   get hand() { return hand(this.realm); }
@@ -162,32 +173,68 @@ export class Player {
   snapshot = () => this.version;
   private changed() { this.version++; for (const f of this.subs) f(); }
 
-  start() { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); }
-  stop() { cancelAnimationFrame(this.raf); }
+  start() { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); document.addEventListener("visibilitychange", this.away); }
+  stop() { cancelAnimationFrame(this.raf); document.removeEventListener("visibilitychange", this.away); }
   attach(stage: Stage) { this.stage = stage; stage.load(this.realm); this.recrown(); }
 
-  reseed(seed: number) {
-    this.realm = createRealm(seed);
-    hand(this.realm);
-    this.queue = [...this.realm.log];
-    this.told = [];
-    this.heard.clear();
+  reseed(seed: number) { this.begin(createRealm(seed), null); }
+  /** Take a saved game down from the shelf, exactly where it was left. */
+  resume(g: Game) { this.begin(g.realm, g); }
+
+  private begin(realm: Realm, g: Game | null) {
+    this.save();
+    this.realm = realm;
+    this.queue = [];
     this.wishes = [];
-    this.blame.clear();
-    this.asking = [];
     this.settled = [];
     this.sending = 0;
-    this.tag();
     this.bookie.reset();
-    this.redraw();
     this.now = null;
-    this.left = 1.8;
     this.month = 0;
-    this.done = this.endless = this.paused = false;
-    this.stage?.load(this.realm);
+    this.done = this.endless = this.paused = this.held = false;
+    if (g) this.recall(g); else this.fresh();
+    this.tag();
+    this.redraw();
+    this.stage?.load(realm);
     this.recrown();
     this.changed();
   }
+  private fresh() {
+    hand(this.realm);
+    this.id = Date.now();
+    this.savedT = -1;
+    this.queue = [...this.realm.log];
+    this.told = [];
+    this.heard.clear();
+    this.blame.clear();
+    this.asking = [];
+    this.left = 1.8;
+  }
+  private recall(g: Game) {
+    this.id = g.id;
+    this.savedT = g.realm.t;
+    // Games are only saved once everything that has happened has been said.
+    this.told = g.realm.log.filter((e) => !e.quiet);
+    this.heard = new Set(this.told.map((e) => e.id));
+    this.blame = new Map(g.blame);
+    this.asking = g.asking;
+    this.left = 0;
+    this.done = g.realm.t >= SPAN;
+    this.bookie.askWar(g.realm);
+  }
+
+  // ---- saving. It happens by itself, whenever there is nothing left to say.
+  save() {
+    if (this.queue.length || this.now || this.wishes.length || this.realm.t < KEEP * 12) return;
+    this.savedAt = performance.now();
+    this.savedT = this.realm.t;
+    const id = this.id;
+    // Copied now, because the realm will have moved on by the time the browser gets round to it.
+    void store(structuredClone({ id, realm: this.realm, blame: [...this.blame], asking: this.asking })).then((ok) => { if (id === this.id && this.unsaved === ok) { this.unsaved = !ok; this.changed(); } });
+  }
+  /** Leaving the page is the last chance. */
+  private away = () => { if (document.hidden && this.realm.t !== this.savedT) this.save(); };
+
   setSpeed(n: number) { this.speed = n; this.paused = this.held = false; this.changed(); }
   toggle() { this.paused = !this.paused; this.held = false; this.changed(); }
   skip() { this.left = 0; if (this.paused) this.toggle(); }
@@ -197,7 +244,8 @@ export class Player {
     this.raf = requestAnimationFrame(this.tick);
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;
-    if (this.paused || this.done || !this.stage) return;
+    // Nor while they are busy with the account panel.
+    if (this.paused || this.done || !this.stage || document.querySelector("dialog[open]")) return;
     if (this.left > 0) {
       this.left -= dt * this.speed;
       if (this.left > 0) return;
@@ -213,8 +261,10 @@ export class Player {
 
   private advance() {
     const s = this.realm, st = this.stage!;
-    if (s.t >= SPAN && !this.endless) { this.done = true; this.changed(); return; }
-    const all = step(s);
+    if (s.t >= SPAN && !this.endless) { this.done = true; this.save(); this.changed(); return; }
+    if (performance.now() - this.savedAt > EVERY * 1000) this.save();
+    const were = s.people.map((p) => p.house), all = step(s);
+    if (all.some((e) => !e.quiet)) were.forEach((h, id) => { if (P(s, id).house !== h) st.worn.set(id, h); });
     this.stageUp(all);
     if (!this.queue.length) { this.redraw(); this.cash(lapse(s)); }
     if (this.queue.length || s.t % 6 === 0) st.sync();
@@ -257,6 +307,8 @@ export class Player {
     for (const id of [...st.undead]) if (e.who[0] === id && e.how) st.undead.delete(id);
     for (const t of s.threads) if (t.cause === e.id) st.hiddenThreads.delete(t.id);
     for (const x of e.land ?? []) this.land[x.region] = x.to;
+    // A coronation waits for the crown to land.
+    if (NAMING.has(e.type)) for (const h of e.houses) st.rename(h);
     if (POWER.has(e.type)) this.recrown();
     if (e.type === "founding") st.fx.bump(5);
     st.sync();
@@ -275,6 +327,7 @@ export class Player {
     st.before.clear();
     st.undead.clear();
     st.hiddenThreads.clear();
+    st.worn.clear();
     if (s.monarch !== null && st.crown.mode !== "fly") { st.crown.mode = "on"; st.crown.holder = s.monarch; }
     st.sync();
     // Anything that ended without a word.
@@ -287,5 +340,7 @@ export class Player {
   get contested(): boolean { return this.realm.monarch === null && threadsOf(this.realm, "war").length > 0; }
   byWho(id: Id) { return this.told.filter((e) => e.who.includes(id)); }
 }
+/** A game saved by an older version might be missing something. Better to find out before it is on the table. */
+export function playable(g: Game): boolean { try { step(fork(g.realm)); return true; } catch { return false; } }
 export const seedFromHash = () => { const n = parseInt(location.hash.slice(1), 36); return Number.isFinite(n) && n > 0 ? n % 2147483647 : 0; };
 export const newSeed = () => 1 + Math.floor(Math.random() * 60466175);

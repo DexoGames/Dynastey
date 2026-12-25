@@ -24,6 +24,9 @@
 .crowned > *:not(.rays) { position: relative; }
 .crowned h2 { font-size: clamp(1.7rem, 4.6vw, 3rem); text-shadow: 3px 3px 0 var(--cd); }
 .crowned .line [role], .crowned .line b { color: #fff !important; }
+/* The name they gave up, falling off the one they took. */
+.swap { flex-shrink: 0; display: grid; }
+.shed { position: absolute; inset: 0; animation: shed 0.9s 0.9s cubic-bezier(0.5, 0, 0.8, 0.6) both; transform-origin: 20% 100%; }
 .rays { position: absolute; width: 1200px; height: 1200px; left: 76px; top: 50%; margin: -600px 0 0 -600px; background: repeating-conic-gradient(var(--cd) 0 9deg, transparent 9deg 18deg); opacity: 0.45; animation: spin 40s linear infinite; }
 
 /* A reign ends: name struck through as you read it. */
@@ -100,6 +103,7 @@
 @keyframes fromL { from { transform: translateX(-110%); } }
 @keyframes fromR { from { transform: translateX(110%); } }
 @keyframes topple { 40% { rotate: -5deg; } to { rotate: 14deg; translate: 0 6px; filter: grayscale(1) brightness(0.7); } }
+@keyframes shed { 35% { rotate: 14deg; translate: 0 0; opacity: 1; } to { rotate: 60deg; translate: 26px 130px; opacity: 0; } }
 @keyframes sicken { 50% { transform: skewX(-5deg) scale(1.02); } }
 
 @media (max-width: 700px) {
@@ -107,7 +111,7 @@
     .dock { bottom: 12px; padding: 0 10px; }
     .card { gap: 12px; padding: 13px 14px; }
     .line, .sub p { font-size: 0.78rem; }
-    .crowned > canvas, .scandal .cast, .years { display: none; }
+    .crowned > .swap, .scandal .cast, .years { display: none; }
     .versus, .wed { padding: 0; }
     .wed { padding: 30px 14px 12px; }
     .side { padding: 22px 8px 8px; gap: 5px; }

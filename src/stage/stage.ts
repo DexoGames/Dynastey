@@ -51,6 +51,8 @@ export class Stage {
   /** Already dead in the record, but the audience has not been told. */
   undead = new Set<Id>();
   hiddenThreads = new Set<Id>();
+  /** Whose name people still wear, until it has been announced that they changed it. */
+  worn = new Map<Id, Id>();
   line: Id[] = [];
   private pairs = new Map<string, Couple>();
   fertile = new Set<Id>();
@@ -137,6 +139,8 @@ export class Stage {
     this.unborn.clear();
     this.undead.clear();
     this.hiddenThreads.clear();
+    this.worn.clear();
+    this.behind = false;
     this.fx.clear();
     this.month = r.t;
     this.selected = this.house = null;
@@ -225,6 +229,11 @@ export class Stage {
       if (p.mother !== null) mark(p.mother);
     };
     for (const p of s.people) if (alive(p)) mark(p.id);
+  }
+  houseOf(p: Person): Id { return this.worn.get(p.id) ?? p.house; }
+  /** Everybody who has just taken this name changes colour, now that it is known. */
+  rename(h: Id) {
+    for (const id of [...this.worn.keys()]) if (P(this.realm!, id).house === h) { this.worn.delete(id); this.flash(id, HOUSE_COLOURS[H(this.realm!, h).color].light); }
   }
   /** A house whose only members are still unannounced should not show its crest early. */
   private house0Hidden(id: Id) {
@@ -696,8 +705,8 @@ export class Stage {
       if (!pts) continue;
       const n = this.nodes.get(b.child)!, p = P(s, b.child);
       const live = this.fertile.has(b.child);
-      const hc = HOUSE_COLOURS[H(s, p.house).color];
-      const focus = this.house === null || p.house === this.house;
+      const hc = HOUSE_COLOURS[H(s, this.houseOf(p)).color];
+      const focus = this.house === null || this.houseOf(p) === this.house;
       const mine = eye !== null && (b.child === eye || b.from === eye || b.other === eye);
       const col = mix(hc.main, mix("#b3aa98", "#4b423c", dark), live ? 0 : 0.8);
       drawn.push({ b, pts, col, w: b.far ? (mine ? 3.4 : 2) : live ? 5 : 3, k: this.grown.get(b.child) ?? 0, a: n.alpha * (b.far ? (mine ? 1 : 0.34) : eye !== null && !mine ? 0.42 : 1) * (focus ? 1 : 0.22) });
@@ -736,7 +745,7 @@ export class Stage {
           c.stroke();
         }
       }
-      const own = H(s, p.house);
+      const own = H(s, this.houseOf(p));
       if (own.founder === p.id && !d.b.far && d.k >= 1 && this.crown.holder !== p.id) this.pin(c, own.id, d.pts[d.pts.length - 1].x, d.pts[d.pts.length - 1].y - 17);
       if (d.k < 1) { const q = this.along(d.pts, d.k); c.fillStyle = CREAM; c.beginPath(); c.arc(q.x, q.y, 5, 0, 6.283); c.fill(); }
     }
@@ -777,7 +786,7 @@ export class Stage {
       const k = this.tied.get(u.id) ?? 1, cut = this.frayed.get(u.id) ?? 0, knot = this.knot(cp);
       const p = this.cord(cp, 0)!, q = this.cord(cp, 1)!, len = Math.abs(q.x - p.x);
       const over = u.end !== null && (cut > 0 || (u.endHow === "death" && !this.undead.has(u.a) && !this.undead.has(u.b)));
-      const cols = [a, b].map((n) => mix(HOUSE_COLOURS[H(s, P(s, n.id).house).color].main, mix("#a79d8a", "#5a4f47", dark), over ? 0.7 : 0));
+      const cols = [a, b].map((n) => mix(HOUSE_COLOURS[H(s, this.houseOf(P(s, n.id))).color].main, mix("#a79d8a", "#5a4f47", dark), over ? 0.7 : 0));
       const amp = 4.6 + (1 - u.love) * 2.4, turns = Math.max(2, Math.round((len / 38) * (0.7 + u.love)));
       // The knot belongs to the children. The tear is always on the far side of it.
       const at = knot ? clamp((knot.x - p.x) / (q.x - p.x || 1)) : 0.5, tear = at < 0.6 ? at + (1 - at) * 0.5 : at * 0.5, gap = cut * Math.min(0.2, 13 / Math.max(1, len));
@@ -851,7 +860,8 @@ export class Stage {
     const s = this.realm!;
     const dress: Dress = p.standing === "cloister" ? "cloister" : this.rivals.has(p.id) || this.crown.holder === p.id && this.crown.mode !== "float" || (p.crowned !== null && p.id === this.crown.holder) ? "royal"
       : p.returned !== undefined && s.t - p.returned < 60 ? "stranger" : this.line[0] === p.id && p.died === null ? "heir" : "noble";
-    return { genes: p.genes, sex: p.sex, age: ageOf(s, p), colour: HOUSE_COLOURS[H(s, p.house).color], pattern: H(s, p.house).pattern, expr, dress, scar: p.scar, seed: p.id };
+    const h = H(s, this.houseOf(p));
+    return { genes: p.genes, sex: p.sex, age: ageOf(s, p), colour: HOUSE_COLOURS[h.color], pattern: h.pattern, expr, dress, scar: p.scar, seed: p.id };
   }
   private sprite(f: Face, id: Id): HTMLCanvasElement {
     const bucket = f.age < 3 ? 0 : f.age < 16 ? 1 + Math.floor(f.age / 3) : f.age < 48 ? 9 : 10 + Math.floor((f.age - 48) / 4);
@@ -923,7 +933,7 @@ export class Stage {
     const size = king ? 80 : FACE;
     const bob = this.fx.calm || gone ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3;
     c.save();
-    const focus = this.house === null || p.house === this.house;
+    const focus = this.house === null || this.houseOf(p) === this.house;
     c.globalAlpha = n.alpha * (focus ? 1 : 0.25) * (1 - n.stone * 0.22) * this.clear(n, 40);
     c.translate(n.x, n.y + bob);
     c.rotate(n.rot);

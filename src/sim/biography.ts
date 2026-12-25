@@ -104,7 +104,8 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
     if (at < 2 && x && AGAINST.has(e.type) && e.who.indexOf(x.id) < 2) foes.set(x.id, [...(foes.get(x.id) ?? []), e]);
     if (e.type === "coronation" || e.type === "founding") {
       const how = e.causes.map((c) => s.log[c]?.type), age = Math.floor((e.t - me.born) / 12);
-      add(e, 9, "crown", how.includes("warend") ? "Won the crown in a war" : age < 16 ? `Crowned at ${age}` : "Took the crown");
+      const name = e.houses.length > 1 ? `, and the name ${h$(s, e.houses[0])}` : "";
+      add(e, 9, "crown", how.includes("warend") ? "Won the crown in a war" : age < 16 ? `${name ? "Given the crown" : "Crowned"} at ${age}${name}` : `Took the crown${name}`);
       continue;
     }
     if (e.type === "wedding" && at < 2) { if (x) wed.push({ e, x }); continue; }

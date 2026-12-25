@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createRealm, fork, step } from "../src/sim/sim";
 import { ageOf, called, DRIVES, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
 import { crownOver, holdings, schisms } from "../src/sim/land";
+import { unzip, zip } from "../src/account/zip";
 import { biography } from "../src/sim/biography";
+import { annals } from "../src/sim/annals";
 import { appraise } from "../src/sim/aims";
 import { Bookie } from "../src/bookie";
 import { amounts, bet, hear, lapse, pays } from "../src/sim/bets";
@@ -16,6 +18,7 @@ import type { Realm, Word } from "../src/sim/types";
 
 const run = (seed: number, months: number) => { const r = createRealm(seed); while (r.t < months) step(r); return r; };
 const facts = (r: Realm) => JSON.stringify([r.log, r.people, r.reigns, r.houses, r.regions]);
+const realms = Array.from({ length: 25 }, (_, i) => run(1000 + i * 17, 3000));
 
 describe("the realm", () => {
   it("tells the same story twice from the same seed", () => {
@@ -39,7 +42,6 @@ describe("the realm", () => {
 });
 
 describe("two and a half centuries, many times over", () => {
-  const realms = Array.from({ length: 25 }, (_, i) => run(1000 + i * 17, 3000));
 
   it("never empties the palace", () => {
     for (const r of realms) {
@@ -445,6 +447,50 @@ describe("the tree", () => {
         for (const s of xs) expect(Number.isFinite(s.x + s.y)).toBe(true);
         for (let i = 0; i < xs.length; i++) for (let j = 0; j < i; j++) expect(Math.abs(xs[i].x - xs[j].x) > 40 || Math.abs(xs[i].y - xs[j].y) > 60).toBe(true);
       }
+    }
+  });
+});
+
+describe("an account", () => {
+  it("gives a realm back exactly as it was, in a size it has room for", async () => {
+    const a = run(9, 3000), s = await zip(a), b = await unzip<Realm>(s);
+    expect(s.length).toBeLessThan(300000);
+    while (a.t < 3200) { step(a); step(b); }
+    expect(facts(b)).toBe(facts(a));
+  });
+});
+
+describe("names and the crown", () => {
+  it("never changes a monarch's house while they are wearing the crown", () => {
+    // In the first three, a parent used to walk out and take the monarch along.
+    for (const seed of [39595, 47514, 316760, 7]) {
+      const r = createRealm(seed);
+      while (r.t < 2400) { step(r); if (r.monarch !== null) expect(r.reigns[r.reigns.length - 1].house).toBe(P(r, r.monarch).house); }
+    }
+  });
+  it("says so whenever somebody changes house to be crowned", () => {
+    let n = 0;
+    for (const seed of [31676, 47514, 63352]) {
+      const r = createRealm(seed);
+      while (r.t < 3000) {
+        const was = r.people.map((p) => p.house);
+        for (const e of step(r)) if (e.type === "coronation" && e.who[0] in was && was[e.who[0]] !== e.houses[0]) { n++; expect(e.houses[1]).toBe(was[e.who[0]]); for (const h of e.houses) expect(e.text).toContain(`[h${h}|`); }
+      }
+    }
+    expect(n).toBeGreaterThan(5);
+  });
+});
+
+describe("house histories", () => {
+  it("can tell the story of every house, without gaps", () => {
+    for (const r of realms) for (const h of r.houses) {
+      const a = annals(r, h.id), end = h.fallen ?? r.t;
+      expect(a.story).toMatch(/^\S.*\.$/);
+      expect(a.story).not.toMatch(/undefined|null|NaN|\.\./);
+      for (const e of a.marks) { expect(e.t).toBeGreaterThanOrEqual(h.founded); expect(e.t).toBeLessThanOrEqual(end); expect(e.quiet).toBeFalsy(); }
+      if (end > h.founded + 1) expect(a.heads.length).toBeGreaterThan(0);
+      for (const x of a.heads) expect(x.to).toBeGreaterThanOrEqual(x.from);
+      expect(Math.abs(h.land.length - (end - h.founded) / 12)).toBeLessThanOrEqual(1);
     }
   });
 });

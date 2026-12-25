@@ -13,6 +13,8 @@ export const houseColour = (h: House) => HOUSE_COLOURS[h.color];
 
 /** Dead, but nobody has been told yet. */
 export const Unsaid = createContext<Set<Id> | null>(null);
+/** Whose name people are still wearing, for the same reason. */
+export const Worn = createContext<Map<Id, Id> | null>(null);
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return <svg className={s.icon} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} fill="currentColor" /></svg>;
@@ -33,7 +35,7 @@ function useCanvas(size: number, h: number, key: string, draw: (c: CanvasRenderi
 }
 
 export function Portrait({ realm, id, size = 40, expr, crown, rank, label, onPick, title = true }: { realm: Realm; id: Id; size?: number; expr?: Expr; crown?: boolean; rank?: "duke" | "lord"; label?: string; onPick?: (id: Id) => void; title?: boolean }) {
-  const p = P(realm, id), h = H(realm, p.house), unsaid = useContext(Unsaid);
+  const p = P(realm, id), h = H(realm, useContext(Worn)?.get(id) ?? p.house), unsaid = useContext(Unsaid);
   const e: Expr = expr ?? (p.died !== null && !unsaid?.has(id) ? "dead" : "calm");
   const age = ageOf(realm, p);
   const key = [realm.seed, id, e, crown, h.color, age < 4 ? -Math.floor(age) : Math.floor(age / 4), p.scar, p.standing, p.returned].join();
@@ -74,8 +76,14 @@ export function Shield({ house, size = 40 }: { house: House; size?: number }) {
   return <canvas ref={ref} style={{ width: size, height: h, display: "block" }} aria-hidden="true" />;
 }
 
+/** A shield that opens the history of its house. */
+export function Crest({ realm, id, size, onHouse }: { realm: Realm; id: Id; size: number; onHouse: (id: Id) => void }) {
+  const h = H(realm, id);
+  return <button className={s.crest} onClick={() => onHouse(id)} aria-label={h.name} title={h.name}><Shield house={h} size={size} /></button>;
+}
+
 /** Renders [p12|Name] and [h3|Name] as links in their house's colours. [r5|Name] is a place. */
-export function Prose({ realm, text, onPick, dark = true }: { realm: Realm; text: string; onPick?: (id: Id) => void; dark?: boolean }) {
+export function Prose({ realm, text, onPick, onHouse, dark = true }: { realm: Realm; text: string; onPick?: (id: Id) => void; onHouse?: (id: Id) => void; dark?: boolean }) {
   const parts = text.split(/(\[[phr]\d+\|[^\]]+\])/g);
   return (
     <>
@@ -85,8 +93,9 @@ export function Prose({ realm, text, onPick, dark = true }: { realm: Realm; text
         if (m[1] === "r") return <b key={i} className={s.name}>{m[3]}</b>;
         const id = +m[2], c = m[1] === "p" ? colourOf(realm, id) : houseColour(H(realm, id));
         const style: CSSProperties = { color: dark ? mix(c.light, "#ffffff", 0.18) : c.dark };
-        return m[1] === "p" && onPick
-          ? <span key={i} role="button" tabIndex={0} className={s.ref} style={style} onClick={(e) => { e.stopPropagation(); onPick(id); }} onKeyDown={(e) => { if (e.key === "Enter") onPick(id); }}>{m[3]}</span>
+        const go = m[1] === "p" ? onPick : onHouse;
+        return go
+          ? <span key={i} role="button" tabIndex={0} className={s.ref} style={style} onClick={(e) => { e.stopPropagation(); go(id); }} onKeyDown={(e) => { if (e.key === "Enter") go(id); }}>{m[3]}</span>
           : <b key={i} className={s.name} style={style}>{m[3]}</b>;
       })}
     </>

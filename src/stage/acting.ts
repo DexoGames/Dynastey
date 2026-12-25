@@ -178,6 +178,7 @@ export function perform(st: Stage, e: Happening, secs: number) {
       const dur = Math.min(1.25, secs * 0.45);
       st.sendCrown(a, dur, () => {
         const p = st.pos(a);
+        st.rename(e.houses[0]);
         fx.bump(11); st.pop(a, -7); st.kick(a, 0, 260); st.mood.gold = 1; st.flash(a, GOLD); st.emote(a, "glad", 4);
         fx.ring(p.x, p.y, GOLD, 130, 0, 9); 
         confetti(p, [GOLD, "#fff3c4", col(a).main, col(a).light], 40);

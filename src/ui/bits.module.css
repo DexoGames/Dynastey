@@ -9,3 +9,5 @@ button.face:focus-visible { outline: 2px solid var(--accent-light); }
 .ref { font-weight: 700; cursor: pointer; }
 .ref:hover { text-decoration: underline; text-underline-offset: 3px; }
 .name { font-weight: 700; }
+.crest { display: block; flex-shrink: 0; transition: transform 0.15s ease; }
+.crest:hover { transform: translateY(-2px); }

@@ -143,7 +143,8 @@ export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person
   // Half what they were raised in, half who they are.
   for (const k of DRIVES) h.ways[k] = (H(s, old).ways[k] + x.drives[k]) / 2;
   x.house = h.id;
-  for (const c of s.people) if (alive(c) && isParent(x, c) && !unionOf(s, c) && c.house === old) c.house = h.id;
+  // Children go along, unless they are the one being walked out on, or have a crown to stay for.
+  for (const c of s.people) if (alive(c) && isParent(x, c) && !unionOf(s, c) && c.house === old && c.id !== s.monarch && c !== over) c.house = h.id;
   shiftRel(s, old, h.id, over ? -0.55 : 0.2);
   if (over) H(s, old).power = clamp(H(s, old).power * 0.72, 4, 100);
   const e = emit(s, "cadet", {
@@ -171,6 +172,16 @@ export function takeName(s: Realm, p: Person, to: Id, e: Happening | null) {
   h.fallen = s.t;
   h.joined = to;
   if (e) inheritLand(s, from, to, e, true);
+}
+
+/** Families write down who led them, and once a year how much land they had. Nobody reads it until the end. */
+export function keepBooks(s: Realm) {
+  for (const h of s.houses) {
+    if (h.fallen !== null) continue;
+    const p = headOf(s, h.id);
+    if (p && h.heads[h.heads.length - 1]?.who !== p.id) h.heads.push({ who: p.id, t: s.t });
+    if (s.t % 12 === 0) h.land.push(holdings(s, h.id).length);
+  }
 }
 
 /** Who gives a couple their name: the throne first, then an heiress with a name to save, then the husband. */

@@ -130,6 +130,10 @@ export interface House {
   free: Id | null;
   /** The house this one was joined to, if it did not simply die out. */
   joined: Id | null;
+  /** Everybody who has led it, and since when. */
+  heads: { who: Id; t: number }[];
+  /** How many regions it held, every January since it was founded. */
+  land: number[];
 }
 
 /** Something one person owes another. Breaking it is remembered for longer than keeping it. */

@@ -253,6 +253,15 @@ export function throneEmpty(s: Realm, old: Person, cause: Id) {
 
 export type CrownHow = "heir" | "war" | "elected" | "usurp" | "founding";
 
+/** Why somebody is not called what they were called yesterday. {h0} is the royal name, {h1} the one they leave. */
+function renamed(s: Realm, p: Person, prev: Person, left: Id): string {
+  if (H(s, left).joined === p.house) return H(s, left).parent === p.house || p.birthHouse === p.house ? "brings {h1} back into {h0}" : "brings {h1} into {h0}";
+  if (p.birthHouse === p.house) return "gives up the name {h1} to be {h0} again";
+  if (isParent(prev, p)) return `gives up the name {h1} for {his0} ${prev.sex === "f" ? "mother" : "father"}'s, {h0}`;
+  if (siblings(prev, p)) return `gives up the name {h1} for {his0} ${prev.sex === "f" ? "sister" : "brother"}'s, {h0}`;
+  return "gives up the name {h1} for the older one, {h0}";
+}
+
 export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | undefined)[]) {
   const prev = s.reigns[s.reigns.length - 1];
   endReign(s);
@@ -283,13 +292,14 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   const newDynasty = oldHouse !== null && oldHouse !== p.house;
   const age = Math.floor(ageOf(s, p));
   const kid = age < 16;
+  const at = age === 0 ? "a few months old" : `${age}`, big = kid ? " The crown is too big." : "";
   const text = newDynasty
     ? say(s, ["{0} is crowned at " + age + ". [h" + oldHouse + "|" + H(s, oldHouse!).name + "] loses the crown.", "{0} is crowned. [h" + oldHouse + "|" + H(s, oldHouse!).name + "] is out."])
-    : kid
-      ? `{0} is crowned at ${age === 0 ? "a few months old" : age}. The crown is too big.`
+    : kin ? say(s, [`{0} is crowned at ${at}, and ${renamed(s, p, P(s, prev.who), left)}.${big}`, `{0} is crowned at ${at}. {He0} ${renamed(s, p, P(s, prev.who), left)}.${big}`])
+    : kid ? `{0} is crowned at ${at}.${big}`
       : how === "war" ? say(s, ["{0} wins the crown.", "Nobody is left to object. {0} is crowned."])
       : say(s, [`{0} is crowned at ${age}.`, `At ${age}, {0} takes the throne.`, `{0}, ${age}, is crowned in the rain.`, `{0} is crowned at ${age}. Not everyone kneels quickly.`]);
-  const e = emit(s, "coronation", { who: [p], houses: [p.house], causes, heat: newDynasty ? 8.5 : 6.5, text, title: newDynasty ? `House ${h.name} takes the throne` : undefined });
+  const e = emit(s, "coronation", { who: [p], houses: kin ? [p.house, left] : [p.house], causes, heat: newDynasty ? 8.5 : 6.5, text, title: newDynasty ? `House ${h.name} takes the throne` : undefined });
   take(s, s.regions[s.capital], p.house, e);
   if (kin && H(s, left).joined === p.house) inheritLand(s, left, p.house, e, true);
   // The children are royal now too.

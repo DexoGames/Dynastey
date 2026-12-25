@@ -1,0 +1,39 @@
+/* Every house on one ruler. Height is land, gold is the crown. */
+.families { width: min(1040px, 100%); font-size: 0.8rem; }
+.families ul { list-style: none; }
+.years { position: relative; height: 24px; margin: 0 14px 0 190px; font-size: 0.7rem; color: var(--bone-dim); }
+.years span { position: absolute; translate: -50% 0; }
+.families li button { display: grid; grid-template-columns: 190px 1fr; align-items: center; width: 100%; padding-right: 14px; text-align: left; }
+.families li button:hover, .families li button:focus-visible { background: rgba(236, 230, 219, 0.07); }
+.name { display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 8px; }
+.name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plot { position: relative; height: 40px; padding: 5px 0 9px; }
+.plot > * { position: absolute; }
+.plot > u { top: 0; bottom: 0; width: 1px; background: var(--line-on-black); }
+.plot > i { bottom: 5px; height: 4px; min-width: 3px; background: var(--c); }
+.plot > .gold { background: var(--gold); }
+.plot > s { top: 0; bottom: 0; width: 1px; background: var(--bone-dim); }
+.plot > em { top: 7px; z-index: 2; padding: 3px 8px; background: var(--bone); color: var(--ink); font-style: normal; font-size: 0.74rem; white-space: nowrap; pointer-events: none; }
+.into { bottom: 0; margin-left: 5px; }
+.land { inset: 5px 0 9px; width: 100%; height: calc(100% - 14px); overflow: visible; }
+.land path:first-child { fill: var(--c); }
+.land path + path { fill: none; stroke: var(--cl); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+/* The same silhouette, large, standing on the line of what happened. */
+.held { position: relative; height: 96px; margin-bottom: -30px; }
+.held .land { position: absolute; inset: 22px 0 0; height: calc(100% - 22px); }
+.held b { position: absolute; top: 0; font-size: 0.74rem; white-space: nowrap; }
+.other { width: auto; }
+
+/* Rows of about the same length, so that nobody ends up on one alone. */
+.led { list-style: none; display: flex; flex-wrap: wrap; gap: 26px 8px; max-width: calc(var(--row) * 96px); padding: 18px 0 8px; }
+.led li { flex: 1 1 68px; max-width: 88px; display: grid; justify-items: center; font-size: 0.76rem; line-height: 1.3; text-align: center; }
+.led b { margin-top: 7px; }
+.led span:last-child { font-size: 0.7rem; color: var(--bone-dim); }
+
+@media (max-width: 900px) {
+    .years { margin-left: 112px; margin-right: 10px; }
+    .years span:nth-child(even) { display: none; }
+    .families li button { grid-template-columns: 112px 1fr; padding-right: 10px; }
+    .name { gap: 7px; padding-left: 2px; font-size: 0.72rem; }
+}

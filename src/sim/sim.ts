@@ -17,6 +17,7 @@ import { lineOfSuccession } from "./succession";
 import { tickSway } from "./sway";
 import { tickHand } from "./meddle";
 import { dub, tally, tickLords } from "./lords";
+import { keepBooks } from "./houses";
 import { upstart } from "./storylets";
 import type { Happening, Realm } from "./types";
 
@@ -55,6 +56,7 @@ export function createRealm(seed: number): Realm {
   for (const p of s.people.slice(0, 5)) p.fame = 2.5;
   emit(s, "founding", { who: [king], houses: [royal.id], heat: 5, title: s.name, text: `{0} of {h0} rules ${s.name}.` });
   s.heard = s.log.length;
+  keepBooks(s);
   return s;
 }
 
@@ -94,6 +96,7 @@ export function step(s: Realm): Happening[] {
   tickProphecy(s, from);
   sift(s, since);
   s.heard = s.log.length;
+  keepBooks(s);
   // Bonds fade, except the ones worth keeping.
   if (s.t % 12 === 0) {
     s.pulse.push(s.director.tension);

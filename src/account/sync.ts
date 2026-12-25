@@ -1,0 +1,124 @@
+import { cover, covers, discard, fetchGame, note, onStore, others, readFor, receive, type Cover, type Game } from "../shelf";
+import type { Player } from "../player";
+import { loadAccount } from "./useAccount";
+import { unzip, zip } from "./zip";
+
+/**
+ * Keeps the shelf in step with the player's dexo.games account. The browser
+ * always has the realm being played, and the account catches up every few
+ * minutes and whenever the page is left. If two copies differ, the one that has
+ * got further wins. A realm played elsewhere is only a cover here until it is opened.
+ */
+const EVERY = 3 * 60e3;
+/** What the database takes for one realm. Only somebody who goes on for a thousand years gets there. */
+const MOST = 800000;
+
+interface Row { id: number; month: number; played: number; gone: boolean; cover: string | null }
+
+type Account = Awaited<ReturnType<typeof loadAccount>>;
+
+let account: Account | null = null, me: string | null = null, player: Player | null = null, open: (id: number) => void = () => {};
+let heard = () => {};
+/** Settles once it is known whether anybody is signed in. */
+const known = new Promise<void>((ok) => { heard = ok; });
+const sent = new Map<number, number>();
+const subs = new Set<() => void>();
+const changed = () => { for (const f of subs) f(); };
+
+export const cloud = {
+  /** The account has no room for all of them. */
+  full: false,
+  subscribe: (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; },
+};
+
+// One thing at a time, so a realm cannot be on its way up while it is being thrown away.
+let last: Promise<unknown> = Promise.resolve();
+const inTurn = <T>(f: () => Promise<T>): Promise<T> => { const p = last.then(f, f); last = p.catch(() => {}); return p; };
+
+let started = false;
+export async function start() {
+  if (started) return;
+  started = true;
+  try { account = await loadAccount(); } catch { return heard(); } // offline: the shelf works without it
+  if (!account.configured) return heard();
+  account.onUser((u) => {
+    const id = u?.id ?? null;
+    if (id !== me || !id) { me = id; readFor(id); cloud.full = false; sent.clear(); changed(); if (id) catchUp(); }
+    heard();
+  });
+}
+/** Follows a player. `resume` opens a realm that has got further somewhere else. */
+export function follow(p: Player, resume: (id: number) => void) {
+  player = p;
+  open = resume;
+  // The one being watched goes up now and then. Anything else has just been put away.
+  onStore((id) => { if (document.hidden || p.done || id !== p.id || Date.now() - (sent.get(id) ?? 0) > EVERY) leave(id); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) leave(p.id); else catchUp(); });
+  void start();
+}
+const leave = (id: number) => { if (me) void inTurn(() => send(id)).catch(() => {}); };
+const catchUp = () => { if (me) void inTurn(sync).catch(() => {}); }; // offline: tried again next time
+
+/** `has` is how far the account's copy has got, if it has just said. */
+async function send(id: number, has?: number) {
+  const who = me, c = (await covers())?.find((x) => x.id === id);
+  if (!who || !account || !c || c.away || c.realm.t <= (has ?? c.up ?? -1)) return;
+  const g = await fetchGame(id);
+  if (!g) return;
+  const [small, whole] = await Promise.all([zip(cover(g).realm), zip(g)]);
+  if (whole.length > MOST || who !== me) return;
+  sent.set(id, Date.now());
+  try { await account.rpc("store_realm", { realm_id: id, at_month: g.realm.t, played_at: c.at, cover_data: small, game_data: whole }); }
+  catch (e) {
+    if ((e as Error).message !== "no room") throw e;
+    if (!cloud.full) { cloud.full = true; changed(); }
+    return;
+  }
+  await note(id, who, g.realm.t);
+}
+
+async function sync() {
+  // Somebody else was playing here. This is a copy of their realm from now on, and theirs stays as it was.
+  if (player && await others(player.id)) player.id = Date.now();
+  const who = me, here = await covers();
+  if (!who || !account || !here) return;
+  const mine = new Map(here.map((c) => [c.id, c]));
+  const rows = await account.rpc<Row[]>("my_realms", { known: Object.fromEntries(here.map((c) => [c.id, c.realm.t])) });
+  if (who !== me) return;
+  const up = new Map<number, number>();
+  for (const x of rows) {
+    up.set(x.id, x.month);
+    if (x.gone) { up.set(x.id, Infinity); if (mine.has(x.id) && x.id !== player?.id) await discard(x.id); }
+    else if (x.cover) await receive({ id: x.id, at: x.played, realm: await unzip<Cover["realm"]>(x.cover), owner: who, up: x.month, away: true });
+    else await note(x.id, who, x.month);
+  }
+  changed();
+  if (!document.hidden && (await covers())?.some((c) => c.away && c.id === player?.id)) open(player!.id);
+  cloud.full = false;
+  for (const c of here) if (!c.away && (up.get(c.id) ?? -1) < c.realm.t && (!cloud.full || up.has(c.id))) await send(c.id, up.get(c.id) ?? -1);
+  changed();
+}
+
+/** A realm from the shelf, sent for if the account has the better copy. */
+export async function bring(id: number): Promise<Game | null> {
+  const c = (await covers())?.find((x) => x.id === id);
+  if (!c?.away) return fetchGame(id);
+  void start();
+  await known;
+  if (!me || !account) return null;
+  try {
+    const s = await account.rpc<string | null>("load_realm", { realm_id: id });
+    if (!s) return null;
+    const g = await unzip<Game>(s);
+    await receive({ ...cover(g, c.at), owner: me, up: g.realm.t }, g);
+    return g;
+  } catch { return null; }
+}
+/** Off the shelf, and out of the account. Whether it worked. */
+export async function remove(c: Cover): Promise<boolean> {
+  try {
+    await inTurn(async () => { if (me && account) await account.rpc("drop_realm", { realm_id: c.id }); await discard(c.id); });
+    if (cloud.full) catchUp(); // room for another
+    return true;
+  } catch { return false; }
+}

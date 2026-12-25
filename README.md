@@ -17,6 +17,7 @@ npx tsx scripts/blood.ts     # hidden children, and how the truth came out (add 
 npx tsx scripts/rivals.ts    # who fights whom, who holds the land (add a seed to read it)
 npx tsx scripts/lords.ts     # how long feuds and independent lords last
 npx tsx scripts/lives.ts 7   # read some life stories
+npx tsx scripts/annals.ts 7  # read the history of every house
 npx tsx scripts/drama.ts 40  # is it any good: focus, rivalries, endings, surprise, causes
 npx tsx scripts/modes.ts     # the same moment meddled with in different ways, and what came of it
 npx tsx scripts/play.ts      # whole games, played by bots with different ideas
@@ -31,12 +32,17 @@ The seed is in the URL (`/#mira`), so a link always replays the same realm.
 | R | write a letter |
 | B | bet on the war, or on the next crown |
 | D | director's view: what could have happened, and what was picked |
+| L | your realms |
 | Esc | close a person |
-| ← → | next monarch, on the end screen |
+| ← → | next monarch or house, on the end screen |
 
 Drag and scroll to explore, click a person for their story so far, click a banner to see what a house is like, click **Follow** to keep them in shot, click a mark in the chronicle to see what led to it, click the strip along the bottom to visit a reign.
 
-When the 250 years are up, the end screen has the records, the best stories of the realm, and every monarch. Click any face to read their life and the stories they were part of. The left and right arrows move between monarchs.
+When the 250 years are up, the end screen has the records, the best stories of the realm, every monarch and every house. Click any face to read their life and the stories they were part of, or any shield to read the history of a house: where it came from, how much land it held and when, who led it, and what became of it.
+
+## Your realms
+
+Realms save themselves once ten years have passed, and carry on where you left them when you come back. **L** (or the books in the corner) lists them all, with finished ones kept to read again. They are stored in your browser. Sign in with the account shared by every dexo.games site and they follow you to other devices too, up to 20 of them.
 
 ## Your hand in it
 
@@ -66,7 +72,7 @@ Every event stores the events that caused it.
 
 None of these is a scripted plot. They are rules that anyone can end up caught in.
 
-- `houses.ts`: who inherits a house, and when houses split, join or die out.
+- `houses.ts`: who inherits a house, and when houses split, join or die out. A close relative of the last monarch who has another surname takes the royal one with the crown, so a dynasty only ends when the crown really leaves the family.
 - `land.ts`: the map, and the only source of a house's power. Regions differ in wealth and temper, remember old families, and slip away from lords who are cruel, distant or own too much. Neighbours take what is empty or badly held. A lord who has managed without a king for long enough can put on a second crown, and other houses choose who to kneel to.
 - `lords.ts`: everybody between the crown and the country. Whoever leads a house with land is a lord, and with three regions a duke. Under a weak crown they can stop answering to it: no taxes, no royal justice, no fighting in its wars, until they are beaten or won back. Houses also keep count of what has been done to them. Enough of it is a feud, which each new head inherits with the land, and which ends in a wedding, a handshake, forgetting, or one family left.
 - `claims.ts`: anyone with a better case than the monarch can gather backers and say so. The monarch can back down, bargain or fight.
@@ -81,6 +87,7 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 - `relevance.ts`: who the story is about. People who stop mattering are drawn small, then retire to the country with their household. They still age and die there, and are sent for if the crown or their house comes down to them.
 - `blood.ts`: who somebody's parents are, and who knows it. A mother in trouble picks whatever suits her (name him, stay silent, marry fast, give the child away). Looks, odd kindness and gossip make people suspect, and what they do about it depends on who they are.
 - `biography.ts`: turns a life into a few short sentences, using only what has been shown: where they came from, up to six turning points, who they could not let go of, how it ended and what came of it.
+- `annals.ts`: the same for a house, from the books it keeps as it goes: who has led it, and how much land it held each year.
 - `legend.ts`: looks back when it is over. It follows causes backwards from the biggest events to find the stories that led to them, for the whole realm or for one person, and keeps the records.
 
 ## Where things are
@@ -88,6 +95,8 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 - `src/sim`: the realm. No DOM, plain JSON state with its own random stream, so `fork(realm)` runs a possible future without touching the real one. The odds are made with it.
 - `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes (men are square cards and women are arched), `chart.ts` draws the map.
 - `src/player.ts`: holds back results and reveals them one beat at a time. Pace lives in `beat()`.
+- `src/shelf.ts`: saved realms, in IndexedDB. A save is the whole realm plus how much of it you have been told, taken when a month has finished playing out.
+- `src/account`: the dexo.games account. `sync.ts` keeps the shelf in step with it: the browser always has the realm being played, and the account catches up every three minutes and whenever the page is left. If two copies differ, the one that has got further wins. The `dexo-account` files are built by the Accounts project, which also has the database (`realms`), so don't edit them here. To try it without the real one, see "Trying it locally" in the Accounts README.
 - `src/ui`: everything around the tree.
 - `/lab.html` (dev only): contact sheet of portraits, crests and icons.
 - In dev, the console has `ff(1200)` to jump to a month and `until(e => e.type === "war")` to jump to an event.

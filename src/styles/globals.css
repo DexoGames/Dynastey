@@ -27,6 +27,19 @@
     --nav-h: 56px;
     --ribbon-h: 62px;
     --side-w: 348px;
+
+    /* The account panel, which every dexo.games site shares. */
+    --dx-bg: var(--black-soft);
+    --dx-ink: var(--bone);
+    --dx-soft: var(--bone-dim);
+    --dx-line: rgba(236, 230, 219, 0.28);
+    --dx-accent: var(--gold);
+    --dx-bad: #ff7a6b;
+    --dx-radius: 0px;
+    --dx-pic: 0px;
+    --dx-border: 2px solid var(--gold);
+    --dx-font: var(--font-mono);
+    --dx-head: 400 1.5rem/1.15 var(--font-display);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }

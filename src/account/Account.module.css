@@ -1,0 +1,8 @@
+/* In the account panel */
+.row { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 12px 0 18px; font-size: 0.8rem; }
+.count { justify-self: end; color: var(--bone-dim); }
+.bar { grid-column: 1 / -1; height: 6px; background: var(--line-on-black); }
+.bar i { display: block; height: 100%; background: var(--gold); }
+
+.prompt { color: var(--bone-dim); font-size: 0.8rem; text-decoration: underline; text-underline-offset: 3px; min-height: 40px; }
+.prompt:hover { color: var(--bone); }

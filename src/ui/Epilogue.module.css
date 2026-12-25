@@ -59,6 +59,8 @@
 .life em { font-style: normal; font-weight: 700; font-size: 0.95rem; }
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 0.82rem; }
 .when span { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; font-weight: 700; }
+.home { display: inline-flex; align-items: center; gap: 8px; }
+.home:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .traits { display: flex; flex-wrap: wrap; gap: 6px; }
 .traits span { padding: 3px 9px; background: var(--cd); font-size: 0.7rem; font-weight: 700; }
 .close { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; color: #fff; }
