@@ -1,6 +1,5 @@
 import {
-  addBond, addHouse, addLove, addPerson, addThread, adult, ageOf, alive, bond, closeKin, compat, dropThread, emit, freshGenes, H, headOf,
-  houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, spouseOf, threadsOf, unionOf, yearOf,
+  addBond, addHouse, addLove, addPerson, addThread, adult, ageOf, alive, bond, closeKin, compat, dropThread, emit, freshGenes, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, spouseOf, threadsOf, unionOf, yearOf, recently,
 } from "./realm";
 import { chance, clamp, int, pick, range } from "./rng";
 import { addSecret, apply, canMarry, crown, kill, marry, say, sentence, stake } from "./acts";
@@ -121,10 +120,7 @@ export function candidates(s: Realm): Candidate[] {
   hearts(s, add, adults, line);
 
   // The same small drama, about the same people, needs time to become interesting again.
-  const lately = (type: EventType, months: number, f: (e: Realm["log"][number]) => boolean) => {
-    for (let i = s.log.length - 1; i >= 0 && s.t - s.log[i].t < months; i--) if (s.log[i].type === type && f(s.log[i])) return true;
-    return false;
-  };
+  const lately = recently(s);
 
   for (const t of threadsOf(s, "courtship")) {
     const x = P(s, t.target);
@@ -304,11 +300,22 @@ export function candidates(s: Realm): Candidate[] {
         addBond(s, heir.id, next.id, "grudge", 0.45, e.id);
       });
     }
-    const kids = s.people.filter((c) => alive(c) && isParent(king, c) && !c.bastard && c.standing === "free");
+    const kids = s.people.filter((c) => alive(c) && isParent(king, c) && !c.bastard && !c.disinherited && c.standing === "free");
     const fav = [...kids].sort((a, b) => sees(s, king, b) - sees(s, king, a))[0];
     if (fav && heir && fav !== heir && adult(s, fav)) {
-      const why: Law = s.law === "sons" && fav.sex === "f" ? "eldest" : fav === kids.sort((a, b) => b.born - a.born)[0] ? "youngest" : "chosen";
-      if (why !== s.law) add("law", [king, fav, heir], 0.22 + (sees(s, king, fav) - sees(s, king, heir)) / 90 + king.drives.guile * 0.15, 6.4, [via(s, king.id)], () => {
+      // Would the favourite really get ahead of the heir under this law?
+      const ahead = (law: Law) => {
+        const was = s.law, named = s.chosenHeir;
+        s.law = law;
+        if (law === "chosen") s.chosenHeir = fav.id;
+        const next = lineOfSuccession(s), i = next.indexOf(fav.id), j = next.indexOf(heir.id);
+        s.law = was;
+        s.chosenHeir = named;
+        return i >= 0 && (j < 0 || i < j);
+      };
+      const easy: Law = s.law === "sons" && fav.sex === "f" ? "eldest" : fav === kids.sort((a, b) => b.born - a.born)[0] ? "youngest" : "chosen";
+      const why = ahead(easy) ? easy : "chosen";
+      if (why !== s.law && ahead(why)) add("law", [king, fav, heir], 0.22 + (sees(s, king, fav) - sees(s, king, heir)) / 90 + king.drives.guile * 0.15, 6.4, [via(s, king.id)], () => {
         s.law = why;
         if (why === "chosen") s.chosenHeir = fav.id;
         const e = emit(s, "law", {
@@ -340,7 +347,7 @@ export function candidates(s: Realm): Candidate[] {
         crown(s, heir, "heir", [e.id]);
       });
     for (const p of all.filter((q) => (q.standing === "jail" || q.standing === "exile") && !isParent(q, king)))
-      if (sees(s, king, p) > 5) add("pardon", [king, p], 0.1 + manners(s, king, "mercy") * 0.5, 4, [via(s, king.id)], () => { p.standing = "free"; apply(s, king, p, "pardon", s.log.length - 1, ""); });
+      if (sees(s, king, p) > 5) add("pardon", [king, p], 0.1 + manners(s, king, "mercy") * 0.5, 4, [via(s, king.id)], () => { const why = s.log.filter((e) => (e.type === "jail" || e.type === "exile" || e.type === "escape") && e.who[0] === p.id || e.type === "usurp" && e.who[1] === p.id).pop(); p.standing = "free"; apply(s, king, p, "pardon", why?.id ?? -1, ""); });
   }
   if (regency) {
     const r = P(s, regency.regent), c = P(s, regency.child);
@@ -401,8 +408,7 @@ export function candidates(s: Realm): Candidate[] {
 
   // ---- comings and goings -------------------------------------------------
 
-  const free = houses.length;
-  if (free < 5) add("newhouse", [], (free < 4 ? 0.4 : 0) + (all.length < 11 ? 0.3 : 0), 3.6, [], () => upstart(s));
+  if (houses.length < 5) add("newhouse", [], (houses.length < 4 ? 0.4 : 0) + (all.length < 11 ? 0.3 : 0), 3.6, [], () => upstart(s));
   for (const x of adults) {
     if (x === king || rank(x) < 1 || rank(x) > 8 || x.house !== king?.house || ageOf(s, x) > 50 || ageOf(s, x) < 21 || betrothed(s, x.id)) continue;
     if (houses.length < 7) add("cadet", [x], x.drives.ambition * 0.5 + 0.05, 4.6, [], () => cadet(s, x));

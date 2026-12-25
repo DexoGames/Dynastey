@@ -3,6 +3,11 @@ import { CREAM, HOUSE_COLOURS, mix } from "./palette";
 import { drawField, drawSigil } from "./sigils";
 
 type C = CanvasRenderingContext2D;
+/** The outline of a shield, centred on the origin. */
+export function shieldPath(c: C, dx = 0, dy = 0) {
+  c.beginPath(); c.moveTo(-38 + dx, -42 + dy); c.lineTo(38 + dx, -42 + dy); c.lineTo(38 + dx, 4 + dy); c.lineTo(24 + dx, 28 + dy); c.lineTo(dx, 44 + dy); c.lineTo(-24 + dx, 28 + dy); c.lineTo(-38 + dx, 4 + dy); c.closePath();
+}
+
 /** A coat of arms in a w by h box. Joined houses are quartered, the way real ones are. */
 export function drawArms(c: C, house: House, w: number, h: number, grey = 0) {
   const cell = (a: Arms, x: number, y: number, cw: number, ch: number, z: number) => {

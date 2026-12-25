@@ -1,6 +1,6 @@
 import { memo, useState, type CSSProperties, type ReactNode } from "react";
 import type { Player } from "../player";
-import { DEATH_ICON, EVENT_ICON } from "../stage/icons";
+import { iconOf } from "../stage/icons";
 import { H, P, yearOf } from "../sim/realm";
 import type { Happening, Id, Realm, Thread, Word } from "../sim/types";
 import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
@@ -11,7 +11,7 @@ interface Props { player: Player; onPick: (id: Id) => void; onSee: (e: Happening
 export function Side({ player, onPick, onSee, onWrite, map }: Props) {
   const r = player.realm, st = player.stage;
   const order: Thread["kind"][] = ["war", "feud", "claim", "plot", "sway", "illness", "prophecy", "courtship", "affair", "regency", "betrothal"];
-  const open = r.threads.filter((t) => order.includes(t.kind) && !(t.kind === "sway" && !t.shown) && !st?.hiddenThreads.has(t.id) && !(t.kind === "regency" && P(r, t.regent).standing !== "free") && !(t.kind === "schism" && (r.monarch === null || r.threads.some((w) => w.kind === "war" && w.sides.some((x) => x.claimant === t.king))))).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.progress - a.progress).slice(0, 5);
+  const open = r.threads.filter((t) => order.includes(t.kind) && !(t.kind === "sway" && !t.shown) && !st?.hiddenThreads.has(t.id) && !(t.kind === "regency" && P(r, t.regent).standing !== "free")).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || b.progress - a.progress).slice(0, 5);
   const known = player.ready ? player.known() : [];
   return (
     <aside className={s.side} aria-label="Chronicle">
@@ -19,14 +19,14 @@ export function Side({ player, onPick, onSee, onWrite, map }: Props) {
       <Powers player={player} onPick={onPick} />
       {open.length > 0 && <ul className={s.open} aria-label="Unfolding">{open.map((t) => { const w = known.find((x) => "thread" in x && x.thread === t.id); return <Brewing key={t.id} player={player} realm={r} t={t} onPick={onPick} onWrite={w && (() => onWrite(w))} />; })}</ul>}
       {/* What is on screen as a caption joins the record once it has been said. */}
-      <Log realm={r} blame={player.blame} told={player.told} n={player.told.length - (player.now ? 1 : 0)} onPick={onPick} onSee={onSee} />
+      <Log key={r.seed} realm={r} blame={player.blame} told={player.told} n={player.told.length - (player.now ? 1 : 0)} onPick={onPick} onSee={onSee} />
     </aside>
   );
 }
 
 /** Everybody who rules anything, side by side with whoever they answer to. A dashed line is a border. */
 function Powers({ player, onPick }: { player: Player; onPick: (id: Id) => void }) {
-  const r = player.realm, st = player.stage, king = st && st.crown.mode !== "float" && st.crown.mode !== "none" ? st.crown.holder : null;
+  const r = player.realm, st = player.stage, king = st && st.crown.mode !== "float" ? st.crown.holder : null;
   if (king === null || !player.lords.length) return null;
   const title = (id: Id) => st!.title(P(r, id)), land = (h: Id) => player.land.filter((x) => x === h).length;
   const one = (id: Id, rank?: "duke" | "lord") => {
@@ -104,7 +104,7 @@ function Entry({ realm, e, mine, onPick, onOpen, open }: { realm: Realm; e: Happ
   return (
     <div className={s.row} style={{ "--c": c } as CSSProperties}>
       <button className={s.mark} onClick={onOpen} aria-expanded={open} aria-label={e.causes.length ? "Show what led to this" : "Show on the tree"} title={e.causes.length ? "What led to this?" : undefined}>
-        <Icon name={e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]} size={16} />
+        <Icon name={iconOf(e)} size={16} />
         {e.causes.length > 0 && <i>{e.causes.length}</i>}
         {mine && e.type !== "raven" && <b title="Your doing"><Icon name="raven" size={13} /></b>}
       </button>

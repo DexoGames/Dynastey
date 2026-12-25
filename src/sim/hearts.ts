@@ -4,6 +4,7 @@ import { canMarry, say, stake } from "./acts";
 import { want } from "./aims";
 import type { Add } from "./storylets";
 import type { Id, Person, Realm } from "./types";
+import { courting } from "./blood";
 
 /**
  * Love does not ask first. It can go one way, or to somebody who is looking at
@@ -70,9 +71,8 @@ export function hearts(s: Realm, add: Add, adults: Person[], line: Id[]) {
           for (const y of s.bonds) if (y.a === l.id && y.b === b.id && y.kind === "love") y.str *= calm > 0.2 ? 0.4 : 0.8;
           if (calm < 0.2) { addBond(s, l.id, w.id, "grudge", 0.55, e.id); if (calm < 0) addBond(s, l.id, b.id, "grudge", 0.45, e.id); want(s, l, calm < 0 ? "ruin" : "wed", calm < 0 ? null : b.id, w.id, 0.42 + l.drives.temper * 0.3, [e.id]); }
           l.drives.passion = clamp(l.drives.passion - 0.06);
-          const free = (p: Person) => !s.threads.some((t) => (t.kind === "affair" && (t.a === p.id || t.b === p.id)) || (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))));
           for (const t of threadsOf(s, "courtship")) if (t.target === b.id) t.suitors = t.suitors.filter((q) => q.who !== l.id);
-          if (sp?.id !== w.id && free(b) && free(w)) {
+          if (sp?.id !== w.id && !courting(s, b) && !courting(s, w)) {
             if (canMarry(s, b, w) && b.sex !== w.sex) addThread(s, { kind: "courtship", target: b.id, suitors: [{ who: w.id, score: 0.5 }], motive: "love", cause: e.id });
             else if (spouseOf(s, b) || spouseOf(s, w)) addThread(s, { kind: "affair", a: b.id, b: w.id, cause: e.id });
           }

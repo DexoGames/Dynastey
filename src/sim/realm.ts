@@ -21,7 +21,6 @@ export const alive = (p: Person) => p.died === null;
 export const ageOf = (s: Realm, p: Person) => ((p.died ?? s.t) - p.born) / 12;
 export const adult = (s: Realm, p: Person) => ageOf(s, p) >= 18;
 export const living = (s: Realm) => s.people.filter(alive);
-export const atCourt = (s: Realm) => s.people.filter((p) => alive(p) && p.standing === "free");
 export const unionOf = (s: Realm, p: Person): Union | null => {
   const u = p.union === null ? null : s.unions[p.union];
   return u && u.end === null ? u : null;
@@ -79,9 +78,13 @@ export const siblings = (a: Person, b: Person) =>
 export const closeKin = (s: Realm, a: Person, b: Person) =>
   isParent(a, b) || isParent(b, a) || siblings(a, b) || spouseOf(s, a)?.id === b.id;
 
+/** Married to them until the day they died. */
+export const widowed = (s: Realm, a: Person, dead: Person) =>
+  s.unions.some((u) => u.endHow === "death" && u.end === dead.died && ((u.a === a.id && u.b === dead.id) || (u.b === a.id && u.a === dead.id)));
+
 // ---- feelings ------------------------------------------------------------
 
-const relKey = (a: Id, b: Id) => (a < b ? `${a}-${b}` : `${b}-${a}`);
+export const relKey = (a: Id, b: Id) => (a < b ? `${a}-${b}` : `${b}-${a}`);
 export const houseRel = (s: Realm, a: Id, b: Id) => (a === b ? 1 : s.rel[relKey(a, b)] ?? 0);
 export function shiftRel(s: Realm, a: Id, b: Id, d: number) {
   if (a !== b) s.rel[relKey(a, b)] = clamp(houseRel(s, a, b) + d, -1, 1);
@@ -103,6 +106,13 @@ export function addLove(s: Realm, a: Id, b: Id, str: number, cause: Id) {
 
 export const compat = (a: Person, b: Person) =>
   1 - (Math.abs(a.drives.mercy - b.drives.mercy) + Math.abs(a.drives.faith - b.drives.faith) + Math.abs(a.drives.temper - b.drives.temper)) * 0.75;
+
+/** Affection as a share of the most there could be. */
+export const fond = (s: Realm, a: Person, b: Person) => opinion(s, a, b) / 100;
+/** Has anything like this been logged in the last so many months? */
+export const since = (s: Realm, months: number, f: (e: Happening) => boolean) => { for (let i = s.log.length - 1; i >= 0 && s.t - s.log[i].t < months; i--) if (f(s.log[i])) return true; return false; };
+/** The same, for one type of event. */
+export const recently = (s: Realm) => (type: EventType, months: number, f: (e: Happening) => boolean = () => true) => since(s, months, (e) => e.type === type && f(e));
 
 /** -100 (would hold the knife) to 100 (would take it). */
 export function opinion(s: Realm, a: Person, b: Person): number {
@@ -149,7 +159,7 @@ const likeGenes = (s: Realm, base: Genes) => mixGenes(s, base, mixGenes(s, base,
 
 export interface NewPerson {
   sex?: Sex; age?: number; house: Id; father?: Id | null; mother?: Id | null; trueFather?: Id | null; trueMother?: Id | null;
-  bastard?: boolean; like?: Genes; name?: string;
+  bastard?: boolean; like?: Genes;
 }
 
 export function addPerson(s: Realm, o: NewPerson): Person {
@@ -178,7 +188,7 @@ export function addPerson(s: Realm, o: NewPerson): Person {
     : fp || mp ? mixGenes(s, (fp ?? mp)!.genes, freshGenes(s))
     : o.like ? likeGenes(s, o.like) : freshGenes(s);
   const p: Person = {
-    id: s.people.length, name: o.name ?? personName(s, sex, house.tongue, forebears, ours.length ? (royal ? 0.8 : 0.6) : 0.42), sex,
+    id: s.people.length, name: personName(s, sex, house.tongue, forebears, ours.length ? (royal ? 0.8 : 0.6) : 0.42), sex,
     born: s.t - Math.round((o.age ?? 0) * 12), died: null, house: house.id, birthHouse: house.id,
     father, mother, trueFather: o.trueFather ?? null, trueMother: o.trueMother ?? null, bastard: o.bastard ?? false, disinherited: false,
     standing: "free", union: null, genes, drives: {} as Person["drives"], nature: {} as Person["nature"], will: clamp(0.1 + rnd(s) * 0.85), taught: [], grown: null,
@@ -242,6 +252,8 @@ const pron = { m: { he: "he", him: "him", his: "his" }, f: { he: "she", him: "he
  * Prose slots: {0} is the first person, {he0}/{him0}/{his0} their pronouns,
  * {h0} the first house. References survive as [p12|Name] so the UI can link them.
  */
+/** The same text with the [p12|Name] links taken out. */
+export const plain = (t: string) => t.replace(/\[[phr]\d+\|([^\]]+)\]/g, "$1");
 export function render(s: Realm, text: string, who: Id[], houses: Id[]): string {
   return text
     .replace(/\{(h?)(\d)\}/g, (_, h, i) => {

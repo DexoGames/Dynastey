@@ -1,4 +1,4 @@
-import { addBond, addThread, adult, ageOf, alive, bond, childrenOf, dropThread, emit, H, headOf, living, livingHouses, opinion, P, shiftRel, siblings, threadsOf } from "./realm";
+import { addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, H, headOf, living, livingHouses, opinion, P, shiftRel, threadsOf } from "./realm";
 import { chance, clamp, range } from "./rng";
 import { canMarry, kill, marry, say } from "./acts";
 import type { Happening, Id, Person, Realm, ThreadOf, Vow } from "./types";
@@ -12,7 +12,7 @@ const PRICE = { fealty: 0.24, debt: 0.12, favour: 0.1 };
 
 export function vow(s: Realm, kind: Vow["kind"], by: Person, to: Person, event: Id, o: { about?: Id; size?: number; due?: number } = {}) {
   s.vows = s.vows.filter((v) => !(v.kind === kind && v.by === by.id && v.to === to.id));
-  s.vows.push({ id: s.nextId++, kind, by: by.id, to: to.id, about: o.about ?? null, size: o.size ?? 0.5, due: o.due ?? null, event });
+  s.vows.push({ kind, by: by.id, to: to.id, about: o.about ?? null, size: o.size ?? 0.5, due: o.due ?? null, event });
 }
 export const sworn = (s: Realm, by: Id, about: Id) => s.vows.find((v) => v.kind === "fealty" && v.by === by && v.about === about);
 
@@ -46,7 +46,6 @@ export function bequeath(s: Realm, dead: Person) {
 export const betrothed = (s: Realm, id: Id): ThreadOf<"betrothal"> | undefined => threadsOf(s, "betrothal").find((t) => t.a === id || t.b === id);
 
 export function betroth(s: Realm, a: Person, b: Person, causes: (Id | null)[], text?: string): Happening {
-  const [x, y] = [headOf(s, a.house) ?? a, headOf(s, b.house) ?? b];
   const young = !adult(s, a) || !adult(s, b);
   const e = emit(s, "betrothal", {
     who: [a, b], houses: [a.house, b.house], causes, heat: 4,
@@ -54,7 +53,7 @@ export function betroth(s: Realm, a: Person, b: Person, causes: (Id | null)[], t
       : say(s, ["{h0} and {h1} agree a match: {0} and {1}.", "{0} is promised to {1}. It is mostly about a river."])),
   });
   shiftRel(s, a.house, b.house, 0.35);
-  addThread(s, { kind: "betrothal", a: a.id, b: b.id, sworn: [x.id, y.id], cause: e.id });
+  addThread(s, { kind: "betrothal", a: a.id, b: b.id, cause: e.id });
   return e;
 }
 
@@ -143,13 +142,12 @@ export function hostagesPay(s: Realm, rebel: Person, against: Person, cause: Id)
   }
 }
 /** Kin of theirs who would suffer for it. */
-export const held = (s: Realm, p: Person, by: Id) => living(s).some((c) => c.ward === by && c.house === p.house && (siblings(c, p) || childrenOf(s, p.id).includes(c) || c.house === p.house));
+export const held = (s: Realm, p: Person, by: Id) => living(s).some((c) => c.ward === by && c.house === p.house);
 
 // ---- debts and thanks ---------------------------------------------------------
 
 export function tickVows(s: Realm) {
   for (const v of [...s.vows]) {
-    if (!s.vows.includes(v)) continue;
     // The crown's debts belong to whoever is wearing it.
     if (v.kind === "debt" && !alive(P(s, v.by))) { if (s.monarch === null) continue; if (s.monarch === v.to) { s.vows = s.vows.filter((x) => x !== v); continue; } v.by = s.monarch; }
     const by = P(s, v.by), to = P(s, v.to);

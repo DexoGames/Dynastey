@@ -89,7 +89,7 @@ function measure(k: number) {
     put("rivalry: times the attacker changes", es.filter((e, i) => i && e.who[0] !== es[i - 1].who[0]).length);
     const A = P(s, a), B = P(s, b), first = [A, B].filter((p) => p.died !== null).sort((x, y) => x.died! - y.died!)[0];
     const peace = s.log.filter((e) => ["mend", "amends"].includes(e.type) && e.who.slice(0, 2).includes(a) && e.who.slice(0, 2).includes(b)).pop(), after = peace ? es.filter((e) => e.id > peace.id).length : 9;
-    bump(endings, first?.killer !== undefined && first.killer === (first === A ? b : a) ? "one kills the other" : after < 2 ? "they make peace" : ["exile", "jail", "deposed", "disinherit"].includes(last.type) ? "one is driven out" : !first ? "still going" : first.killer === (first === A ? b : a) ? "one kills the other" : first.killer !== undefined ? "somebody else gets there first" : "one dies in bed");
+    bump(endings, first?.killer !== undefined && first.killer === (first === A ? b : a) ? "one kills the other" : after < 2 ? "they make peace" : ["exile", "jail", "deposed", "disinherit"].includes(last.type) ? "one is driven out" : !first ? "still going" : first.killer !== undefined ? "somebody else gets there first" : "one dies in bed");
   }
   put("years with a lasting rivalry on", busy.size / 250);
 

@@ -38,7 +38,7 @@ export function bet(s: Realm, on: Question, pick: Id | null, gold: number, back:
 }
 
 type Verdict = "won" | "lost" | "void";
-export interface Settled { bet: Bet; how: Verdict; e: Happening | null }
+export interface Settled { bet: Bet; how: Verdict }
 
 /** When a question about a reign is settled: the turn of a year, ten years or so off. */
 export const till = (t: number) => Math.ceil((t + LAST) / 12) * 12;
@@ -59,27 +59,26 @@ function judge(s: Realm, b: Bet, e: Happening): Verdict | null {
   return gone === b.pick ? "lost" : null;
 }
 
-function close(s: Realm, b: Bet, how: Verdict, e: Happening | null): Settled {
+function close(s: Realm, b: Bet, how: Verdict): Settled {
   const h = hand(s), got = how === "won" ? b.pays : how === "void" ? b.gold : 0;
   h.bets = h.bets.filter((x) => x !== b);
   h.purse += got;
-  h.won += got - b.gold;
   if (how !== "void") h.score[how === "won" ? 0 : 1]++;
-  return { bet: b, how, e };
+  return { bet: b, how };
 }
 
 /** Pays out on news, in the order it is heard. */
 export function hear(s: Realm, e: Happening): Settled[] {
   if (!s.hand?.bets.length) return [];
-  return [...s.hand.bets].flatMap((b) => { const v = judge(s, b, e); return v ? [close(s, b, v, e)] : []; });
+  return [...s.hand.bets].flatMap((b) => { const v = judge(s, b, e); return v ? [close(s, b, v)] : []; });
 }
 /** Once everything has been heard: whatever only needed time, and anything that ended without a word. */
 export function lapse(s: Realm): Settled[] {
   if (!s.hand?.bets.length) return [];
   return [...s.hand.bets].flatMap((b) => {
     const q = b.on;
-    if (q.kind === "reign") return s.monarch !== q.king ? [close(s, b, b.pick === null ? "won" : "lost", null)] : s.t >= q.until ? [close(s, b, b.pick !== null ? "won" : "lost", null)] : [];
-    if (q.kind === "war") return s.threads.some((t) => t.kind === "war" && t.cause === q.cause) ? [] : [close(s, b, "void", null)];
-    return b.pick !== null && !alive(P(s, b.pick)) ? [close(s, b, "lost", null)] : [];
+    if (q.kind === "reign") return s.monarch !== q.king ? [close(s, b, b.pick === null ? "won" : "lost")] : s.t >= q.until ? [close(s, b, b.pick !== null ? "won" : "lost")] : [];
+    if (q.kind === "war") return s.threads.some((t) => t.kind === "war" && t.cause === q.cause) ? [] : [close(s, b, "void")];
+    return b.pick !== null && !alive(P(s, b.pick)) ? [close(s, b, "lost")] : [];
   });
 }

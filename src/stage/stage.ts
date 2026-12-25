@@ -8,7 +8,7 @@ import { easeInOut, Fx } from "./fx";
 import { DEATH_ICON, type IconName } from "./icons";
 import { BLOOD, CREAM, GOLD, GOLD_DARK, HOUSE_COLOURS, INK, LOVE, alpha, mix } from "./palette";
 import { card, drawCoronet, drawCrown, drawEyes, drawFace, type Dress, type Expr, type Face } from "./portrait";
-import { drawArms } from "./heraldry";
+import { drawArms, shieldPath } from "./heraldry";
 import { perform } from "./acting";
 
 type C = CanvasRenderingContext2D;
@@ -19,8 +19,8 @@ export interface Node extends Pt {
   scale: number; vs: number; ts: number; rot: number; vr: number; alpha: number; ta: number;
   /** 0 alive .. 1 gone to stone */
   stone: number;
-  expr: Expr | null; exprFor: number; look: Pt | null; lookFor: number; gx: number; gy: number; blinkAt: number;
-  bars: number; flash: number; flashColour: string; ghost: number;
+  expr: Expr | null; exprFor: number; gx: number; gy: number; blinkAt: number;
+  bars: number; flash: number; flashColour: string;
 }
 interface Crest extends Pt { id: Id; tx: number; ty: number; vx: number; vy: number; scale: number; vs: number; ts: number; crack: number; rot: number; vr: number }
 
@@ -70,7 +70,7 @@ export class Stage {
       if (out) this.fx.fly("coin", purse(), () => this.pos(id), 0.65, o); else this.fx.fly("coin", { ...this.pos(id) }, purse, 0.75, o);
     }
   }
-  crown = { mode: "on" as "on" | "fly" | "float" | "none", holder: null as Id | null, x: 0, y: 0, rot: 0, from: { x: 0, y: 0 }, k: 0, dur: 1, land: null as null | (() => void) };
+  crown = { mode: "on" as "on" | "fly" | "float", holder: null as Id | null, x: 0, y: 0, rot: 0, from: { x: 0, y: 0 }, k: 0, dur: 1, land: null as null | (() => void) };
   cam = { x: 0, y: 0, z: 0.8 };
   camTo = { x: 0, y: 0, z: 0.8 };
   manual = false;
@@ -140,6 +140,8 @@ export class Stage {
     this.undead.clear();
     this.hiddenThreads.clear();
     this.worn.clear();
+    this.small.clear();
+    this.line = [];
     this.behind = false;
     this.fx.clear();
     this.month = r.t;
@@ -195,8 +197,8 @@ export class Stage {
         const from = person.mother !== null ? this.nodes.get(person.mother) : undefined;
         o = {
           id, x: from ? from.x : p.x, y: from ? from.y + 30 : p.y, vx: 0, vy: 0, tx: p.x, ty: p.y, scale: 0, vs: 0, ts: 1, rot: 0, vr: 0, alpha: 1, ta: 1,
-          stone: person.died !== null && !this.undead.has(id) ? 1 : 0, expr: null, exprFor: 0, look: null, lookFor: 0, gx: 0, gy: 0, blinkAt: 1 + Math.random() * 4,
-          bars: 0, flash: 0, flashColour: CREAM, ghost: 0,
+          stone: person.died !== null && !this.undead.has(id) ? 1 : 0, expr: null, exprFor: 0, gx: 0, gy: 0, blinkAt: 1 + Math.random() * 4,
+          bars: 0, flash: 0, flashColour: CREAM,
         };
         this.nodes.set(id, o);
       }
@@ -447,7 +449,6 @@ export class Stage {
       n.stone += ((gone ? 1 : 0) - n.stone) * (1 - Math.exp(-dt * 2.2));
       n.bars += ((p.standing === "jail" && !gone ? 1 : 0) - n.bars) * (1 - Math.exp(-dt * 7));
       n.flash = Math.max(0, n.flash - dt * 2.4);
-      if (n.ghost > 0) n.ghost = Math.max(0, n.ghost - dt * 0.3);
       if (n.exprFor > 0 && (n.exprFor -= dt) <= 0) n.expr = null;
       // Eyes: at the scandal if there is one, then at whoever is on their mind.
       const look = eyes ? eyes.find((q) => q !== n) ?? null : this.onMind(n.id);
@@ -584,7 +585,7 @@ export class Stage {
     this.fx.drawBits(c, true);
     c.restore();
     this.fx.drawActs(c, true);
-    this.drawBanners(c, s, dark);
+    this.drawBanners(c, dark);
   }
   private view(pad: number) {
     const a = this.toWorld(0, 0), b = this.toWorld(this.w, this.h);
@@ -695,7 +696,7 @@ export class Stage {
     const top = this.crown.holder;
     if (top !== null && this.line.length) {
       // The road the crown will take: from monarch down to the heir.
-      for (let id: Id | null = this.line[0], i = 0; id !== null && id !== top && i < 6; i++) { heirPath.add(id); const b = L.branches.find((q) => q.child === id); id = b ? (b.from ?? null) : null; const p = id !== null ? P(s, id) : null; if (p && p.id !== top && s.unions.some((u) => (u.a === p.id && u.b === top) || (u.b === p.id && u.a === top))) break; }
+      for (let id: Id | null = this.line[0], i = 0; id !== null && id !== top && i < 6; i++) { heirPath.add(id); const b = L.branches.find((q) => q.child === id); id = b ? (b.from) : null; const p = id !== null ? P(s, id) : null; if (p && p.id !== top && s.unions.some((u) => (u.a === p.id && u.b === top) || (u.b === p.id && u.a === top))) break; }
     }
     // Point at somebody, and their own parents and children stand out.
     const eye = this.hover ?? this.selected;
@@ -717,7 +718,6 @@ export class Stage {
     c.lineJoin = "round";
     for (const d of drawn) if (d.k > 0) {
       c.globalAlpha = d.a;
-      if (d.b.far) c.setLineDash([]);
       this.trace(c, d.pts, d.k);
       c.lineWidth = d.w + (d.b.far ? 3 : 4);
       c.strokeStyle = d.b.far ? paper : mix(INK, "#000000", dark);
@@ -771,7 +771,7 @@ export class Stage {
   private pin(c: C, id: Id, x: number, y: number) {
     const h = H(this.realm!, id);
     c.save(); c.translate(x, y); c.scale(0.36, 0.36);
-    c.beginPath(); c.moveTo(-38, -42); c.lineTo(38, -42); c.lineTo(38, 4); c.lineTo(24, 28); c.lineTo(0, 44); c.lineTo(-24, 28); c.lineTo(-38, 4); c.closePath();
+    shieldPath(c);
     c.lineWidth = 14; c.strokeStyle = INK; c.stroke();
     c.save(); c.clip(); c.translate(-38, -42); drawArms(c, h, 76, 86); c.restore();
     c.restore();
@@ -823,17 +823,16 @@ export class Stage {
     c.translate(o.x, o.y);
     c.rotate(o.rot);
     c.scale(o.scale * 0.84, o.scale * 0.84);
-    const shield = (dx: number, dy: number) => { c.beginPath(); c.moveTo(-38 + dx, -42 + dy); c.lineTo(38 + dx, -42 + dy); c.lineTo(38 + dx, 4 + dy); c.lineTo(24 + dx, 28 + dy); c.lineTo(dx, 44 + dy); c.lineTo(-24 + dx, 28 + dy); c.lineTo(-38 + dx, 4 + dy); c.closePath(); };
-    shield(5, 5); c.fillStyle = dark > 0.5 ? "#000" : INK; c.fill();
+    shieldPath(c, 5, 5); c.fillStyle = dark > 0.5 ? "#000" : INK; c.fill();
     c.save();
-    shield(0, 0); c.clip();
+    shieldPath(c); c.clip();
     c.translate(-38, -42); drawArms(c, h, 76, h.arms.length ? 80 : 74, o.crack * 0.85);
     c.restore();
-    shield(0, 0); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
+    shieldPath(c); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
     if (o.crack > 0.1) {
-      c.globalAlpha *= o.crack; c.lineWidth = 4;
+      c.save(); c.globalAlpha *= o.crack; c.lineWidth = 4;
       c.beginPath(); c.moveTo(6, -44); c.lineTo(-6, -20); c.lineTo(9, -4); c.lineTo(-8, 16); c.lineTo(3, 44); c.stroke();
-      c.globalAlpha = 1;
+      c.restore();
     }
     this.tag(c, h.name.toUpperCase(), 0, 56, INK, CREAM, 13, 110);
     c.restore();
@@ -946,24 +945,21 @@ export class Stage {
     c.fillStyle = king ? GOLD : p.id === this.selected ? CREAM : dark > 0.5 ? "#000000" : INK;
     card(c, p.sex, -r + 5, -r + 5, size);
     c.fill();
-    {
+    c.save();
+    if (n.stone < 0.97) {
       c.save();
-      if (n.stone < 0.97) {
-        c.save();
-        c.drawImage(img, -r, -r, size, size);
-        card(c, p.sex, -r, -r, size); c.clip();
-        c.translate(-r, -r);
-        c.scale(size / 100, size / 100);
-        drawEyes(c, f, n.gx, n.gy, n.blinkAt < 0 ? 1 : 0);
-        c.restore();
-      }
-      if (n.stone > 0.03) { c.globalAlpha *= clamp(n.stone * 1.03); c.drawImage(this.carved(f, n.id), -r, -r, size, size); }
+      c.drawImage(img, -r, -r, size, size);
+      card(c, p.sex, -r, -r, size); c.clip();
+      c.translate(-r, -r);
+      c.scale(size / 100, size / 100);
+      drawEyes(c, f, n.gx, n.gy, n.blinkAt < 0 ? 1 : 0);
       c.restore();
     }
+    if (n.stone > 0.03) { c.globalAlpha *= clamp(n.stone * 1.03); c.drawImage(this.carved(f, n.id), -r, -r, size, size); }
+    c.restore();
     if (n.bars > 0.02) {
       c.save();
       card(c, p.sex, -r, -r, size); c.clip();
-      c.fillStyle = INK;
       const drop = (1 - n.bars) * -size;
       for (let i = 0; i < 4; i++) { const x = -r + 6 + i * (size - 12) / 3 - 2.5; c.fillStyle = INK; c.fillRect(x, -r + drop, 6, size); c.fillStyle = "#77736a"; c.fillRect(x + 1.2, -r + drop, 1.8, size); }
       c.fillStyle = INK; c.fillRect(-r, -r + 12 + drop, size, 6); c.fillRect(-r, r - 18 + drop, size, 6);
@@ -1089,7 +1085,7 @@ export class Stage {
       this.trace(c, this.arc(a, b, 40)); c.stroke(); c.setLineDash([]);
     }
     // Parents who never married sit apart. The one the branch does not reach still gets a thread.
-    for (const b of this.layout?.branches ?? []) {
+    for (const b of this.layout!.branches) {
       const p = P(s, b.child);
       if (p.died !== null || !p.bastard || p.father === null || p.mother === null || b.other !== null || this.before.has(p.id)) continue;
       const a = this.nodes.get(b.from === p.father ? p.mother : p.father), n = this.nodes.get(p.id);
@@ -1231,7 +1227,6 @@ export class Stage {
 
   private drawCrownNow(c: C) {
     const cr = this.crown;
-    if (cr.mode === "none") return;
     const n = cr.holder !== null ? this.nodes.get(cr.holder) : undefined;
     if (cr.mode === "on" && (!n || n.scale <= 0.05)) return;
     const s = this.realm!;
@@ -1259,13 +1254,8 @@ export class Stage {
     for (const b of this.banners()) if (p.x > b.x - 4 && p.x < b.x + b.w + 4 && p.y < b.len + 14) return b.h.id;
     return null;
   }
-  bannerAt(id: Id): Pt {
-    const b = this.banners().find((x) => x.h.id === id);
-    return b ? { x: b.x + b.w / 2, y: b.len } : { x: 60, y: 60 };
-  }
   /** How long a banner hangs is how strong the house is. */
-  private drawBanners(c: C, s: Realm, dark: number) {
-    void s;
+  private drawBanners(c: C, dark: number) {
     const hung = this.banners();
     this.hang = { x: hung.length ? hung[hung.length - 1].x + hung[0].w + 14 : 0, y: Math.max(0, ...hung.map((b) => b.len)) + 14 };
     for (const b of hung) {
@@ -1274,7 +1264,7 @@ export class Stage {
       if (!sp) {
         sp = document.createElement("canvas"); sp.width = 120; sp.height = 300;
         const g = sp.getContext("2d")!;
-        drawArms(g, { ...b.h, sigil: b.h.sigil }, 120, 300);
+        drawArms(g, b.h, 120, 300);
         g.fillStyle = CREAM; g.fillRect(8, 0, 4, 300); g.fillRect(108, 0, 4, 300);
         this.bannerSprites.set(key, sp);
       }

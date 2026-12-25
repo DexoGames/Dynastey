@@ -25,7 +25,8 @@ export function esteem(s: Realm, e: Happening) {
   if (e.type === "plague" && s.monarch !== null) move(s, P(s, s.monarch), -0.05);
   if (e.secret || e.quiet) return;
   const [a, b] = e.who.map((id) => P(s, id));
-  if (a && a.id === s.monarch) move(s, a, DOES[e.type] ?? 0);
+  // Whoever steps down has already stopped wearing it.
+  if (a && (a.id === s.monarch || e.type === "abdicate")) move(s, a, DOES[e.type] ?? 0);
   else if (b && b.id === s.monarch) move(s, b, DONE_TO[e.type] ?? 0);
   // An heir in the cradle settles a good many arguments.
   if (e.type === "birth" && s.monarch !== null && e.heat >= 5) move(s, P(s, s.monarch), 0.03);

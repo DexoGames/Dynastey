@@ -85,7 +85,8 @@ export function drawSigil(ctx: Ctx, i: number, fill: string, cut: string) {
 }
 
 /** Heraldic field patterns, again in a 100x100 box. */
-export function drawField(ctx: Ctx, pattern: number, dark: string, w = 100, h = 100) {
+export function drawField(ctx: Ctx, pattern: number, dark: string) {
+  const w = 100, h = 100;
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, w, h);

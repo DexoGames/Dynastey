@@ -41,7 +41,7 @@ const NAMING = new Set<Happening["type"]>(["cadet", "unite", "inherit", "owned",
 export interface Asking { q: Question; who: Id[]; now: Id[]; t: number; hushed?: boolean }
 
 export class Player {
-  realm: Realm;
+  realm!: Realm;
   stage: Stage | null = null;
   told: Happening[] = [];
   /** The map as announced: who holds each region, and who kneels to a second crown. */
@@ -139,6 +139,7 @@ export class Player {
   }
   private cash(xs: Settled[]) {
     if (!xs.length) return;
+    for (const x of xs) if (x.bet.pick !== null) x.bet = { ...x.bet, pick: this.face(x.bet.on, x.bet.pick) };
     for (const x of xs) { const id = x.bet.pick ?? (x.bet.on.kind === "reign" ? x.bet.on.king : null); if (id !== null && x.how !== "lost") this.stage?.coins(id, false); }
     this.settled.push(...xs);
     this.tag();
@@ -166,7 +167,7 @@ export class Player {
   private recrown() {
     this.crowns = schisms(this.realm).map((t) => ({ king: t.king, houses: [...t.houses] }));
     const r = this.realm;
-    this.lords = powers(r).filter((p) => !p.rival).map((p) => ({ who: p.id, house: p.house, rank: p.rank ?? "lord", to: isFree(r, p.house) ? null : crownOver(r, p.house)?.king ?? r.monarch }));
+    this.lords = powers(r).filter((p) => !p.rival).map((p) => ({ who: p.id, house: p.house, rank: p.rank ?? "lord", to: isFree(r, p.house) ? null : crownOver(r, p.house)?.king ?? r.monarch ?? r.reigns[r.reigns.length - 1].who }));
     if (this.stage) { this.stage.rivals = new Set(this.crowns.map((t) => t.king)); this.stage.lords = new Map(this.lords.map((l) => [l.who, l])); }
   }
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
@@ -281,7 +282,7 @@ export class Player {
         if (e.was) st.before.set(e.was.child, e.was);
         if (e.type === "newhouse") for (const p of s.people) if (p.birthHouse === e.houses[0]) st.unborn.add(p.id);
       }
-      for (const p of s.people) if (p.died === s.t && !all.some((e) => e.quiet && e.who[0] === p.id)) st.undead.add(p.id);
+      for (const p of s.people) if (p.died === s.t && es.some((e) => e.how && e.who[0] === p.id)) st.undead.add(p.id);
       const fresh = new Set(es.map((e) => e.id));
       for (const t of s.threads) if (fresh.has(t.cause) && t.kind !== "pregnancy") st.hiddenThreads.add(t.id);
       this.queue.push(...es);
@@ -294,8 +295,8 @@ export class Player {
     this.now = e;
     this.told.push(e);
     this.heard.add(e.id);
-    this.wonder(e);
     this.cash(hear(s, e));
+    this.wonder(e);
     this.tag();
     const b = e.type === "raven" || e.type === "coin" ? 1 : Math.max(0, ...e.causes.map((c) => this.blame.get(c) ?? 0)) * (e.type === "saga" ? 1 : 0.78);
     if (b > 0.25) this.blame.set(e.id, b);
@@ -330,15 +331,21 @@ export class Player {
     st.worn.clear();
     if (s.monarch !== null && st.crown.mode !== "fly") { st.crown.mode = "on"; st.crown.holder = s.monarch; }
     st.sync();
+    this.cash(lapse(s));
     // Anything that ended without a word.
     this.asking = this.asking.filter((a) => (a.q.kind === "war" ? s.threads.some((t) => t.kind === "war" && t.cause === (a.q as { cause: Id }).cause) : a.q.kind === "reign" && a.q.king === s.monarch));
-    this.cash(lapse(s));
+    // So can one side of a war.
+    for (const a of this.asking) {
+      const w = a.q.kind === "war" ? threadsOf(s, "war").find((t) => t.cause === (a.q as { cause: Id }).cause) : undefined;
+      if (!w) continue;
+      const on = a.who.map((id) => w.sides.some((x) => x.first === id));
+      a.who = a.who.filter((_, i) => on[i]);
+      a.now = a.now.filter((_, i) => on[i]);
+    }
     if (this.loud) this.bookie.askWar(s);
     if (this.bookie.stale(s, this.loud)) { this.bookie.ask(s); this.loud = false; }
   }
   private loud = false;
-  get contested(): boolean { return this.realm.monarch === null && threadsOf(this.realm, "war").length > 0; }
-  byWho(id: Id) { return this.told.filter((e) => e.who.includes(id)); }
 }
 /** A game saved by an older version might be missing something. Better to find out before it is on the table. */
 export function playable(g: Game): boolean { try { step(fork(g.realm)); return true; } catch { return false; } }

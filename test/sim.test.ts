@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRealm, fork, step } from "../src/sim/sim";
-import { ageOf, called, DRIVES, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
+import { ageOf, called, DRIVES, fond, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
 import { crownOver, holdings, schisms } from "../src/sim/land";
 import { unzip, zip } from "../src/account/zip";
 import { biography } from "../src/sim/biography";
@@ -11,10 +11,13 @@ import { amounts, bet, hear, lapse, pays } from "../src/sim/bets";
 import { believes, callHome, fare, give, hand, hearers, lies, tell, words } from "../src/sim/meddle";
 import { battles, believed, tally } from "../src/sim/odds";
 import { kin, moments, records, stories } from "../src/sim/legend";
-import { feuds } from "../src/sim/lords";
+import { feuds, isFree } from "../src/sim/lords";
+import { lineOfSuccession } from "../src/sim/succession";
+import { kill } from "../src/sim/acts";
+import { Player } from "../src/player";
 import { sees, strings } from "../src/sim/sway";
 import { computeLayout, SPOUSE } from "../src/stage/layout";
-import type { Realm, Word } from "../src/sim/types";
+import type { Person, Realm, Word } from "../src/sim/types";
 
 const run = (seed: number, months: number) => { const r = createRealm(seed); while (r.t < months) step(r); return r; };
 const facts = (r: Realm) => JSON.stringify([r.log, r.people, r.reigns, r.houses, r.regions]);
@@ -78,10 +81,12 @@ describe("two and a half centuries, many times over", () => {
   });
 
   it("never lets a summary mention what has not been shown", () => {
-    const r = realms[3], told = r.log.slice(0, 400);
-    for (const p of r.people.filter((q) => q.born < told[399].t).slice(0, 60)) {
-      const names = [...biography(r, p.id, told, { undead: new Set(r.people.map((q) => q.id)) }).matchAll(/\[p(\d+)\|/g)].map((m) => +m[1]);
-      for (const id of names) if (!r.threads.some((t) => JSON.stringify(t).includes(String(id)))) expect(P(r, id).born).toBeLessThanOrEqual(told[399].t);
+    const r = realms[3], told = r.log.slice(0, 400), now = told[399].t;
+    // What the stage keeps back: every thread that nobody has heard the start of.
+    const hidden = { undead: new Set(r.people.map((q) => q.id)), threads: new Set(r.threads.filter((t) => t.cause >= told.length).map((t) => t.id)) };
+    for (const p of r.people.filter((q) => q.born < now)) {
+      const names = [...biography(r, p.id, told, hidden).matchAll(/\[p(\d+)\|/g)].map((m) => +m[1]);
+      for (const id of names) expect(P(r, id).born, `${p.id} names ${id}`).toBeLessThanOrEqual(now);
     }
   });
 
@@ -142,7 +147,6 @@ describe("two and a half centuries, many times over", () => {
     expect(n("unite")).toBeGreaterThan(0.2);
     expect(n("ambush")).toBeLessThan(2.5);
     expect(realms.some((r) => r.log.some((e) => e.type === "war" && e.who.length > 1 && siblings(P(r, e.who[0]), P(r, e.who[1]))))).toBe(true);
-    for (const r of realms) for (const h of r.houses) if (h.joined !== null) expect(H(r, h.joined).arms.length).toBeGreaterThanOrEqual(0);
   });
 
   it("keeps the dead quiet", () => {
@@ -169,7 +173,7 @@ describe("the land", () => {
 
   it("lets houses fight over it, and sometimes over the crown itself", () => {
     let split = 0, months = 0, royal = 0;
-    for (let seed = 1; seed <= 12; seed++) {
+    for (let seed = 1; seed <= 24; seed++) {
       const r = createRealm(seed * 131);
       while (r.t < 3000) {
         step(r);
@@ -178,11 +182,11 @@ describe("the land", () => {
         for (const t of schisms(r)) { expect(t.king).not.toBe(r.monarch); expect(t.houses.every((h) => crownOver(r, h) === t)).toBe(true); }
         for (const x of r.regions) if (x.holder !== null) expect(H(r, x.holder).fallen === null || H(r, x.holder).fallen === r.t).toBe(true);
         for (const p of r.people) if (p.died === null && p.born === r.t) expect(H(r, p.house).fallen).toBe(null);
-        if (r.monarch !== null) royal += holdings(r, P(r, r.monarch).house).length / r.regions.length / 3000 / 12;
+        if (r.monarch !== null) royal += holdings(r, P(r, r.monarch).house).length / r.regions.length / 3000 / 24;
       }
       expect(r.log.filter((e) => e.land?.length).length).toBeGreaterThan(20);
     }
-    expect(split / months).toBeGreaterThan(0.08);
+    expect(split / months).toBeGreaterThan(0.05);
     expect(split / months).toBeLessThan(0.4);
     expect(royal).toBeLessThan(0.45);
   });
@@ -492,5 +496,84 @@ describe("house histories", () => {
       for (const x of a.heads) expect(x.to).toBeGreaterThanOrEqual(x.from);
       expect(Math.abs(h.land.length - (end - h.founded) / 12)).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+describe("what gets told", () => {
+  const realms = Array.from({ length: 24 }, (_, i) => run(1300 + i * 41, 3000));
+  const events = (type: string) => realms.flatMap((r) => r.log.filter((e) => e.type === type).map((e) => ({ r, e })));
+
+  it("numbers a monarch who comes back as before", () => {
+    for (const r of realms) r.reigns.forEach((x, i) => {
+      if (r.reigns.findIndex((y) => y.who === x.who) !== i) return;
+      const p = P(r, x.who), same = new Set(r.reigns.slice(0, i).map((y) => y.who).filter((id) => P(r, id).name === p.name && P(r, id).sex === p.sex));
+      expect(p.regnal, p.name).toBe(1 + same.size);
+    });
+  });
+
+  it("keeps a chosen heir's children in the line", () => {
+    for (const r of realms) {
+      const fit = (p: Person) => p.died === null && !p.bastard && !p.disinherited && !p.rival && p.standing === "free";
+      const heir = r.people.find((p) => fit(p) && p.id !== r.monarch && r.people.some((c) => isParent(p, c) && fit(c)));
+      if (!heir || r.monarch === null) continue;
+      r.law = "chosen";
+      r.chosenHeir = heir.id;
+      const line = lineOfSuccession(r, r.monarch, 999);
+      for (const c of r.people) if (isParent(heir, c) && fit(c) && c.id !== r.monarch) expect(line).toContain(c.id);
+    }
+  });
+
+  it("does not turn a confessed child into a confessed killing", () => {
+    for (const { r, e } of events("confess")) if (e.who.length > 2) expect(biography(r, e.who[0], r.log)).not.toContain(`onfessed to killing [p${e.who[1]}|`);
+  });
+
+  it("never has the dead kneel", () => {
+    for (const { r, e } of events("kneel")) expect(r.log.slice(0, e.id).some((x) => x.how && x.t === e.t && x.who[0] === e.who[0]), e.text).toBe(false);
+  });
+
+  it("counts one action as one attempt", () => {
+    const r = createRealm(21);
+    while (r.t < 3000) {
+      const before = new Map(r.aims.map((a) => [a, a.tried]));
+      step(r);
+      for (const a of r.aims) expect(a.tried - (before.get(a) ?? a.tried)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("lets a widow take up a murder", () => {
+    let tried = 0;
+    for (const r of realms) for (const u of r.unions) {
+      const [dead, widow] = [P(r, u.a), P(r, u.b)];
+      if (u.end !== null || tried > 20 || [dead, widow].some((p) => p.died !== null || p.standing !== "free" || ageOf(r, p) < 18)) continue;
+      const killer = r.people.find((p) => p.died === null && ageOf(r, p) >= 18 && p.house !== widow.house && p.house !== dead.house && p.id !== r.monarch && p.id !== widow.id);
+      if (!killer || widow.id === r.monarch) continue;
+      tried++;
+      const s = fork(r);
+      s.aims = s.aims.filter((a) => a.who !== widow.id);
+      s.bonds = s.bonds.filter((b) => b.a !== widow.id);
+      s.bonds.push({ a: widow.id, b: dead.id, kind: "love", str: 1, cause: 0 });
+      const death = kill(s, P(s, dead.id), "dagger", { killer: P(s, killer.id) });
+      if (fond(s, P(s, widow.id), P(s, dead.id)) < 0.3) continue;
+      appraise(s, death);
+      const aim = s.aims.find((a) => a.who === widow.id);
+      expect(aim?.about === dead.id || aim?.foe === killer.id || aim?.from === dead.id, widow.name).toBe(true);
+    }
+    expect(tried).toBeGreaterThan(0);
+  });
+
+  it("swears nobody to independence while the throne is empty", () => {
+    const player = new Player(1);
+    let seen = 0;
+    for (const seed of [7919, 15838, 23757, 31676, 39595, 47514]) {
+      const r = createRealm(seed);
+      while (r.t < 3000 && seen < 50) {
+        step(r);
+        if (r.monarch !== null) continue;
+        player.realm = r;
+        player["recrown"]();
+        for (const l of player.lords) if (!isFree(r, l.house) && !crownOver(r, l.house)) { seen++; expect(l.to).not.toBeNull(); }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 });

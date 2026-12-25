@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { beat, newSeed, playable, seedFromHash, SPEEDS, type Player } from "./player";
+import { newSeed, playable, seedFromHash, SPEEDS, type Player } from "./player";
 import { bring, follow as keepUp } from "./account/sync";
 import { Stage } from "./stage/stage";
 import { HOUSE_COLOURS } from "./stage/palette";
@@ -108,7 +108,7 @@ export function App({ player }: { player: Player }) {
 
   const r = player.realm, holder = stage?.crown.holder ?? r.monarch;
   const col = holder !== null ? HOUSE_COLOURS[H(r, P(r, holder).house).color] : null;
-  const accent = col ? { "--accent": col.main, "--accent-deep": col.dark, "--accent-light": col.light } as CSSProperties : undefined;
+  const accent = col ? { "--accent": col.main, "--accent-light": col.light } as CSSProperties : undefined;
 
   return (
     <Unsaid.Provider value={stage?.undead ?? null}><Worn.Provider value={stage?.worn ?? null}><div className={s.app} style={accent}>
@@ -125,7 +125,7 @@ export function App({ player }: { player: Player }) {
         {picked === null && house !== null && house < r.houses.length && <HouseCard player={player} id={house} onPick={show} onClose={() => pick(null)} />}
         {desk && <Desk key={desk === true ? "new" : JSON.stringify(desk)} player={player} start={desk === true ? null : desk} onClose={() => write(null)} />}
         {slip && <Slip key={JSON.stringify(slip)} player={player} on={slip} onClose={() => stake(null)} />}
-        <Scene onWrite={player.ready && !desk && !slip ? write : undefined} beside={picked !== null || house !== null} realm={r} holder={holder} event={desk || slip ? null : player.now} secs={player.now ? beat(player.now) / player.speed : 1} onPick={show} onSkip={() => player.skip()} />
+        <Scene onWrite={player.ready && !desk && !slip ? write : undefined} beside={picked !== null || house !== null} realm={r} holder={holder} event={desk || slip ? null : player.now} onPick={show} onSkip={() => player.skip()} />
         {big && <Map player={player} house={house} onHouse={lordOf} big onBig={() => setBig(false)} />}
         {player.done && <Epilogue key={player.id} player={player} onNew={() => fresh()} />}
         {library && <Library player={player} onOpen={resume} onClose={() => shelf(false)} />}

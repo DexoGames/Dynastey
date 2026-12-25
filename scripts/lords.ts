@@ -1,12 +1,13 @@
 // How long feuds and independent lords last: npx tsx scripts/lords.ts
 import { createRealm, step } from "../src/sim/sim";
-import { livingHouses, headOf } from "../src/sim/realm";
+import { livingHouses, headOf, threadsOf } from "../src/sim/realm";
+import type { ThreadOf } from "../src/sim/types";
 const N = 30; let n = 0, fr = 0, free = 0, anyFree = 0, months = 0, act = 0, anyFeud = 0, dukes = 0, lords = 0; const len: number[] = [], gen: number[] = [], dead: number[] = [], how: Record<string, number> = {}, ev: Record<string, number> = {}, spell: number[] = [];
-for (let i = 1; i <= N; i++) { const s = createRealm(i * 7919); const seen = new Map<number, any>(); const start = new Map<number, number>();
+for (let i = 1; i <= N; i++) { const s = createRealm(i * 7919); const seen = new Map<number, ThreadOf<"feud">>(); const start = new Map<number, number>();
   for (let m = 0; m < 3000; m++) { step(s); months++;
-    const f = s.threads.filter((t) => t.kind === "feud") as any[]; act += f.length; if (f.length) anyFeud++;
+    const f = threadsOf(s, "feud"); act += f.length; if (f.length) anyFeud++;
     for (const t of f) seen.set(t.id, t);
-    for (const t of seen.values()) if (!f.includes(t) && !t.done) { t.done = true; n++; len.push((s.t - t.start) / 12); gen.push(Math.max(t.heads[0].length, t.heads[1].length)); dead.push(t.lost[0] + t.lost[1]); }
+    for (const [id, t] of seen) if (!f.includes(t)) { seen.delete(id); n++; len.push((s.t - t.start) / 12); gen.push(Math.max(t.heads[0].length, t.heads[1].length)); dead.push(t.lost[0] + t.lost[1]); }
     const hs = livingHouses(s), k = hs.filter((h) => h.free !== null); free += k.length; if (k.length) anyFree++;
     for (const h of hs) { if (h.free !== null && !start.has(h.id)) { start.set(h.id, s.t); fr++; } if (h.free === null && start.has(h.id)) { spell.push((s.t - start.get(h.id)!) / 12); start.delete(h.id); } }
     for (const h of hs) { const p = headOf(s, h.id); if (!p || p.id === s.monarch) continue; if (p.rank === "duke") dukes++; else if (p.rank === "lord") lords++; } }

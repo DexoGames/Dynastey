@@ -1,11 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { DEATH_ICON, EVENT_ICON } from "../stage/icons";
+import { iconOf } from "../stage/icons";
 import { yearOf } from "../sim/realm";
 import type { Happening, Id, Realm } from "../sim/types";
 import { cx, Icon, Prose } from "./bits";
 import s from "./Epilogue.module.css";
 
-export const iconOf = (e: Happening) => (e.how ? DEATH_ICON[e.how] : EVENT_ICON[e.type]);
 export const span = (a: number, b: number) => (a === b ? `${a}` : `${a}-${b}`);
 /** Where to read more, about a person or a house. */
 export interface Go { who: (id: Id) => void; house: (id: Id) => void }

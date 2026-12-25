@@ -8,7 +8,8 @@ import { called, H, P, traitsOf, yearOf } from "../sim/realm";
 import type { Happening, Id, Realm } from "../sim/types";
 import { colourOf, Crest, cx, Icon, Portrait, Prose, Shield } from "./bits";
 import { Families, House } from "./Houses";
-import { iconOf, Line, span, type Go } from "./Line";
+import { iconOf } from "../stage/icons";
+import { Line, span, type Go } from "./Line";
 import s from "./Epilogue.module.css";
 
 /** The curtain: every head that wore it, and the stories nobody planned. */

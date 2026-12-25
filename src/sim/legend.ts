@@ -6,7 +6,7 @@ import type { Happening, Id, Realm, Saga } from "./types";
  * a walk backwards from how something ended to where it began. Nothing here is
  * written in advance: it only picks which of the true stories to tell.
  */
-export interface Story { title: string; who: Id[]; beats: Happening[]; weight: number }
+export interface Story { title: string; who: Id[]; beats: Happening[] }
 export interface Moment { e: Happening; age: number }
 
 const BEATS = 6;
@@ -70,7 +70,7 @@ function pickStories(s: Realm, id: Id | null, n: number, least: number): Story[]
     return { beats, saga, weight: score[end.id] * (0.4 + beats.length / 10) * (saga ? 1.45 : 1) };
   }).sort((a, b) => b.weight - a.weight || a.beats[0].id - b.beats[0].id);
   const used = new Set<Id>(), names = new Set<string>(), kinds = new Map<string, number>();
-  for (const { beats, saga, weight } of all) {
+  for (const { beats, saga } of all) {
     if (out.length >= n) break;
     if (beats.length < least || beats.filter((b) => used.has(b.id)).length > 1) continue;
     if (id !== null && beats.filter((b) => b.who.includes(id)).length < Math.max(2, beats.length * 0.45)) continue;
@@ -85,7 +85,7 @@ function pickStories(s: Realm, id: Id | null, n: number, least: number): Story[]
     names.add(title).add(pair);
     kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
     beats.forEach((b) => used.add(b.id));
-    out.push({ title, who: who.slice(0, 3), beats, weight });
+    out.push({ title, who: who.slice(0, 3), beats });
   }
   return out;
 }
@@ -94,7 +94,7 @@ function pickStories(s: Realm, id: Id | null, n: number, least: number): Story[]
 export function moments(s: Realm, id: Id, n = 9): Moment[] {
   const p = P(s, id), best = new Map<string, Happening>();
   for (const e of s.log) {
-    if (!shown(e) || !e.who.includes(id) || e.type === "aim" || e.type === "grown" || e.type === "birth" && e.who[0] !== id) continue;
+    if (!shown(e) || !e.who.includes(id) || e.type === "aim" || e.type === "grown") continue;
     if (e.t < p.born || p.died !== null && e.t > p.died || e.type === "birth" || e.type === "lovechild" && e.who[0] === id) continue;
     // One of each kind, and never two on top of each other.
     const key = e.how || e.type === "coronation" ? `one${e.id}` : e.type, old = best.get(key);

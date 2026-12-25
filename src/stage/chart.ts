@@ -153,7 +153,6 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
     c.stroke(e.path);
   }
   c.setLineDash([]);
-  c.strokeStyle = INK;
   // Where one crown's word stops and another's starts.
   if (o.crowns.length || free.size) for (const e of m.edges) {
     if (e.b === null || o.land[e.a] === null || o.land[e.b] === null || sworn(o.land[e.a]) === sworn(o.land[e.b])) continue;

@@ -1,5 +1,4 @@
-import { closeKin, emit, isParent, P } from "./realm";
-import { siblings } from "./realm";
+import { closeKin, emit, isParent, P, siblings } from "./realm";
 import { nemesis } from "./aims";
 import { feudOf } from "./lords";
 import type { EventType, Happening, Id, Realm, Saga } from "./types";
@@ -17,15 +16,11 @@ const HOSTILE: EventType[] = ["insult", "plot", "foiled", "murder", "wrongcup", 
 function note(s: Realm, key: string, title: string, who: Id[], houses: Id[], events: Id[], size: number, text: string) {
   const old = s.sagas.find((g) => g.key === key);
   if (old) {
-    const grew = size > old.size;
-    old.size = Math.max(size, old.size);
+    if (size > old.size) { old.size = size; old.title = title; }
     old.events = events;
-    old.t = s.t;
-    if (!grew) return;
-    old.title = title;
     return;
   }
-  const g: Saga = { id: s.nextId++, key, title, who, houses, events, t: s.t, size };
+  const g: Saga = { key, title, who, houses, events, size };
   s.sagas.push(g);
   emit(s, "saga", { who, houses, causes: events.slice(-4), heat: 5, title, text });
 }
@@ -50,7 +45,7 @@ export function sift(s: Realm, from: number) {
     if ((HOSTILE.includes(e.type) || e.type === "squabble" || e.type === "cadet" || e.type === "war") && e.who.length > 1) {
       const [a, b] = [P(s, e.who[0]), P(s, e.who[1])];
       if (siblings(a, b)) {
-        const run = s.log.filter((x) => x.who[0] !== undefined && x.who[1] !== undefined && [x.who[0], x.who[1]].includes(a.id) && [x.who[0], x.who[1]].includes(b.id) && (HOSTILE.includes(x.type) || x.type === "squabble" || x.type === "cadet" || x.type === "war"));
+        const run = between(s, a.id, b.id, [...HOSTILE, "squabble", "cadet", "war"]);
         if (run.length >= 5) { const [x, y] = [a, b].sort((p, q) => p.id - q.id); note(s, `sib-${x.id}-${y.id}`, `${x.name} against ${y.name}`, [x.id, y.id], [], run.map((q) => q.id), run.length, "{0} and {1} grew up together, and never forgave it."); }
       }
     }

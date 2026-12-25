@@ -1,8 +1,7 @@
 :root {
     /* The chrome wears the colours of whoever is on the throne. App sets these
-       three; everything else here is the shared dexo.games palette. */
+       two; everything else here is the shared dexo.games palette. */
     --accent: #e8b923;
-    --accent-deep: #a87a10;
     --accent-light: #ffe08a;
 
     --gold: #e8b923;

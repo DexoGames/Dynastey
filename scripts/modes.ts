@@ -14,10 +14,10 @@ import type { Id, Realm, Word } from "../src/sim/types";
 
 const YEARS = 10;
 interface Act { mode: string; kind: string; run: (s: Realm) => number | null; /** Who it was meant to help, or hurt. */ aim?: Id; sign?: 1 | -1 }
-interface Out { king: Record<string, number>; live: Record<Id, number>; tale: number; cast: number; first: number; hurt: number }
+interface Out { king: Record<string, number>; live: Record<Id, number>; tale: number; cast: number; first: number }
 
 function roll(s: Realm, act: Act | null, n: number, off: number, cast: Id[]): Out {
-  const o: Out = { king: {}, live: {}, tale: 0, cast: 0, first: 0, hurt: 0 };
+  const o: Out = { king: {}, live: {}, tale: 0, cast: 0, first: 0 };
   for (let i = 0; i < n; i++) {
     const f = fork(s), from = f.log.length;
     const root = act ? act.run(f) : null;

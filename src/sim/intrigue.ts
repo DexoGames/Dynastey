@@ -1,5 +1,5 @@
 import {
-  addBond, adult, ageOf, alive, bond, chest, coinOf, childrenOf, closeKin, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unlike, unionOf,
+  addBond, adult, ageOf, alive, bond, chest, coinOf, childrenOf, closeKin, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unlike, unionOf, recently,
 } from "./realm";
 import { chance, clamp, int, range } from "./rng";
 import { canMarry, kill, marry, say, stake } from "./acts";
@@ -11,6 +11,7 @@ import { schemeAgainst, type Add } from "./storylets";
 import { crownOver, holdings } from "./land";
 import { rightOf } from "./right";
 import type { Id, Person, Realm } from "./types";
+import { courting } from "./blood";
 
 /**
  * The slow machinery behind famous successions: promises, hostages, debts,
@@ -22,10 +23,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
   const free = all.filter((p) => p.standing === "free"), adults = free.filter((p) => adult(s, p));
   const war = threadsOf(s, "war")[0], regency = threadsOf(s, "regency")[0];
   const houses = livingHouses(s);
-  const since = (type: string, months: number, f: (e: Realm["log"][number]) => boolean = () => true) => {
-    for (let i = s.log.length - 1; i >= 0 && s.t - s.log[i].t < months; i--) if (s.log[i].type === type && f(s.log[i])) return true;
-    return false;
-  };
+  const since = recently(s);
   const g = (a: Person, b: Person) => bond(s, a.id, b.id, "grudge");
 
   // ---- brothers and sisters ---------------------------------------------------
@@ -102,7 +100,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
 
   // ---- promises of marriage -----------------------------------------------------
 
-  const settled = (p: Person) => !!unionOf(s, p) || !!betrothed(s, p.id) || p.standing !== "free" || s.threads.some((t) => (t.kind === "courtship" && (t.target === p.id || t.suitors.some((q) => q.who === p.id))) || (t.kind === "affair" && (t.a === p.id || t.b === p.id)));
+  const settled = (p: Person) => !!unionOf(s, p) || !!betrothed(s, p.id) || p.standing !== "free" || courting(s, p);
   if (!war && threadsOf(s, "betrothal").length < 3) for (const h of houses) for (const k of houses) {
     if (h.id >= k.id || h.power + k.power < 45) continue;
     const X = headOf(s, h.id), Y = headOf(s, k.id);

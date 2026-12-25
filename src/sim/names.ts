@@ -56,7 +56,7 @@ export function placeName(s: Realm): string {
 }
 
 /** Nobody shares a name with the living. `forebears` are names worth keeping: repeat one to make it likelier. */
-export function personName(s: Realm, sex: Sex, tongue: number, forebears: string[] = [], pride = 0.5): string {
+export function personName(s: Realm, sex: Sex, tongue: number, forebears: string[], pride: number): string {
   const living = new Set(s.people.filter((p) => p.died === null).map((p) => p.name));
   const honour = forebears.filter((n) => !living.has(n));
   if (honour.length && rnd(s) < pride) return pick(s, honour);

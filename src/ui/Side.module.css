@@ -29,9 +29,6 @@
 .host { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 6px; background: var(--c); transition: flex-grow 0.8s cubic-bezier(0.3, 1.5, 0.4, 1); }
 .host > span:last-child { display: flex; gap: 3px; min-width: 0; overflow: hidden; }
 .host + .host { border-left: 4px solid var(--bone); flex-direction: row-reverse; }
-/* A border, not a battle line. */
-.split { padding-top: 14px; }
-.split .host + .host { border-left: 5px dashed var(--bone); }
 .omen { color: #b9a3ff; }
 .omen p { font-size: 0.76rem; font-weight: 500; line-height: 1.4; }
 

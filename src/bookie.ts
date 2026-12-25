@@ -34,10 +34,8 @@ export class Bookie {
     if (r.monarch !== this.king) { this.odds = Object.fromEntries(Object.entries(this.odds).filter(([k]) => +k !== r.monarch && +k < r.people.length && alive(P(r, +k)))); this.falls = { t: r.t, months: [] }; }
     this.king = r.monarch;
     this.asked = r.t;
-    this.at = r.t;
     this.post(r, "crown");
   }
-  private at = 0;
   /** Wars move faster than anything else, so they are asked about on their own. */
   askWar(r: Realm) {
     const wars = threadsOf(r, "war");
@@ -65,7 +63,7 @@ export class Bookie {
           const { into, n } = d, keep = Math.max(0, 8 - n / 5), next: Record<Id, number> = {};
           for (const k of new Set([...Object.keys(into), ...Object.keys(this.old)])) if (+k >= 0) { const v = ((into[+k] ?? 0) + (this.old[+k] ?? 0) * keep) / (n + keep); if (v > 0.012) next[+k] = v; }
           this.odds = next;
-          if (n >= ENOUGH) this.falls = { t: this.at, months: d.falls };
+          if (n >= ENOUGH) this.falls = { t: this.asked, months: d.falls };
         }
         this.changed();
       };
