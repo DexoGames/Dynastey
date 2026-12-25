@@ -1,4 +1,4 @@
-import { addBond, adult, alive, bond, closeKin, emit, H, headOf, houseRel, living, opinion, P, spouseOf, threadsOf } from "./realm";
+import { addBond, adult, alive, bond, closeKin, emit, H, headOf, houseRel, living, opinion, P, spouseOf, threadsOf, ref } from "./realm";
 import { chance, clamp } from "./rng";
 import { say, sentence } from "./acts";
 import { aimOf, want } from "./aims";
@@ -180,7 +180,7 @@ function act(s: Realm, p: Person, w: Word, cause: Id) {
       else denounce(s, x!, p, causes);
       return;
     case "scheme": schemeAgainst(s, p, about, "grudge", causes); return;
-    case "duel": duel(s, p, about, cause, `over ${z.name}`, null); return;
+    case "duel": duel(s, p, about, cause, `over ${ref(z)}`, null); return;
     case "squeeze": squeeze(s, p, about, causes); return;
     case "claim": {
       const king = s.monarch !== null ? P(s, s.monarch) : null, c = king && king.id !== p.id ? claimOf(s, p, king, lineOfSuccession(s)) : null;

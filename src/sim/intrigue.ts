@@ -1,5 +1,5 @@
 import {
-  addBond, adult, ageOf, alive, bond, chest, coinOf, childrenOf, closeKin, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unlike, unionOf, recently,
+  addBond, adult, ageOf, alive, bond, chest, coinOf, childrenOf, closeKin, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unlike, unionOf, recently, ref
 } from "./realm";
 import { chance, clamp, int, range } from "./rng";
 import { canMarry, kill, marry, say, stake } from "./acts";
@@ -122,7 +122,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     if (!o) continue;
     const pullOf = Math.max(o.love, o.gain);
     add("elope", [x, o.q, y], 0.1 + pullOf * 1.1 + x.drives.passion * 0.25 - x.honour * 0.35, 6, [t.cause, bond(s, x.id, o.q.id, "love")?.cause], () =>
-      marry(s, x, o.q, o.love > o.gain ? 0.88 : 0.45, [t.cause, bond(s, x.id, o.q.id, "love")?.cause ?? null], o.love > o.gain ? `{0} marries {1} in secret, though ${x.name} was promised to ${y.name}.` : `{0} marries {1}. ${x.name} was promised to ${y.name}, who had less land.`, "elope"));
+      marry(s, x, o.q, o.love > o.gain ? 0.88 : 0.45, [t.cause, bond(s, x.id, o.q.id, "love")?.cause ?? null], o.love > o.gain ? `{0} marries {1} in secret, though ${ref(x)} was promised to ${ref(y)}.` : `{0} marries {1}. ${ref(x)} was promised to ${ref(y)}, who had less land.`, "elope"));
   }
 
   // ---- two houses under one roof --------------------------------------------------

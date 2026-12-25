@@ -4,7 +4,7 @@ import { H, P, called, threadsOf, yearOf } from "../sim/realm";
 import { words } from "../sim/meddle";
 import type { Happening, Id, Realm, Word } from "../sim/types";
 import { isScene } from "../player";
-import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield, Worn } from "./bits";
+import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield, Worn, useTitle } from "./bits";
 import s from "./Scene.module.css";
 
 interface Props { realm: Realm; holder: Id | null; event: Happening | null; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean; onWrite?: (w: Word) => void }
@@ -37,6 +37,7 @@ const COLD: Partial<Record<Happening["type"], string>> = {
 };
 
 function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e: Happening; onPick: (id: Id) => void }) {
+  const name = useTitle(realm);
   const line = <p className={s.line}><Prose realm={realm} text={e.text} onPick={onPick} /></p>;
   const [a, b] = e.who;
   const A = a !== undefined ? P(realm, a) : null;
@@ -54,7 +55,7 @@ function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e
             return (
               <div key={id} className={s.side} style={{ "--c": c.main, "--cd": c.dark, flexGrow: side ? 0.6 + side.start / total : 1 } as CSSProperties}>
                 <Portrait realm={realm} id={id} size={92} expr="angry" crown={holder === id || P(realm, id).rival} />
-                <h2>{P(realm, id).name}</h2>
+                <h2>{name(id)}</h2>
                 <div className={s.allies}>{side?.houses.map((h) => <Shield key={h} house={H(realm, h)} size={22} />)}</div>
               </div>
             );
@@ -145,7 +146,7 @@ function Card({ realm, holder, e, onPick }: { realm: Realm; holder: Id | null; e
   return (
     <article className={cx(s.card, s.scandal, e.secret && s.hushed)} style={tint}>
       <span className={s.how}><Icon name={icon} size={46} /></span>
-      <div className={s.body}><h2>{e.title ?? COLD[e.type] ?? A?.name}</h2>{line}</div>
+      <div className={s.body}><h2>{e.title ?? COLD[e.type] ?? (A && name(A.id))}</h2>{line}</div>
       <div className={s.cast}>{e.who.slice(0, 3).map((id) => <Portrait key={id} realm={realm} id={id} size={58} crown={holder === id || P(realm, id).rival} expr={P(realm, id).died === e.t && !(e.how && id === e.who[0]) ? "fear" : undefined} />)}</div>
     </article>
   );

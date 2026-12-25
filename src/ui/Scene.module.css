@@ -6,9 +6,9 @@
 /* ---- subtitles ---- */
 .sub { display: flex; align-items: stretch; max-width: min(880px, 100%); background: var(--ink); color: var(--bone); animation: rise 0.28s cubic-bezier(0.2, 1.5, 0.4, 1) both; box-shadow: 5px 5px 0 rgba(20, 19, 15, 0.28); }
 .sub p { padding: 9px 16px 10px 13px; font-size: 0.9rem; font-weight: 500; text-wrap: balance; }
-.chip { display: grid; place-items: center; width: 42px; flex-shrink: 0; background: var(--accent); color: #fff; }
+.chip { display: grid; place-items: center; width: 42px; flex-shrink: 0; background: var(--pane), var(--accent); color: #fff; }
 .secret { background: #1d0f18; }
-.secret .chip { background: #8c1f4f; }
+.secret .chip { background: var(--pane), #8c1f4f; }
 .secret p { font-style: italic; }
 
 /* ---- title cards ---- */
@@ -41,7 +41,7 @@
 /* War: a fight card. */
 .versus { flex-direction: column; gap: 0; padding: 0; width: min(860px, 100%); border-width: 4px; background: var(--ink); overflow: hidden; }
 .sides { display: flex; width: 100%; }
-.side { position: relative; flex: 1 1 0; min-width: 0; padding: 24px 18px 12px; display: grid; justify-items: center; gap: 8px; background: repeating-linear-gradient(115deg, var(--c) 0 22px, var(--cd) 22px 25px); animation: fromL 0.42s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+.side { position: relative; flex: 1 1 0; min-width: 0; padding: 42px 18px 12px; display: grid; justify-items: center; gap: 8px; background: repeating-linear-gradient(115deg, var(--c) 0 22px, var(--cd) 22px 25px); animation: fromL 0.42s cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 .side:last-child { animation-name: fromR; }
 .side + .side { border-left: 5px solid var(--ink); }
 .side h2 { color: #fff; font-size: clamp(1.1rem, 3vw, 1.9rem); text-shadow: 3px 3px 0 var(--ink); overflow-wrap: anywhere; text-align: center; }
@@ -114,7 +114,7 @@
     .crowned > .swap, .scandal .cast, .years { display: none; }
     .versus, .wed { padding: 0; }
     .wed { padding: 30px 14px 12px; }
-    .side { padding: 22px 8px 8px; gap: 5px; }
+    .side { padding: 31px 8px 8px; gap: 5px; }
     .side > span { zoom: 0.7; }
     .vs { width: 48px; height: 48px; margin-left: -24px; top: 34px; }
     .vs svg { width: 24px; }

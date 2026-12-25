@@ -1,4 +1,4 @@
-import { H, P } from "./realm";
+import { H, P, titled } from "./realm";
 import type { EventType, Happening, Id, Person, Realm } from "./types";
 
 /**
@@ -115,7 +115,7 @@ function storyOf(s: Realm, h: Id, foes: { foe: Id; long: number }[]): string {
     else if (e?.type === "coronation") out.push(`Became part of ${h$(s, to)} when ${p$(P(s, e.who[0]))} was crowned`);
     else out.push(`Became half of ${h$(s, to)}`);
   } else { const now = house.heads[house.heads.length - 1]; if (now && now.who !== long?.who) out.push(`Led by ${p$(P(s, now.who))} now`); }
-  return out.map((x) => `${x}.`).join(" ");
+  return titled(s, out.map((x) => `${x}.`).join(" "));
 }
 
 export function annals(s: Realm, h: Id): Annals {

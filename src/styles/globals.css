@@ -4,7 +4,9 @@
     --accent: #e8b923;
     --accent-light: #ffe08a;
 
-    --gold: #e8b923;
+    /* A pane of glass over whatever colour is underneath: light from above, darker at the corners. */
+  --pane: radial-gradient(circle at 42% 0%, rgba(255, 248, 214, 0.42), rgba(255, 248, 214, 0) 68%), radial-gradient(circle at 50% 45%, rgba(22, 8, 44, 0) 52%, rgba(22, 8, 44, 0.42) 100%);
+  --gold: #e8b923;
     --gold-ink: #2a1e02;
     --blood: #c4182b;
     --love: #ff5c8a;

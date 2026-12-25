@@ -1,10 +1,10 @@
 import { createContext, Fragment, useContext, useEffect, useRef, type CSSProperties } from "react";
 import { ICONS, type IconName } from "../stage/icons";
-import { card, drawCoronet, drawFace, drawCrown, type Expr } from "../stage/portrait";
-import { drawArms, shieldPath } from "../stage/heraldry";
+import { card, drawCoronet, drawFace, drawCrown, hourOf, restOf, type Expr } from "../stage/portrait";
+import { drawArms, shieldPath, shine } from "../stage/heraldry";
 import { HOUSE_COLOURS, INK, mix } from "../stage/palette";
-import { ageOf, H, P } from "../sim/realm";
-import type { House, Id, Realm } from "../sim/types";
+import { ageOf, called, H, P } from "../sim/realm";
+import type { House, Id, Person, Realm } from "../sim/types";
 import s from "./bits.module.css";
 
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
@@ -15,6 +15,10 @@ export const houseColour = (h: House) => HOUSE_COLOURS[h.color];
 export const Unsaid = createContext<Set<Id> | null>(null);
 /** Whose name people are still wearing, for the same reason. */
 export const Worn = createContext<Map<Id, Id> | null>(null);
+
+/** What to call people, going by what has been announced. */
+export const Titles = createContext<(p: Person) => string>(called);
+export const useTitle = (r: Realm) => { const f = useContext(Titles); return (id: Id) => f(P(r, id)); };
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return <svg className={s.icon} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} fill="currentColor" /></svg>;
@@ -35,20 +39,20 @@ function useCanvas(size: number, h: number, key: string, draw: (c: CanvasRenderi
 }
 
 export function Portrait({ realm, id, size = 40, expr, crown, rank, label, onPick, title = true }: { realm: Realm; id: Id; size?: number; expr?: Expr; crown?: boolean; rank?: "duke" | "lord"; label?: string; onPick?: (id: Id) => void; title?: boolean }) {
-  const p = P(realm, id), h = H(realm, useContext(Worn)?.get(id) ?? p.house), unsaid = useContext(Unsaid);
+  const p = P(realm, id), h = H(realm, useContext(Worn)?.get(id) ?? p.house), unsaid = useContext(Unsaid), say = useTitle(realm), name = label ?? say(id);
   const e: Expr = expr ?? (p.died !== null && !unsaid?.has(id) ? "dead" : "calm");
-  const age = ageOf(realm, p);
-  const key = [realm.seed, id, e, crown, h.color, age < 4 ? -Math.floor(age) : Math.floor(age / 4), p.scar, p.standing, p.returned].join();
+  const age = ageOf(realm, p), rest = restOf(p.drives);
+  const key = [realm.seed, id, e, crown, h.color, age < 4 ? -Math.floor(age) : Math.floor(age / 4), hourOf(age), rest, p.scar, p.standing, p.returned].join();
   const ref = useCanvas(size, size, key, (c) => {
     c.save();
     c.scale(size / 100, size / 100);
-    drawFace(c, { genes: p.genes, sex: p.sex, age, colour: HOUSE_COLOURS[h.color], pattern: h.pattern, expr: e, dress: crown ? "royal" : p.standing === "cloister" ? "cloister" : "noble", scar: p.scar, seed: id }, true);
+    drawFace(c, { genes: p.genes, sex: p.sex, age, colour: HOUSE_COLOURS[h.color], expr: e, dress: crown ? "royal" : p.standing === "cloister" ? "cloister" : "noble", scar: p.scar, seed: id, rest }, true);
     c.restore();
     if (e === "dead" && expr === undefined) { card(c, p.sex, 0, 0, size); c.clip(); c.globalCompositeOperation = "saturation"; c.globalAlpha = 0.88; c.fillStyle = "#808080"; c.fillRect(0, 0, size, size); }
   });
   const body = <><canvas ref={ref} style={{ width: size, height: size }} aria-hidden="true" />{crown && <Crown size={size * 0.62} jewel={HOUSE_COLOURS[h.color].main} />}{rank && !crown && <Coronet size={size * 0.58} rank={rank} jewel={HOUSE_COLOURS[h.color].main} />}</>;
   return onPick
-    ? <button className={s.face} data-card={p.sex} style={{ width: size, height: size }} onClick={() => onPick(id)} aria-label={label ?? p.name} title={title ? label ?? p.name : undefined}>{body}</button>
+    ? <button className={s.face} data-card={p.sex} style={{ width: size, height: size }} onClick={() => onPick(id)} aria-label={name} title={title ? name : undefined}>{body}</button>
     : <span className={s.face} data-card={p.sex} style={{ width: size, height: size }}>{body}</span>;
 }
 
@@ -67,7 +71,7 @@ export function Shield({ house, size = 40 }: { house: House; size?: number }) {
   const ref = useCanvas(size, h, `${house.id}${house.name}${house.fallen}`, (c) => {
     c.scale(size / 86, size / 86);
     c.translate(43, 46);
-    c.save(); shieldPath(c); c.clip(); c.translate(-38, -42); drawArms(c, house, 76, house.arms.length ? 80 : 74, house.fallen === null || house.joined !== null ? 0 : 0.75); c.restore();
+    c.save(); shieldPath(c); c.clip(); c.translate(-38, -42); drawArms(c, house, 76, house.arms.length ? 80 : 74, house.fallen === null || house.joined !== null ? 0 : 0.75); shine(c, 76, 86); c.restore();
     shieldPath(c); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
   });
   return <canvas ref={ref} style={{ width: size, height: h, display: "block" }} aria-hidden="true" />;

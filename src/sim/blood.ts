@@ -6,6 +6,7 @@ import { addSecret, canMarry, kill, marry, say, stake } from "./acts";
 import { present } from "./relevance";
 import { lineOfSuccession } from "./succession";
 import { betrothed } from "./vows";
+import { allure } from "./allure";
 import type { Add } from "./storylets";
 import type { Happening, Id, Person, Realm, Secret, ThreadOf } from "./types";
 
@@ -39,9 +40,9 @@ export function stray(s: Realm) {
   for (const w of free) {
     if (w.sex !== "f" || ageOf(s, w) > 42 || threadsOf(s, "pregnancy").some((t) => t.mother === w.id)) continue;
     const u = unionOf(s, w), cold = u ? 1 - u.love : 0.6;
-    if (!chance(s, 0.013 * cold * (0.25 + w.drives.passion) * (1.25 - w.drives.faith))) continue;
+    if (!chance(s, 0.013 * cold * (0.25 + w.drives.passion) * (1.25 - w.drives.faith) * (0.55 + allure(s, w)))) continue;
     const m = free.filter((q) => q.sex === "m" && q.id !== spouseOf(s, w)?.id && ageOf(s, q) < 62 && !related(s, q.id, w.id) && fond(s, w, q) > 0 && fond(s, q, w) > 0)
-      .map((q) => ({ q, v: fond(s, w, q) + fond(s, q, w) * 0.5 + q.drives.passion * 0.6 + q.drives.charm * 0.4 - q.drives.faith * 0.4 + range(s, 0, 0.5) })).sort((a, b) => b.v - a.v)[0];
+      .map((q) => ({ q, v: fond(s, w, q) + fond(s, q, w) * 0.5 + q.drives.passion * 0.6 + allure(s, q) * 0.45 - q.drives.faith * 0.4 + range(s, 0, 0.5) })).sort((a, b) => b.v - a.v)[0];
     if (!m || m.v < 0.55 || childrenOf(s, w.id).some((c) => s.t - c.born < 14)) continue;
     expect(s, w, m.q, -1);
     addBond(s, w.id, m.q.id, "love", 0.26, -1);

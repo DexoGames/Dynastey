@@ -1,4 +1,4 @@
-import { closeKin, emit, isParent, P, siblings } from "./realm";
+import { closeKin, emit, isParent, P, siblings, called } from "./realm";
 import { nemesis } from "./aims";
 import { feudOf } from "./lords";
 import type { EventType, Happening, Id, Realm, Saga } from "./types";
@@ -46,7 +46,7 @@ export function sift(s: Realm, from: number) {
       const [a, b] = [P(s, e.who[0]), P(s, e.who[1])];
       if (siblings(a, b)) {
         const run = between(s, a.id, b.id, [...HOSTILE, "squabble", "cadet", "war"]);
-        if (run.length >= 5) { const [x, y] = [a, b].sort((p, q) => p.id - q.id); note(s, `sib-${x.id}-${y.id}`, `${x.name} against ${y.name}`, [x.id, y.id], [], run.map((q) => q.id), run.length, "{0} and {1} grew up together, and never forgave it."); }
+        if (run.length >= 5) { const [x, y] = [a, b].sort((p, q) => p.id - q.id); note(s, `sib-${x.id}-${y.id}`, `${called(x)} against ${called(y)}`, [x.id, y.id], [], run.map((q) => q.id), run.length, "{0} and {1} grew up together, and never forgave it."); }
       }
     }
 
@@ -68,7 +68,7 @@ export function sift(s: Realm, from: number) {
           `{2} killed {1}. ${Math.max(1, Math.round((s.t - old.died!) / 12))} years later, {0} has killed {2}.`);
       }
       if (closeKin(s, k, dead) && e.type !== "execute" && dead.fame > 2 && !e.title) e.title = "Kinslayer";
-      if (k.kills === 4 && !e.title) e.title = `The many funerals of ${k.name}`;
+      if (k.kills === 4 && !e.title) e.title = `The many funerals of ${called(k)}`;
     }
 
     // It ends, and nobody is dead.
@@ -87,7 +87,7 @@ export function sift(s: Realm, from: number) {
     // Three people, one of whom was always going to lose.
     if (e.type === "duel" || e.type === "murder" || e.type === "execute" || e.type === "choose") {
       const root = chainHas(s, e, (x) => x.type === "jealous" && (e.type === "choose" || e.who.slice(0, 2).every((id) => x.who.slice(0, 2).includes(id))), 4);
-      if (root && root.t < e.t) { const [a, c, b] = root.who; note(s, `three-hearts-${b}-${Math.min(a, c)}`, `${P(s, a).name}, ${P(s, b).name} and ${P(s, c).name}`, [a, b, c], [], [...root.causes.slice(-1), root.id, e.id], 1, e.type === "choose" ? "{0} and {2} both loved {1}. Only one of them still speaks to {1}." : "{0} and {2} both loved {1}. It did not end well."); }
+      if (root && root.t < e.t) { const [a, c, b] = root.who; note(s, `three-hearts-${b}-${Math.min(a, c)}`, `${called(P(s, a))}, ${called(P(s, b))} and ${called(P(s, c))}`, [a, b, c], [], [...root.causes.slice(-1), root.id, e.id], 1, e.type === "choose" ? "{0} and {2} both loved {1}. Only one of them still speaks to {1}." : "{0} and {2} both loved {1}. It did not end well."); }
     }
     if (e.was) {
       const c = P(s, e.was.child), n = Math.floor((s.t - c.born) / 12), f = c.father;
@@ -117,7 +117,7 @@ export function sift(s: Realm, from: number) {
       if (feud) note(s, `lovers-${a.id}-${b.id}`, "Across the feud", [a.id, b.id], [a.house, b.house], [feud.cause, ...(feud.last !== null ? [feud.last] : []), e.id], 1, "{0} and {1} have married across the {h0} and {h1} feud.");
       for (const x of [a, b]) {
         const n = s.unions.filter((u) => u.a === x.id || u.b === x.id).length;
-        if (n >= 3) note(s, `wed-${x.id}`, `The ${["", "", "", "three", "four", "five", "six", "seven"][Math.min(7, n)]} marriages of ${x.name}`, [x.id], [x.house], s.log.filter((y) => (y.type === "wedding" || y.type === "elope") && y.who.includes(x.id)).map((y) => y.id), n, "{0} is married again.");
+        if (n >= 3) note(s, `wed-${x.id}`, `The ${["", "", "", "three", "four", "five", "six", "seven"][Math.min(7, n)]} marriages of ${called(x)}`, [x.id], [x.house], s.log.filter((y) => (y.type === "wedding" || y.type === "elope") && y.who.includes(x.id)).map((y) => y.id), n, "{0} is married again.");
       }
     }
 
@@ -135,7 +135,7 @@ export function sift(s: Realm, from: number) {
     if (a.foe === null || a.foe < a.who || !nemesis(s, a.who, a.foe)) continue;
     const [x, y] = [P(s, a.who), P(s, a.foe)], run = between(s, x.id, y.id, [...HOSTILE, "confront", "suspect"]);
     if (run.length < 3 || s.t - run[0].t < 24 || Math.max(x.fame, y.fame) < 3.5) continue;
-    note(s, `foes-${x.id}-${y.id}`, `${x.name} and ${y.name}`, [x.id, y.id], [], run.map((q) => q.id), 1, "{0} will not stop while {1} is alive. {1} feels the same.");
+    note(s, `foes-${x.id}-${y.id}`, `${called(x)} and ${called(y)}`, [x.id, y.id], [], run.map((q) => q.id), 1, "{0} will not stop while {1} is alive. {1} feels the same.");
   }
 
   const r = s.reigns[s.reigns.length - 1];

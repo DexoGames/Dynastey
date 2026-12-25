@@ -8,6 +8,13 @@ export function shieldPath(c: C, dx = 0, dy = 0) {
   c.beginPath(); c.moveTo(-38 + dx, -42 + dy); c.lineTo(38 + dx, -42 + dy); c.lineTo(38 + dx, 4 + dy); c.lineTo(24 + dx, 28 + dy); c.lineTo(dx, 44 + dy); c.lineTo(-24 + dx, 28 + dy); c.lineTo(-38 + dx, 4 + dy); c.closePath();
 }
 
+/** The sun on a shield: brightest up in the middle, darker toward the lead, as it is on the portraits. Banners are cloth and go without. */
+export function shine(c: C, w: number, h: number) {
+  const l = c.createRadialGradient(w * 0.42, h * 0.3, 0, w * 0.42, h * 0.3, h * 0.85);
+  l.addColorStop(0, "rgba(255,248,214,.42)"); l.addColorStop(0.45, "rgba(255,248,214,.08)"); l.addColorStop(0.6, "rgba(22,8,44,0)"); l.addColorStop(1, "rgba(22,8,44,.42)");
+  c.fillStyle = l; c.fillRect(0, 0, w, h);
+}
+
 /** A coat of arms in a w by h box. Joined houses are quartered, the way real ones are. */
 export function drawArms(c: C, house: House, w: number, h: number, grey = 0) {
   const cell = (a: Arms, x: number, y: number, cw: number, ch: number, z: number) => {

@@ -12,6 +12,7 @@ import { isFree } from "./lords";
 import { claimOf } from "./claims";
 import { gather } from "./intrigue";
 import { bequeathAim } from "./aims";
+import { looks } from "./allure";
 import { outranks, rightOf } from "./right";
 import { behind, manners, sees, via } from "./sway";
 import type { DeathHow, EventType, Happening, Id, Person, Realm, Secret } from "./types";
@@ -169,7 +170,8 @@ function epithetFor(s: Realm, p: Person, start: number): string {
     ["the Simple", d.guile < 0.2 ? 3.3 : 0],
     ["the Bold", d.valour > 0.78 ? 3.5 : 0],
     ["the Timid", d.valour < 0.22 ? 3.5 : 0],
-    ["the Fair", d.charm > 0.78 ? 3.4 : 0],
+    ["the Fair", looks(p.genes, p.sex) > 0.8 ? 3.6 : 0],
+    ["the Beloved", d.charm > 0.78 ? 3.4 : 0],
     ["the Dull", d.charm < 0.24 ? 3.3 : 0],
     ["the Wrathful", d.temper > 0.8 ? 3.6 : 0],
     ["the Quiet", 1.5], ["the Adequate", 1.4 + hash(p.id, s.seed)], ["the Middling", 1.4 + hash(p.id, s.seed, 2)],
@@ -266,8 +268,9 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   const prev = s.reigns[s.reigns.length - 1];
   endReign(s);
   const oldHouse = prev ? prev.house : null;
-  // A child, brother or grandchild of the throne does not found a new dynasty by sitting on it.
-  const kin = prev && oldHouse !== p.house && H(s, oldHouse!).fallen === null && (how === "heir" || how === "elected") && (isParent(P(s, prev.who), p) || siblings(P(s, prev.who), p) || H(s, p.house).parent === oldHouse || p.birthHouse === oldHouse);
+  const near = prev && oldHouse !== p.house && (isParent(P(s, prev.who), p) || siblings(P(s, prev.who), p) || H(s, p.house).parent === oldHouse || p.birthHouse === oldHouse);
+  // Family of the throne answer to its name, unless they have a house of their own. Nobody gives that up for a chair.
+  const kin = near && H(s, oldHouse!).fallen === null && (how === "heir" || how === "elected") && headOf(s, p.house)?.id !== p.id;
   const left = p.house;
   if (kin) takeName(s, p, oldHouse!, null);
   s.monarch = p.id;
@@ -293,13 +296,16 @@ export function crown(s: Realm, p: Person, how: CrownHow, causes: (Id | null | u
   const age = Math.floor(ageOf(s, p));
   const kid = age < 16;
   const at = age === 0 ? "a few months old" : `${age}`, big = kid ? " The crown is too big." : "";
-  const text = newDynasty
-    ? say(s, ["{0} is crowned at " + age + ". [h" + oldHouse + "|" + H(s, oldHouse!).name + "] loses the crown.", "{0} is crowned. [h" + oldHouse + "|" + H(s, oldHouse!).name + "] is out."])
-    : kin ? say(s, [`{0} is crowned at ${at}, and ${renamed(s, p, P(s, prev.who), left)}.${big}`, `{0} is crowned at ${at}. {He0} ${renamed(s, p, P(s, prev.who), left)}.${big}`])
+  const old = oldHouse === null ? "" : `[h${oldHouse}|${H(s, oldHouse).name}]`;
+  const text = newDynasty && near
+    ? say(s, [`{0} is crowned at ${at}. The crown passes from ${old} to {h0}.${big}`, `{0} is crowned at ${at}, and stays {h0}. The crown leaves ${old}.${big}`])
+    : newDynasty
+    ? say(s, [`{0} is crowned at ${age}. ${old} loses the crown.`, `{0} is crowned. ${old} is out.`])
+    : kin ? say(s, [`{0} is crowned at ${at}, and ${renamed(s, p, P(s, prev.who), left)}.`, `{0} is crowned at ${at}. {He0} ${renamed(s, p, P(s, prev.who), left)}.`])
     : kid ? `{0} is crowned at ${at}.${big}`
       : how === "war" ? say(s, ["{0} wins the crown.", "Nobody is left to object. {0} is crowned."])
       : say(s, [`{0} is crowned at ${age}.`, `At ${age}, {0} takes the throne.`, `{0}, ${age}, is crowned in the rain.`, `{0} is crowned at ${age}. Not everyone kneels quickly.`]);
-  const e = emit(s, "coronation", { who: [p], houses: kin ? [p.house, left] : [p.house], causes, heat: newDynasty ? 8.5 : 6.5, text, title: newDynasty ? `House ${h.name} takes the throne` : undefined });
+  const e = emit(s, "coronation", { who: [p], houses: kin ? [p.house, left] : [p.house], causes, heat: newDynasty ? (near ? 7.6 : 8.5) : 6.5, text, title: newDynasty ? `House ${h.name} takes the throne` : undefined });
   take(s, s.regions[s.capital], p.house, e);
   if (kin && H(s, left).joined === p.house) inheritLand(s, left, p.house, e, true);
   // The children are royal now too.

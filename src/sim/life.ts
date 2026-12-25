@@ -1,5 +1,5 @@
 import {
-  addBond, addPerson, addThread, adult, ageOf, alive, chest, bond, dropThread, emit, headOf, houseRel, living, livingHouses, opinion, P, related, spouseOf, threadsOf,
+  addBond, addPerson, addThread, adult, ageOf, alive, chest, bond, dropThread, emit, headOf, houseRel, living, livingHouses, opinion, P, ref, related, spouseOf, threadsOf,
 } from "./realm";
 import { chance, clamp, pick, range } from "./rng";
 import { expect, stray, tickBlood, tickPregnancy, unmask, courting } from "./blood";
@@ -11,6 +11,8 @@ import { lineOfSuccession } from "./succession";
 import { tickClaim } from "./claims";
 import { betrothed, tickBetrothal } from "./vows";
 import { guardsOf } from "./aims";
+import { allure, PRIZE, pull, station } from "./allure";
+import { vie } from "./storylets";
 import type { Id, Person, Realm, ThreadOf } from "./types";
 
 
@@ -77,18 +79,33 @@ function heads(s: Realm): Set<Id> {
 
 /** Most marriages are nobody's plot. They keep the bloodlines alive in the background. */
 function settleDown(s: Realm, crowd: number) {
-  const line = lineOfSuccession(s).slice(0, 2), lords = heads(s);
+  const all = lineOfSuccession(s), line = all.slice(0, 2), lords = heads(s);
   const free = living(s).filter((p) => p.standing === "free" && p.union === null && adult(s, p) && ageOf(s, p) < (lords.has(p.id) ? 50 : 40) && p.id !== s.monarch && !line.includes(p.id) && !betrothed(s, p.id)
     && !courting(s, p));
   for (const x of free) {
     const lord = lords.has(x.id);
     if (x.union !== null || !chance(s, lord ? 0.12 : 0.09 * (0.4 + crowd))) continue;
-    const y = free.filter((q) => q.sex !== x.sex && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12 && canMarry(s, x, q)).sort((a, b) => opinion(s, x, b) - opinion(s, x, a))[0];
+    const y = free.filter((q) => q.sex !== x.sex && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12 && canMarry(s, x, q)).map((q) => ({ q, v: opinion(s, x, q) + pull(s, x, q, all) * 45 })).sort((a, b) => b.v - a.v)[0]?.q;
+    if (y && contest(s, x, y, free, all)) continue;
     // Nobody suitable at court? Somebody's family in the country usually has an idea.
     const z = y ?? (chance(s, lord ? 0.6 : 0.3) ? summon(s, (q) => q.sex !== x.sex && q.union === null && !related(s, q.id, x.id) && Math.abs(ageOf(s, q) - ageOf(s, x)) < 12) : null);
     if (!z && lord && ageOf(s, x) > 23 && ageOf(s, x) < 42 && !s.people.some((c) => alive(c) && (c.father === x.id || c.mother === x.id))) { match(s, x); continue; }
     if (z && canMarry(s, x, z)) marry(s, x, z, clamp(0.4 + opinion(s, x, z) / 140 + range(s, -0.2, 0.2)), []);
   }
+}
+
+/** Everybody looks up when somebody like this is free. Whoever was going to have them now has to win them. */
+function contest(s: Realm, x: Person, y: Person, free: Person[], line: Id[]): boolean {
+  // Either of them can be the catch.
+  const [star, first] = allure(s, y) + station(s, y, line) * 0.5 >= allure(s, x) + station(s, x, line) * 0.5 ? [y, x] : [x, y];
+  if (allure(s, star) + station(s, star, line) * 0.35 < PRIZE) return false;
+  const others = free.filter((q) => q.id !== first.id && q.sex !== star.sex && Math.abs(ageOf(s, q) - ageOf(s, star)) < 15 && canMarry(s, star, q) && !courting(s, q) && pull(s, q, star, line) > 0.72)
+    .sort((a, b) => pull(s, b, star, line) - pull(s, a, star, line)).slice(0, 2);
+  if (!others.length || courting(s, first) || courting(s, star)) return false;
+  const e = emit(s, "courtship", { who: [first, star], houses: [first.house, star.house], heat: 3 + station(s, star, line) * 1.2, text: say(s, ["{0} is courting {1}, and is not the first to think of it.", "{0} sends {1} flowers. There is nowhere left to put them.", "{0} asks {1} to dance, once there is room.", "Half the court is in love with {1}. {0} says so out loud."]) });
+  const t = addThread(s, { kind: "courtship", target: star.id, suitors: [{ who: first.id, score: 0.15 }], motive: "love", cause: e.id }) as ThreadOf<"courtship">;
+  for (const q of others) vie(s, t, q, e.id);
+  return true;
 }
 
 /** Land needs an heir. If nobody at court will do, some other great family always has a cousin. */
@@ -134,7 +151,7 @@ function tickCourtship(s: Realm, t: ThreadOf<"courtship">) {
   if (!t.suitors.length || x.standing !== "free") return dropThread(s, t);
   for (const q of t.suitors) {
     const y = P(s, q.who);
-    const warm = 0.045 + y.drives.charm * 0.05 + opinion(s, x, y) * 0.0007 + (bond(s, x.id, y.id, "love") ? 0.05 : 0) + (t.motive === "peace" ? 0.03 : 0);
+    const warm = 0.036 + allure(s, y) * 0.055 + station(s, y) * x.drives.ambition * 0.045 + opinion(s, x, y) * 0.0007 + (bond(s, x.id, y.id, "love") ? 0.05 : 0) + (t.motive === "peace" ? 0.03 : 0);
     q.score = clamp(q.score + warm * range(s, 0.3, 1.7) * (t.suitors.length > 1 ? 0.8 : 1));
   }
   t.progress = Math.max(...t.suitors.map((q) => q.score));
@@ -144,7 +161,13 @@ function tickCourtship(s: Realm, t: ThreadOf<"courtship">) {
   const rest = t.suitors.filter((q) => q !== best).map((q) => P(s, q.who));
   dropThread(s, t);
   const love = clamp(0.35 + opinion(s, x, w) / 160 + (bond(s, x.id, w.id, "love")?.str ?? 0) * 0.4 + (t.motive === "love" ? 0.2 : -0.05));
-  const e = marry(s, x, w, love, [t.cause], t.motive === "peace" ? "{0} marries {1}, to make peace between {h0} and {h1}." : undefined);
+  // A crown is a good offer. It is not always the best one.
+  const spurned = rest.filter((r) => station(s, r) > station(s, w) + 0.25).sort((a, b) => station(s, b) - station(s, a))[0];
+  const X = ref(x), W = ref(w), R = spurned && ref(spurned);
+  const e = marry(s, x, w, love, [t.cause], t.motive === "peace" ? "{0} marries {1}, to make peace between {h0} and {h1}."
+    : spurned ? say(s, [`${X} marries ${W}, and turns down ${R}.`, `${X} could have had ${R}, and marries ${W}.`, `${R} asks ${X} twice. ${X} marries ${W}.`])
+    : rest.length ? say(s, [`${X} chooses ${W} over ${ref(rest[0])}.`, `${W} wins ${X}. ${ref(rest[0])} leaves before the cake.`, `${X} marries ${W}. ${ref(rest[0])} sends a gift, late.`]) : undefined);
+  if (spurned && spurned.drives.ambition + spurned.drives.temper > 0.95) addBond(s, spurned.id, x.id, "grudge", 0.4, e.id);
   for (const r of rest) if (r.drives.temper + r.drives.passion > 0.85) addBond(s, r.id, chance(s, 0.6) ? w.id : x.id, "grudge", range(s, 0.3, 0.6), e.id);
 }
 
@@ -171,7 +194,7 @@ export function foil(s: Realm, t: ThreadOf<"plot">, snitch: Person | null, cause
     text: snitch ? "{2} warns {1} that {0} wants {him1} dead." : say(s, ["{0}'s plot against {1} is found out.", "{1} reads a letter: {0} wants {him1} dead."]),
   });
   addBond(s, v.id, by.id, "grudge", 0.8, e.id);
-  if (by.id !== s.monarch) sentence(s, by, e.id, 0.52, `for plotting against ${v.name}`);
+  if (by.id !== s.monarch) sentence(s, by, e.id, 0.52, `for plotting against ${ref(v)}`);
 }
 
 function tickPlot(s: Realm, t: ThreadOf<"plot">) {
@@ -220,7 +243,7 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
     if (method !== "poison") v.scar ||= chance(s, 0.3);
     if (seen) {
       addBond(s, v.id, by.id, "grudge", 0.85, e.id);
-      if (by.id !== s.monarch) sentence(s, by, e.id, 0.58, `for trying to murder ${v.name}`);
+      if (by.id !== s.monarch) sentence(s, by, e.id, 0.58, `for trying to murder ${ref(v)}`);
     } else if (chance(s, 0.4)) addBond(s, v.id, by.id, "grudge", 0.4, e.id);
     return;
   }
@@ -229,7 +252,7 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
   if (g) {
     const e = kill(s, g, method, { type: "murder", killer: by, who: [v], secret: !seen, causes: [t.cause], heat: 8, text: say(s, ["{0} steps in front of {2}, and takes what {1} meant for {him2}.", "{1} comes for {2}, and finds {0} in the doorway."]) });
     addBond(s, v.id, by.id, "grudge", 0.8, e.id);
-    if (seen && by.id !== s.monarch) sentence(s, by, e.id, 0.68, `for the murder of ${g.name}`);
+    if (seen && by.id !== s.monarch) sentence(s, by, e.id, 0.68, `for the murder of ${ref(g)}`);
     else if (!seen) addSecret(s, "murder", by.id, g.id, [by.id, v.id, ...t.allies], e.id);
     return;
   }
@@ -241,7 +264,7 @@ function strike(s: Realm, t: ThreadOf<"plot">, by: Person, v: Person) {
   }[method];
   const e = kill(s, v, method, { type: "murder", killer: by, secret: !seen, causes: [t.cause], text: say(s, TEXT) });
   if (seen) {
-    if (by.id !== s.monarch) sentence(s, by, e.id, 0.68, `for the murder of ${v.name}`);
+    if (by.id !== s.monarch) sentence(s, by, e.id, 0.68, `for the murder of ${ref(v)}`);
   } else addSecret(s, "murder", by.id, v.id, [by.id, ...t.allies], e.id);
 }
 

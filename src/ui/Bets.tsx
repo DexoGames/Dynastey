@@ -10,12 +10,12 @@ import s from "./Bets.module.css";
 export type Slipped = { q: Question; pick?: Id | null } | { to: Id };
 
 const pc = (p: number | null) => (p === null ? "..." : `${Math.max(1, Math.min(99, Math.round(p * 100)))}%`);
-const asks = (player: Player, q: Question) => (q.kind === "war" ? "Who wins the war?" : q.kind === "next" ? "Who is crowned next?" : `Will ${P(player.realm, q.king).name} still rule in ${yearOf(player.realm, q.until)}?`);
+const asks = (player: Player, q: Question) => (q.kind === "war" ? "Who wins the war?" : q.kind === "next" ? "Who is crowned next?" : `Will ${player.name(q.king)} still rule in ${yearOf(player.realm, q.until)}?`);
 /** The bet, in as few words as will do. */
 function says(player: Player, b: Bet): string {
   const r = player.realm, q = b.on;
-  if (q.kind === "reign") return `${P(r, q.king).name} ${b.pick === null ? "gone by" : "rules until"} ${yearOf(r, q.until)}`;
-  return `${P(r, player.face(q, b.pick!)).name} ${q.kind === "war" ? "wins the war" : "is crowned next"}`;
+  if (q.kind === "reign") return `${player.name(q.king)} ${b.pick === null ? "gone by" : "rules until"} ${yearOf(r, q.until)}`;
+  return `${player.name(player.face(q, b.pick!))} ${q.kind === "war" ? "wins the war" : "is crowned next"}`;
 }
 const face = (player: Player, b: Bet): Id => (b.pick !== null ? player.face(b.on, b.pick) : b.on.kind === "reign" ? b.on.king : 0);
 const Arrow = () => <svg width="10" height="9" viewBox="0 0 12 10"><path d="M0 5h10M6 1l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>;
@@ -52,7 +52,7 @@ function Ask({ player, a, onSlip }: { player: Player; a: Asking; onSlip: (x: Sli
       <Shut onClose={() => player.hush(q)} label="Not now" />
       {q.kind === "reign"
         ? <div className={s.pair}><Portrait realm={r} id={q.king} size={44} crown />{[q.king, null].map((id) => <button key={String(id)} className={s.say} onClick={() => onSlip({ q, pick: id })}>{id === null ? "No" : "Yes"}<i>{pc(chance(id))}</i></button>)}</div>
-        : <div className={s.pair}>{a.who.map((x) => [x, player.face(q, x)]).map(([x, id]) => <button key={x} className={s.side} style={{ "--c": colourOf(r, id).main } as CSSProperties} onClick={() => onSlip({ q, pick: x })} aria-label={`${P(r, id).name}, ${pc(chance(x))}`}><Portrait realm={r} id={id} size={44} crown={player.stage?.crown.holder === id} /><span>{P(r, id).name}<i>{pc(chance(x))}</i></span></button>)}</div>}
+        : <div className={s.pair}>{a.who.map((x) => [x, player.face(q, x)]).map(([x, id]) => <button key={x} className={s.side} style={{ "--c": colourOf(r, id).main } as CSSProperties} onClick={() => onSlip({ q, pick: x })} aria-label={`${player.name(id)}, ${pc(chance(x))}`}><Portrait realm={r} id={id} size={44} crown={player.stage?.crown.holder === id} /><span>{player.name(id)}<i>{pc(chance(x))}</i></span></button>)}</div>}
     </div>
   );
 }
@@ -82,19 +82,19 @@ export function Slip({ player, on, onClose }: { player: Player; on: Slipped; onC
   if (gift) {
     const p = P(r, on.to);
     return (
-      <section className={s.slip} aria-label={`Send money to ${p.name}`}>
-        <h3>Send money to {p.name}</h3>
+      <section className={s.slip} aria-label={`Send money to ${player.name(p.id)}`}>
+        <h3>Send money to {player.name(p.id)}</h3>
         <Shut onClose={onClose} />
         <div className={s.faces}><span className={cx(s.face, s.on)} style={{ "--c": colourOf(r, on.to).main } as CSSProperties}><Portrait realm={r} id={on.to} size={70} expr="glad" crown={st?.crown.holder === on.to} /></span></div>
         {tray}
-        <p className={s.back}><span>Makes {p.name} stronger. You will not get it back.</span></p>
-        <button className={s.go} disabled={!gold} onClick={() => { player.give(on.to, gold); onClose(); }}>Send {gold} to {p.name}</button>
+        <p className={s.back}><span>Makes {player.name(p.id)} stronger. You will not get it back.</span></p>
+        <button className={s.go} disabled={!gold} onClick={() => { player.give(on.to, gold); onClose(); }}>Send {gold} to {player.name(p.id)}</button>
       </section>
     );
   }
   const run = player.runners(q!), who: (Id | null)[] = q!.kind === "reign" ? [q!.king, null] : q!.kind === "war" ? run : [...new Set([...run.slice(0, 6), ...(pick !== undefined && pick !== null ? [pick] : [])])];
   const p = pick === undefined ? null : player.bookie.chance(q!, pick), back = p === null ? 0 : pays(gold, p);
-  const name = pick === undefined ? "" : q!.kind === "reign" ? P(r, q!.king).name : P(r, player.face(q!, pick!)).name;
+  const name = pick === undefined ? "" : q!.kind === "reign" ? player.name(q!.king) : player.name(player.face(q!, pick!));
   const what = pick === undefined ? "" : q!.kind === "reign" ? (pick === null ? `If ${name} is gone by then` : `If ${name} still rules`) : q!.kind === "war" ? `If ${name} wins` : `If ${name} is crowned next`;
   return (
     <section className={s.slip} aria-label="Bet">
@@ -107,7 +107,7 @@ export function Slip({ player, on, onClose }: { player: Player; on: Slipped; onC
             return (
               <button key={String(id)} className={cx(s.face, pick === id && s.on, id === null && s.no)} aria-pressed={pick === id} style={{ "--c": colourOf(r, f).main } as CSSProperties} onClick={() => setPick(id)}>
                 <Portrait realm={r} id={f} size={q!.kind === "next" ? 52 : 70} expr={id === null ? "grief" : pick === id ? "glad" : "calm"} crown={q!.kind === "reign" && id !== null || q!.kind === "war" && st?.crown.holder === f} />
-                <span>{q!.kind === "reign" ? (id === null ? "No" : "Yes") : P(r, f).name}</span><i>{pc(player.bookie.chance(q!, id))}</i>
+                <span>{q!.kind === "reign" ? (id === null ? "No" : "Yes") : player.name(f)}</span><i>{pc(player.bookie.chance(q!, id))}</i>
               </button>
             );
           })}

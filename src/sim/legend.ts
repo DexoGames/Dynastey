@@ -1,4 +1,4 @@
-import { childrenOf, P } from "./realm";
+import { childrenOf, P, called } from "./realm";
 import type { Happening, Id, Realm, Saga } from "./types";
 
 /**
@@ -78,7 +78,7 @@ function pickStories(s: Realm, id: Id | null, n: number, least: number): Story[]
     for (const b of beats) for (const w of b.who) if (w !== id) count.set(w, (count.get(w) ?? 0) + 1);
     const rest = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([w]) => w);
     const who = saga?.who.length && id === null ? [...new Set([...saga.who, ...rest])] : [id ?? rest[0], ...rest.filter((w) => w !== (id ?? rest[0]))];
-    const title = saga?.title ?? (who.length > 1 ? `${P(s, who[0]).name} and ${P(s, who[1]).name}` : P(s, who[0]).name);
+    const title = saga?.title ?? (who.length > 1 ? `${called(P(s, who[0]))} and ${called(P(s, who[1]))}` : called(P(s, who[0])));
     // The same two people get one story between them, and no kind of story turns up more than twice.
     const pair = who.slice(0, 2).sort((a, b) => a - b).join("-"), kind = saga?.key.split("-")[0] ?? "plain";
     if (names.has(title) || names.has(pair) || saga && (kinds.get(kind) ?? 0) > 1) continue;

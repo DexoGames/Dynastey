@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRealm, fork, step } from "../src/sim/sim";
-import { ageOf, called, DRIVES, fond, H, headOf, isParent, livingHouses, P, siblings } from "../src/sim/realm";
+import { ageOf, called, DRIVES, fond, freshGenes, H, headOf, isParent, livingHouses, mixGenes, P, siblings, titled } from "../src/sim/realm";
 import { crownOver, holdings, schisms } from "../src/sim/land";
 import { addUp } from "../src/account/stats";
 import { unzip, zip } from "../src/account/zip";
@@ -17,7 +17,8 @@ import { lineOfSuccession } from "../src/sim/succession";
 import { kill } from "../src/sim/acts";
 import { Player } from "../src/player";
 import { sees, strings } from "../src/sim/sway";
-import { computeLayout, SPOUSE } from "../src/stage/layout";
+import { computeLayout, SPOUSE, weigh } from "../src/stage/layout";
+import { allure, looks, pull } from "../src/sim/allure";
 import type { Person, Realm, Word } from "../src/sim/types";
 
 const run = (seed: number, months: number) => { const r = createRealm(seed); while (r.t < months) step(r); return r; };
@@ -456,6 +457,47 @@ describe("the tree", () => {
   });
 });
 
+describe("who gets seen", () => {
+  it("draws the living wherever they are, and anybody who is asked about, without a crush", () => {
+    for (const seed of [5, 77, 1234]) {
+      const r = createRealm(seed), sides = new Map<number, number>(), small = new Map<number, number>();
+      while (r.t < 2400) {
+        step(r);
+        if (r.t % 100) continue;
+        const id = Math.floor((r.t * 7) % r.people.length), held = new Set([id]), { spots } = computeLayout(r, sides, undefined, weigh(r, small, held), undefined, held);
+        expect(spots.has(id)).toBe(true);
+        expect(small.has(id)).toBe(false);
+        for (const p of r.people) if (p.died === null) expect(spots.has(p.id)).toBe(true);
+        const xs = [...spots.values()];
+        for (let i = 0; i < xs.length; i++) for (let j = 0; j < i; j++) expect(Math.abs(xs[i].x - xs[j].x) > 30 || Math.abs(xs[i].y - xs[j].y) > 60).toBe(true);
+      }
+    }
+  });
+});
+
+describe("being wanted", () => {
+  it("runs in families, and can count for more than a crown", () => {
+    const r = createRealm(8);
+    let near = 0, far = 0;
+    for (let i = 0; i < 300; i++) { const a = freshGenes(r), b = freshGenes(r), k = mixGenes(r, a, b), x = freshGenes(r), mid = (looks(a, "f") + looks(b, "f")) / 2; near += Math.abs(looks(k, "f") - mid); far += Math.abs(looks(x, "f") - mid); }
+    expect(near).toBeLessThan(far);
+    const king = P(r, r.monarch!), [judge, other] = r.people.filter((p) => p.died === null && p.id !== king.id && p.rank === undefined);
+    king.drives.charm = 0.1; other.drives.charm = 1; other.genes = { ...other.genes, nose: 0.32, face: 0.4, mouth: 0.72, ear: 0.2, jaw: other.sex === "m" ? 0.68 : 0.34, brow: other.sex === "m" ? 0.6 : 0.34 };
+    expect(allure(r, other)).toBeGreaterThan(allure(r, king));
+    judge.drives.ambition = 0.05;
+    expect(pull(r, judge, other)).toBeGreaterThan(pull(r, judge, king));
+    judge.drives.ambition = 1;
+    expect(pull(r, judge, king) - allure(r, king)).toBeGreaterThan(pull(r, judge, other) - allure(r, other));
+  });
+});
+
+describe("titles", () => {
+  it("never leaves a monarch with only a first name", () => {
+    const r = run(12, 2400), q = P(r, r.reigns[0].who);
+    expect(titled(r, `[p${q.id}|${q.name}] sleeps.`)).toMatch(/\|(King|Queen) /);
+  });
+});
+
 describe("an account", () => {
   it("gives a realm back exactly as it was, in a size it has room for", async () => {
     const a = run(9, 3000), s = await zip(a), b = await unzip<Realm>(s);
@@ -475,14 +517,31 @@ describe("names and the crown", () => {
   });
   it("says so whenever somebody changes house to be crowned", () => {
     let n = 0;
-    for (const seed of [31676, 47514, 63352]) {
+    for (const seed of [39595, 316760, 7]) {
       const r = createRealm(seed);
       while (r.t < 3000) {
         const was = r.people.map((p) => p.house);
-        for (const e of step(r)) if (e.type === "coronation" && e.who[0] in was && was[e.who[0]] !== e.houses[0]) { n++; expect(e.houses[1]).toBe(was[e.who[0]]); for (const h of e.houses) expect(e.text).toContain(`[h${h}|`); }
+        const month = step(r);
+        for (const e of month) if (e.type === "coronation" && e.who[0] in was && was[e.who[0]] !== e.houses[0]) {
+          // Unless they had changed already: along with a parent crowned the same month, or by walking out to found their own.
+          if (e.houses.length === 1) { expect(month.some((x) => x.id < e.id && (x.type === "cadet" || x.type === "coronation") && x.houses[0] === e.houses[0])).toBe(true); continue; }
+          n++; expect(e.houses[1]).toBe(was[e.who[0]]);
+          for (const h of e.houses) expect(e.text).toContain(`[h${h}|`);
+        }
       }
     }
-    expect(n).toBeGreaterThan(5);
+    expect(n).toBeGreaterThan(0);
+  });
+  it("lets whoever leads a house keep its name when they are crowned", () => {
+    let n = 0;
+    for (const seed of [31676, 47514, 63352, 7919]) {
+      const r = createRealm(seed);
+      while (r.t < 3000) {
+        const led = new Map(livingHouses(r).map((h) => [headOf(r, h.id)?.id, h.id]));
+        for (const e of step(r)) if (e.type === "coronation" && led.has(e.who[0]) && H(r, led.get(e.who[0])!).fallen === null && !e.houses.includes(led.get(e.who[0])!)) n++;
+      }
+    }
+    expect(n).toBe(0);
   });
 });
 

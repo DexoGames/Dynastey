@@ -1,5 +1,5 @@
 import { CREAM, HOUSE_COLOURS, INK, mix, alpha } from "./palette";
-import { drawArms } from "./heraldry";
+import { drawArms, shine } from "./heraldry";
 import { drawCoronet, drawCrown } from "./portrait";
 import { H, P } from "../sim/realm";
 import type { Id, Realm, Region, Terrain } from "../sim/types";
@@ -104,7 +104,7 @@ function shield(c: C, s: Realm, id: Id, x: number, y: number, size: number) {
     if (shields.size > 80) shields.clear();
     v = document.createElement("canvas"); v.width = 86; v.height = 96;
     const g = v.getContext("2d")!, path = () => { g.beginPath(); g.moveTo(5, 4); g.lineTo(81, 4); g.lineTo(81, 50); g.lineTo(67, 74); g.lineTo(43, 90); g.lineTo(19, 74); g.lineTo(5, 50); g.closePath(); };
-    g.save(); path(); g.clip(); g.translate(5, 4); drawArms(g, h, 76, 82); g.restore();
+    g.save(); path(); g.clip(); g.translate(5, 4); drawArms(g, h, 76, 82); shine(g, 76, 86); g.restore();
     path(); g.lineWidth = 9; g.strokeStyle = CREAM; g.stroke(); g.lineWidth = 4.5; g.strokeStyle = INK; g.stroke();
     shields.set(key, v);
   }

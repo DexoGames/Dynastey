@@ -6,7 +6,7 @@ import { kin, moments, records, stories, type Feat, type Story } from "../sim/le
 import { roman } from "../sim/names";
 import { called, H, P, traitsOf, yearOf } from "../sim/realm";
 import type { Happening, Id, Realm } from "../sim/types";
-import { colourOf, Crest, cx, Icon, Portrait, Prose, Shield } from "./bits";
+import { colourOf, Crest, cx, Icon, Portrait, Prose, Shield, useTitle } from "./bits";
 import { Families, House } from "./Houses";
 import { iconOf } from "../stage/icons";
 import { Line, span, type Go } from "./Line";
@@ -14,7 +14,7 @@ import s from "./Epilogue.module.css";
 
 /** The curtain: every head that wore it, and the stories nobody planned. */
 export function Epilogue({ player, onNew }: { player: Player; onNew: () => void }) {
-  const r = player.realm, box = useRef<HTMLElement>(null);
+  const r = player.realm, name = useTitle(r), box = useRef<HTMLElement>(null);
   /** The person or the house being read about. */
   const [open, setOpen] = useState<{ who: Id } | { house: Id } | null>(null);
   const who = open && "who" in open ? open.who : null, house = open && "house" in open ? open.house : null;
@@ -43,7 +43,7 @@ export function Epilogue({ player, onNew }: { player: Player; onNew: () => void 
       {open === null && <h2>{r.name}, {r.startYear}-{yearOf(r)}</h2>}
       {house !== null ? <ol className={s.heads}>{r.houses.map((h) => <li key={h.id} className={cx(house === h.id && s.here)}><Crest realm={r} id={h.id} size={34} onHouse={(id) => (id === house ? setOpen(null) : go.house(id))} /></li>)}</ol> : <ol className={s.heads}>
         {(open === null ? r.reigns : heads).map((x, i) => (
-          <li key={i} className={cx(who === x.who && s.here)}><Portrait realm={r} id={x.who} size={open === null ? 64 : 40} crown expr="calm" onPick={(id) => (id === who ? setOpen(null) : go.who(id))} />{open === null && <><b style={{ color: colourOf(r, x.who).light }}>{P(r, x.who).name}</b><span>{x.epithet ?? ""}</span></>}</li>
+          <li key={i} className={cx(who === x.who && s.here)}><Portrait realm={r} id={x.who} size={open === null ? 64 : 40} crown expr="calm" onPick={(id) => (id === who ? setOpen(null) : go.who(id))} />{open === null && <><b style={{ color: colourOf(r, x.who).light }}>{name(x.who)}</b><span>{x.epithet ?? ""}</span></>}</li>
         ))}
       </ol>}
       {who !== null ? <Life key={who} realm={r} id={who} go={go} onClose={() => setOpen(null)} /> : house !== null ? <House key={house} realm={r} id={house} go={go} onClose={() => setOpen(null)} /> : <>
@@ -66,13 +66,14 @@ export function Epilogue({ player, onNew }: { player: Player; onNew: () => void 
 }
 
 function Feats({ realm: r, feats, go }: { realm: Realm; feats: Feat[]; go: Go }) {
+  const name = useTitle(r);
   return (
     <ul className={s.feats}>
       {feats.map((f) => (
         <li key={f.label}>
           <span>{f.label}</span>
           <div>{f.who !== undefined ? <Portrait realm={r} id={f.who} size={52} expr="calm" crown={P(r, f.who).crowned !== null} onPick={go.who} /> : f.houses!.map((h) => <Crest key={h} realm={r} id={h} size={f.houses!.length > 1 ? 38 : 46} onHouse={go.house} />)}</div>
-          <b>{f.who !== undefined ? P(r, f.who).name : f.houses!.map((h) => H(r, h).name).join(" and ")}</b>
+          <b>{f.who !== undefined ? name(f.who) : f.houses!.map((h) => H(r, h).name).join(" and ")}</b>
           <em>{f.value}</em>
         </li>
       ))}

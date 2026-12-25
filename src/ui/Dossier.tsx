@@ -4,6 +4,7 @@ import { DEATH_ICON, iconOf, type IconName } from "../stage/icons";
 import { ageOf, called, H, headOf, P, spouseOf, traitsOf, yearOf } from "../sim/realm";
 import { feuds, isFree, otherSide } from "../sim/lords";
 import { biography, madeBy } from "../sim/biography";
+import { beauty } from "../sim/allure";
 import { manner } from "../sim/nature";
 import { aimOf } from "../sim/aims";
 import { betOn } from "../sim/bets";
@@ -22,7 +23,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip
   const r = player.realm, p = P(r, id), c = colourOf(r, id), st = player.stage;
   const told = (x: Id) => !st?.unborn.has(x);
   const life = player.told.filter((e) => e.who.includes(id) && e.heat >= 2 && e.type !== "saga").slice(-7).reverse();
-  const story = biography(r, id, player.told, { unborn: st?.unborn, undead: st?.undead, threads: st?.hiddenThreads });
+  const story = biography(r, id, player.told, { unborn: st?.unborn, undead: st?.undead, threads: st?.hiddenThreads, title: st ? (q) => st.title(q) : undefined });
   const ties = r.bonds.filter((b) => b.a === id && b.str > 0.22 && P(r, b.b).died === null && told(b.b)).sort((a, b) => b.str - a.str);
   // Feelings can be mixed. Show only the strongest one for each person.
   const row = (k: "love" | "friend" | "grudge") => ties.filter((t, i) => t.kind === k && ties.findIndex((q) => q.b === t.b) === i).slice(0, 5);
@@ -35,9 +36,12 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip
   // For most wants the person that matters is the one in the way. For some it is the one it is all for.
   const goal = aim && aim.kind !== "restore" && aim.about !== null ? aim.about : null, foe = aim && alive(aim.foe) && aim.foe !== goal ? aim.foe : null;
   const q = dead ? null : player.question(id), mine = q && betOn(r, q);
+  // Said of the young and handsome, and of nobody in between.
+  const face = ageOf(r, p) < 16 ? 0.5 : beauty(r, p), fair = face > 0.86 ? "Stunning" : face > 0.7 ? (p.sex === "f" ? "Beautiful" : "Handsome") : face < 0.12 && !p.scar ? "Plain" : null;
+  const suitors = dead ? [] : r.bonds.filter((b) => b.b === id && b.kind === "love" && b.str > 0.3 && b.a !== sp?.id && P(r, b.a).died === null && told(b.a) && !row("love").some((t) => t.b === b.a)).sort((a, b) => b.str - a.str).slice(0, 5);
   const lord = dead ? undefined : player.lords.find((l) => l.who === id);
   return (
-    <section className={s.dossier} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={p.name}>
+    <section className={s.dossier} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={player.name(id)}>
       <header>
         <Portrait realm={r} id={id} size={92} crown={r.monarch === id || st?.rivals.has(id)} rank={lord?.rank} />
         <div>
@@ -52,9 +56,9 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip
       {story && <p className={s.story}><Prose realm={r} text={story} onPick={onPick} /></p>}
       {ageOf(r, p) >= 3 && <div className={s.traits}>{traitsOf(p, 4).map((t) => {
         const from = madeBy(r, p, t.drive, t.high);
-        const why = from && ("who" in from ? `${from.how === "blood" ? "Inherited from" : "Learned from"} ${P(r, from.who).name}` : "Life did this");
+        const why = from && ("who" in from ? `${from.how === "blood" ? "Inherited from" : "Learned from"} ${player.name(from.who)}` : "Life did this");
         return <span key={t.label} title={why ?? undefined}>{t.label}{from && ("who" in from ? <Portrait realm={r} id={from.who} size={20} expr="calm" onPick={onPick} title={false} /> : <Icon name={iconOf(r.log[from.event])} size={13} />)}</span>;
-      })}{lord?.to === null && <span className={s.word}>Independent</span>}{ageOf(r, p) >= 18 && (p.honour < 0.28 || p.honour > 0.85) && <span className={s.word}>{p.honour < 0.28 ? "Faithless" : "True to their word"}</span>}</div>}
+      })}{fair && <span className={s.word}>{fair}</span>}{lord?.to === null && <span className={s.word}>Independent</span>}{ageOf(r, p) >= 18 && (p.honour < 0.28 || p.honour > 0.85) && <span className={s.word}>{p.honour < 0.28 ? "Faithless" : "True to their word"}</span>}</div>}
       {(sp || kids.length > 0) && <div className={s.kin}>{sp && <><Portrait realm={r} id={sp.id} size={38} onPick={onPick} /><Icon name="ring" size={18} /></>}{kids.map((k) => <Portrait key={k.id} realm={r} id={k.id} size={30} onPick={onPick} />)}</div>}
       {aim && aim.grip > 0.25 && <div className={cx(s.ties, s.aim)}>
         <Icon name={WANTS[aim.kind][0]} size={20} /><span className={goal !== null || foe !== null || aim.kind === "restore" ? "sr" : undefined}>{WANTS[aim.kind][1]}</span>
@@ -65,6 +69,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip
       {ties.length > 0 && <div className={s.bonds}>{(["love", "friend", "grudge"] as const).map((k) => row(k).length > 0 && (
         <div key={k} className={cx(s.ties, s[k])}><Icon name={k === "love" ? "heart" : k === "friend" ? "hands" : "dagger"} size={17} /><span className="sr">{k === "love" ? "Loves" : k === "friend" ? "Trusts" : "Hates"}</span>{row(k).map((t) => <Portrait key={t.b} realm={r} id={t.b} size={34} onPick={onPick} />)}</div>
       ))}</div>}
+      {suitors.length > 0 && <div className={cx(s.ties, s.love)}><Icon name="heart" size={17} /><span>Loved by</span>{suitors.map((b) => <Portrait key={b.a} realm={r} id={b.a} size={34} expr="love" onPick={onPick} />)}</div>}
       {real && real.other !== null && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>{p.trueMother !== null ? "Parents:" : "Father:"}</span>{p.trueMother !== null && <Portrait realm={r} id={p.trueMother} size={34} onPick={onPick} />}<Portrait realm={r} id={real.other} size={34} onPick={onPick} /></div>}
       {!real && !p.raised && !dead && p.doubt > 0.25 && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Father in doubt</span></div>}
       {imp && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Impostor</span></div>}

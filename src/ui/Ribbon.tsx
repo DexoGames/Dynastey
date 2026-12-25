@@ -8,6 +8,7 @@ import s from "./Ribbon.module.css";
 /** Two and a half centuries on one strip: whose cloth, and how loud it was. */
 export function Ribbon({ player, onGo }: { player: Player; onGo: (t: number, id: Id) => void }) {
   const r = player.realm, ref = useRef<HTMLCanvasElement>(null);
+  const wide = ref.current?.clientWidth ?? innerWidth, need = (letters: number) => 12 + letters * 7.4;
   const span = Math.max(SPAN, r.t), shown = player.now?.t ?? r.t;
   const reigns = r.reigns.filter((x) => x.start < shown || x.start === 0 || player.stage?.crown.holder === x.who);
   useEffect(() => {
@@ -40,8 +41,9 @@ export function Ribbon({ player, onGo }: { player: Player; onGo: (t: number, id:
       <canvas ref={ref} aria-hidden="true" />
       {reigns.map((x) => {
         const a = x.start / span, b = Math.min(shown, x.end ?? shown) / span, p = P(r, x.who);
+        const room = (b - a) * wide, lines = called(p).replace(/ (?=[IVX]+$)/, "\u00a0").split(" ");
         const label = `${called(p)}${x.epithet && x.end !== null && x.end <= shown ? ` ${x.epithet}` : ""}, ${yearOf(r, x.start)}${x.end !== null && x.end <= shown ? `-${yearOf(r, x.end)}` : ""}`;
-        return <button key={x.start + "-" + x.who} style={{ left: `${a * 100}%`, width: `${Math.max(0.5, (b - a) * 100)}%` }} onClick={() => onGo(x.start, x.who)} aria-label={label} data-tip={label}>{(b - a) * 1100 > 58 && <span>{p.name}</span>}</button>;
+        return <button key={x.start + "-" + x.who} style={{ left: `${a * 100}%`, width: `${Math.max(0.5, (b - a) * 100)}%` }} onClick={() => onGo(x.start, x.who)} aria-label={label} data-tip={label}>{room > need(Math.max(...lines.map((l) => l.length))) && <span className={room > need(called(p).length) ? undefined : s.tight}>{lines.join(" ")}</span>}</button>;
       })}
     </nav>
   );

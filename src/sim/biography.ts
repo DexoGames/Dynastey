@@ -1,4 +1,4 @@
-import { adult, childrenOf, closeKin, H, P, threadsOf } from "./realm";
+import { adult, childrenOf, closeKin, H, P, threadsOf, titled } from "./realm";
 import type { DeathHow, Drive, EventType, Happening, Id, Person, Realm } from "./types";
 
 /**
@@ -21,7 +21,8 @@ const MEANT: Partial<Record<EventType, (Line | null)[]>> = {
   unite: [({ s, e }) => [6, `Joined ${H(s, e.houses[0]).base} and ${H(s, e.houses[1]).base}`], null],
   cadet: [({ s, e, x }) => [6.4, x ? `Broke with ${p$(x)} and founded ${h$(s, e.houses[0])}` : `Founded ${h$(s, e.houses[0])}`], ({ x }) => x && [4, `Lost half the family to ${p$(x)}`]],
   newhouse: [({ s, e }) => [6, `Founded ${h$(s, e.houses[0])}`]],
-  inherit: [({ s, me, e }) => (e.houses.includes(me.house) ? [3.6, `Inherited ${h$(s, me.house)}`] : null), null],
+  // When a house runs out and its land passes to the next of kin's own, what they came into is the house that ended.
+  inherit: [({ s, me, e }) => { const [to, from] = e.houses; return e.houses.includes(me.house) ? [3.6, `Inherited ${h$(s, from !== undefined && H(s, from).joined === to && H(s, from).fallen === e.t ? from : me.house)}`] : null; }, null],
   disinherit: [null, ({ x }) => x && [7, `Disinherited by ${p$(x)}`]],
   favoured: [null, null, ({ x }) => x && [3.4, `Never ${p$(x)}'s favourite`]],
   exposed: [({ x }) => x && [5.2, `Betrayed by ${p$(x)}`], ({ y }) => y && [5.8, `Caught with ${p$(y)}`], ({ y }) => y && [5.8, `Caught with ${p$(y)}`]],
@@ -82,7 +83,7 @@ const ENDED: Partial<Record<DeathHow, [string, string]>> = {
 const AGAINST = new Set<EventType>(["insult", "plot", "foiled", "survived", "duel", "battle", "exile", "jail", "reveal", "betray", "exposed", "rebel", "blackmail", "ambush", "challenge", "deposed", "oathbreak", "rumour", "slighted", "confront", "suspect", "squabble", "war", "claim", "cadet"]);
 const MOST = 6;
 
-export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?: Set<Id>; undead?: Set<Id>; threads?: Set<Id> } = {}): string {
+export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?: Set<Id>; undead?: Set<Id>; threads?: Set<Id>; title?: (p: Person) => string } = {}): string {
   const me = P(s, id), dead = me.died !== null && !hidden.undead?.has(id);
   const his = me.sex === "f" ? "her" : "his";
   const beats: Beat[] = [];
@@ -202,7 +203,7 @@ export function biography(s: Realm, id: Id, told: Happening[], hidden: { unborn?
     const name = text.match(/ (\[p(\d+)\|[^\]]+\])$/), them = name && joined[last].includes(name[1]) ? (P(s, +name[2]).sex === "f" ? "her" : "him") : null;
     joined[last] += `, then ${low(them ? text.slice(0, -name![1].length) + them : text)}`;
   });
-  return [from, ...joined, dead ? end : now, dead ? after : ""].filter(Boolean).map((x) => `${x}.`).join(" ").replace(/\{his\}/g, his);
+  return titled(s, [from, ...joined, dead ? end : now, dead ? after : ""].filter(Boolean).map((x) => `${x}.`).join(" ").replace(/\{his\}/g, his), hidden.title);
 }
 const low = (t: string) => t[0].toLowerCase() + t.slice(1);
 const ledTo = (s: Realm, a: Id, b: Id, depth = 5): boolean => depth > 0 && b > a && s.log[b].causes.some((c) => c === a || ledTo(s, a, c, depth - 1));

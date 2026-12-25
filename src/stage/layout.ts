@@ -1,4 +1,5 @@
 import { hash } from "../sim/rng";
+import { importance, MINOR } from "../sim/relevance";
 import type { Id, Person, Realm, Union } from "../sim/types";
 
 /**
@@ -11,6 +12,8 @@ export const PX_YEAR = 10;
 export const SPOUSE = 98;
 /** How large the people nobody is watching are drawn. */
 export const SMALL = 0.64;
+/** And the ones who have gone to live in the country, or are one of too many children. */
+export const TINY = 0.46;
 const DROP = 156;
 /** Where a rail may run: below the name plates of one generation, above the crowns of the next. */
 const RAIL = 78, STEP = 13;
@@ -39,6 +42,22 @@ export interface Layout {
   twigs: Map<Id, number>;
 }
 
+/** How large to draw everybody who is not full size. Nobody goes back and forth: it takes a little more to grow than to shrink. */
+export function weigh(s: Realm, was: Map<Id, number>, held: Set<Id>, undead?: Set<Id>): Map<Id, number> {
+  const v = importance(s), brood = new Map<Id, number>();
+  const parent = (p: Person) => p.mother ?? p.father;
+  for (const p of s.people) { const q = parent(p); if (p.died === null && q !== null) brood.set(q, (brood.get(q) ?? 0) + 1); }
+  for (const p of s.people) {
+    if (undead?.has(p.id)) continue;
+    if (held.has(p.id)) { was.delete(p.id); continue; }
+    const x = p.died !== null ? (p.crowned !== null ? 1 : p.fame / 5) : v.get(p.id) ?? 0, q = parent(p);
+    if (p.standing === "away" && p.died === null) was.set(p.id, TINY);
+    else if (x < MINOR) was.set(p.id, p.died === null && q !== null && brood.get(q)! > 4 ? TINY : SMALL);
+    else if (x > MINOR + 0.08 || was.get(p.id) === TINY) was.delete(p.id);
+  }
+  return was;
+}
+
 interface Box { x1: number; x2: number; y1: number; y2: number }
 interface Block { boxes: Box[]; at: { id: Id; crest: boolean; x: number; y: number }[]; rootX: number }
 interface Unit { anchor: Id; seats: Map<Id, number>; kids: Id[] }
@@ -50,7 +69,7 @@ export function knotX(ax: number, bx: number, centre: number): number {
   return out - Math.sign(out - inn || 1) * (SPOUSE / 2);
 }
 
-export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>, small?: Set<Id>, before?: Map<Id, { father: Id | null; mother: Id | null }>): Layout {
+export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>, small?: Map<Id, number>, before?: Map<Id, { father: Id | null; mother: Id | null }>, held?: Set<Id>): Layout {
   // Until the truth has been told, a child hangs where they always did.
   const people = before?.size ? s.people.map((p) => { const b = before.get(p.id); return b ? { ...p, father: b.father, mother: b.mother, raised: undefined } : p; }) : s.people;
   const n = people.length;
@@ -93,10 +112,19 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
     }
   };
   const seen = new Set<Id>();
+  // Whoever brought up somebody living, or was married to a monarch, is still part of the story.
+  const mattered = new Set<Id>();
+  for (const p of people) if (p.died === null && p.standing !== "away") for (const q of [p.father, p.mother, p.raised?.father, p.raised?.mother]) if (q !== null && q !== undefined) mattered.add(q);
+  for (const u of s.unions) if (u.endHow !== "annulled") for (const [a, b] of [[u.a, u.b], [u.b, u.a]]) if (people[a].crowned !== null) mattered.add(b);
   for (const p of people) {
-    if (p.standing === "away") continue;
-    if (p.died === null) climb(p.id, small?.has(p.id) ? 1 : 2);
-    else if (s.t - p.died < 12 * (p.crowned !== null ? 50 : p.fame > 2.5 ? 8 : 2) || reveal?.has(p.id)) climb(p.id, 0);
+    if (p.died === null) climb(p.id, p.standing === "away" ? 0 : small?.has(p.id) ? 1 : 2);
+    else if (s.t - p.died < 12 * (p.crowned !== null || mattered.has(p.id) ? 50 : p.fame > 2.5 ? 20 : 4) || reveal?.has(p.id)) climb(p.id, 0);
+  }
+  // Anybody the viewer has asked about, whoever they are, with whoever they married.
+  for (const id of held ?? []) {
+    if (!people[id]) continue;
+    climb(id, 1);
+    for (const u of s.unions) if ((u.a === id || u.b === id) && u.endHow !== "annulled") climb(u.a === id ? u.b : u.a, 0);
   }
 
   // ---- families: everyone joined by a marriage that counts ---------------------
@@ -198,7 +226,7 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
     return { boxes, at, roots: rs };
   };
   // The dead take up less of the world than they used to.
-  const half = (id: Id) => (small?.has(id) ? 29 : id === s.monarch ? 54 : people[id].died !== null && !reveal?.has(id) ? 34 : 43);
+  const half = (id: Id) => (small?.has(id) ? 7 + small.get(id)! * 34.4 : id === s.monarch ? 54 : people[id].died !== null && !reveal?.has(id) ? 34 : 43);
   const person = (id: Id, x: number): Box => ({ x1: x - half(id), x2: x + half(id), y1: Y.get(id)! - 42, y2: Y.get(id)! + 60 });
   const rails = new Map<Id, number>();
 

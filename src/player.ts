@@ -1,5 +1,5 @@
 import { createRealm, fork, step } from "./sim/sim";
-import { LIMIT, P, SPAN, threadsOf } from "./sim/realm";
+import { called, LIMIT, P, SPAN, threadsOf } from "./sim/realm";
 import { crownOver, schisms } from "./sim/land";
 import { isFree, powers } from "./sim/lords";
 import type { Happening, Id, Question, Realm, Word } from "./sim/types";
@@ -149,6 +149,8 @@ export class Player {
     setTimeout(() => { this.settled = this.settled.filter((x) => !xs.includes(x)); this.changed(); }, 6500);
   }
   /** Where the audience's money is, on the people themselves. */
+  /** What to call somebody, going by what has been announced. */
+  name = (id: Id) => (this.stage ? this.stage.title(P(this.realm, id)) : called(P(this.realm, id)));
   private tag() { if (this.stage) this.stage.stakes = new Map(this.hand.bets.map((b) => [b.pick !== null ? this.face(b.on, b.pick) : (b.on.kind === "reign" ? b.on.king : -1), { gold: b.gold, against: b.pick === null }])); }
   private wish(f: () => void) { this.wishes.push(f); if (!this.queue.length) this.grant(); this.changed(); }
   private grant() {

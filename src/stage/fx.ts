@@ -91,6 +91,12 @@ export class Fx {
     }
     c.fillStyle = fill;
     c.fill(iconPath(name));
+    // Lit from above like everything else, unless it is only a shape on a tile.
+    if (outline && fill !== INK) {
+      const l = c.createLinearGradient(4, 0, 18, 24);
+      l.addColorStop(0, "rgba(255,250,222,.5)"); l.addColorStop(0.45, "rgba(255,250,222,0)"); l.addColorStop(1, "rgba(22,8,44,.34)");
+      c.fillStyle = l; c.fill(iconPath(name));
+    }
     c.restore();
   }
   /** Something heavy drops out of nowhere and lands. */

@@ -40,7 +40,7 @@
 .row .mark { justify-self: center; }
 .row p { font-size: 0.79rem; line-height: 1.48; color: #cfc9bd; padding-top: 3px; text-wrap: pretty; }
 .row h3 { font-family: var(--font-display); font-weight: 400; font-size: 0.98rem; line-height: 1.15; color: var(--bone); padding-top: 3px; }
-.mark { position: relative; flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; background: var(--c); color: #fff; transition: transform 0.15s; }
+.mark { position: relative; flex-shrink: 0; width: 28px; height: 28px; display: grid; place-items: center; background: var(--pane), var(--c); color: #fff; transition: transform 0.15s; }
 .mark:hover { transform: translate(-2px, -2px); box-shadow: 3px 3px 0 var(--bone); }
 .mark i { position: absolute; right: -5px; bottom: -5px; min-width: 14px; height: 14px; padding: 0 3px; font: 700 9px/14px var(--font-mono); background: var(--bone); color: var(--ink); text-align: center; }
 .big .row p { color: var(--bone); font-size: 0.82rem; }

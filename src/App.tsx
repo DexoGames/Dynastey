@@ -3,9 +3,9 @@ import { newSeed, playable, seedFromHash, SPEEDS, type Player } from "./player";
 import { bring, follow as keepUp } from "./account/sync";
 import { Stage } from "./stage/stage";
 import { HOUSE_COLOURS } from "./stage/palette";
-import { H, P } from "./sim/realm";
-import type { Happening, Id, Word } from "./sim/types";
-import { cx, Unsaid, Worn } from "./ui/bits";
+import { called, H, P } from "./sim/realm";
+import type { Happening, Id, Person, Word } from "./sim/types";
+import { cx, Titles, Unsaid, Worn } from "./ui/bits";
 import { Bets, Slip, type Slipped } from "./ui/Bets";
 import { Booth } from "./ui/Booth";
 import { Dossier, HouseCard } from "./ui/Dossier";
@@ -74,7 +74,7 @@ export function App({ player }: { player: Player }) {
     if (player.stage) { player.stage.selected = id; player.stage.house = null; }
   }, [player]);
   const lordOf = useCallback((h: Id) => { setHouse(h); setPicked(null); if (player.stage) { player.stage.house = h; player.stage.selected = null; } }, [player]);
-  const show = useCallback((id: Id) => { pick(id); player.stage?.gotoMonth(P(player.realm, id).born, id); }, [player, pick]);
+  const show = useCallback((id: Id) => { pick(id); player.stage?.find(id); }, [player, pick]);
   const see = useCallback((e: Happening) => { const w = e.who.find((id) => player.stage?.layout?.spots.has(id)); player.stage?.gotoMonth(e.t, w); }, [player]);
   const write = useCallback((w: Word | true | null) => { setDesk(w); setSlip(null); player.hold(w !== null); }, [player]);
   const stake = useCallback((x: Slipped | null) => { setSlip(x); setDesk(null); player.hold(x !== null); }, [player]);
@@ -108,10 +108,11 @@ export function App({ player }: { player: Player }) {
 
   const r = player.realm, holder = stage?.crown.holder ?? r.monarch;
   const col = holder !== null ? HOUSE_COLOURS[H(r, P(r, holder).house).color] : null;
+  const titles = useCallback((p: Person) => (stage ? stage.title(p) : called(p)), [stage]);
   const accent = col ? { "--accent": col.main, "--accent-light": col.light } as CSSProperties : undefined;
 
   return (
-    <Unsaid.Provider value={stage?.undead ?? null}><Worn.Provider value={stage?.worn ?? null}><div className={s.app} style={accent}>
+    <Unsaid.Provider value={stage?.undead ?? null}><Worn.Provider value={stage?.worn ?? null}><Titles.Provider value={titles}><div className={s.app} style={accent}>
       <Nav player={player} onNew={() => fresh()} director={booth} onDirector={() => setBooth(!booth)} library={library} onLibrary={() => shelf(!library)} />
       <main className={s.stage} ref={box}>
         <canvas ref={canvas} aria-label={`The family tree of ${r.name}`} />
@@ -134,6 +135,6 @@ export function App({ player }: { player: Player }) {
       <Ribbon player={player} onGo={(t, id) => stage?.gotoMonth(t, id)} />
       <Hand player={player} onBet={(id) => stake({ q: { kind: "next" }, pick: id })} onWrite={() => write(desk ? null : true)} writing={desk !== null} />
       <p className="sr" aria-live="polite">{player.now && player.now.heat > 6 ? player.now.text.replace(/\[[phr]\d+\|([^\]]+)\]/g, "$1") : ""}</p>
-    </div></Worn.Provider></Unsaid.Provider>
+    </div></Titles.Provider></Worn.Provider></Unsaid.Provider>
   );
 }

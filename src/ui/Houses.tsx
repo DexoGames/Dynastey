@@ -3,7 +3,7 @@ import { annals, crownsOf, endOf, headsOf, landAt, landFrom } from "../sim/annal
 import { manner } from "../sim/nature";
 import { called, H, P, yearOf } from "../sim/realm";
 import type { Id, Realm } from "../sim/types";
-import { Crest, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
+import { Crest, houseColour, Icon, Portrait, Prose, Shield, useTitle } from "./bits";
 import { Line, span, type Go } from "./Line";
 import e from "./Epilogue.module.css";
 import s from "./Houses.module.css";
@@ -25,6 +25,7 @@ function Land({ realm: r, id, from, to, top }: { realm: Realm; id: Id; from: num
 
 /** Every house there ever was, side by side: how much it held, when it ruled, and where it went. */
 export function Families({ realm: r, go }: { realm: Realm; go: Go }) {
+  const name = useTitle(r);
   const top = useMemo(() => Math.max(1, ...r.houses.flatMap((h) => h.land)), [r]);
   const [at, setAt] = useState<{ id: Id; t: number } | null>(null);
   const pos = (t: number) => `${(t / r.t) * 100}%`;
@@ -48,7 +49,7 @@ export function Families({ realm: r, go }: { realm: Realm; go: Go }) {
                   {crowns.map((x) => <i key={x.from} className={s.gold} style={{ left: pos(x.from), width: pos(x.to - x.from) }} />)}
                   {h.joined !== null && <span className={s.into} style={{ left: pos(h.fallen!) }}><Shield house={H(r, h.joined)} size={15} /></span>}
                   {at && <s style={{ left: pos(at.t) }} />}
-                  {at?.id === h.id && here && <em style={at.t > r.t * 0.6 ? { right: `calc(100% - ${pos(at.t)} + 8px)` } : { left: `calc(${pos(at.t)} + 8px)` }}><b>{yearOf(r, Math.floor(at.t))}</b> {lead ? `${P(r, lead.who).name}, ` : ""}{lead ? regions(landAt(r, h.id, at.t)).toLowerCase() : regions(landAt(r, h.id, at.t))}</em>}
+                  {at?.id === h.id && here && <em style={at.t > r.t * 0.6 ? { right: `calc(100% - ${pos(at.t)} + 8px)` } : { left: `calc(${pos(at.t)} + 8px)` }}><b>{yearOf(r, Math.floor(at.t))}</b> {lead ? `${name(lead.who)}, ` : ""}{lead ? regions(landAt(r, h.id, at.t)).toLowerCase() : regions(landAt(r, h.id, at.t))}</em>}
                 </span>
               </button>
             </li>
@@ -61,6 +62,7 @@ export function Families({ realm: r, go }: { realm: Realm; go: Go }) {
 
 /** One house, from one end to the other. */
 export function House({ realm: r, id, go, onClose }: { realm: Realm; id: Id; go: Go; onClose: () => void }) {
+  const name = useTitle(r);
   const h = H(r, id), a = useMemo(() => annals(r, id), [r, id]), end = endOf(r, id), top = Math.max(1, ...h.land), peak = h.land.indexOf(top);
   const first = Math.max(0, a.marks.findIndex((m) => m.type === "coronation" && m.houses[0] === id));
   const ruled = new Set(a.crowns.map((x) => x.who)), at = landFrom(r, id) + peak * 12, k = (at - h.founded) / Math.max(12, end - h.founded);
@@ -87,7 +89,7 @@ export function House({ realm: r, id, go, onClose }: { realm: Realm; id: Id; go:
         </div>}
       </Line>}
       <ol className={s.led} aria-label="Everybody who led it" style={{ "--row": Math.ceil(a.heads.length / Math.ceil(a.heads.length / 12)) } as CSSProperties}>
-        {a.heads.map((x) => <li key={x.from}><Portrait realm={r} id={x.who} size={52} expr="calm" crown={ruled.has(x.who)} label={called(P(r, x.who))} onPick={go.who} /><b>{P(r, x.who).name}</b><span>{span(yearOf(r, x.from), yearOf(r, x.to))}</span></li>)}
+        {a.heads.map((x) => <li key={x.from}><Portrait realm={r} id={x.who} size={52} expr="calm" crown={ruled.has(x.who)} label={called(P(r, x.who))} onPick={go.who} /><b>{name(x.who)}</b><span>{span(yearOf(r, x.from), yearOf(r, x.to))}</span></li>)}
       </ol>
     </article>
   );

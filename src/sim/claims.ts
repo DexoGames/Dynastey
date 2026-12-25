@@ -1,5 +1,5 @@
 import {
-  addBond, addThread, adult, ageOf, alive, bond, chest, dropThread, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, shiftRel, siblings, spouseOf, threadsOf,
+  addBond, addThread, adult, ageOf, alive, bond, chest, dropThread, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, shiftRel, siblings, spouseOf, threadsOf, ref
 } from "./realm";
 import { chance, clamp, range } from "./rng";
 import { crown, say, sentence } from "./acts";
@@ -80,7 +80,7 @@ export function foilClaim(s: Realm, t: ThreadOf<"claim">, cause: Id | null = nul
   addBond(s, k.id, p.id, "grudge", 0.6, e.id);
   // The quick ones are already on a boat.
   if (p.drives.guile > 0.55 && chance(s, 0.6) && p.standing === "free") { p.standing = "exile"; emit(s, "exile", { who: [p, k], houses: [p.house], causes: [e.id], heat: 4.6, text: "{0} is over the sea before {1}'s men arrive." }); addBond(s, p.id, k.id, "grudge", 0.6, e.id); }
-  else sentence(s, p, e.id, 0.5, `for claiming ${k.name}'s crown`);
+  else sentence(s, p, e.id, 0.5, `for claiming ${ref(k)}'s crown`);
 }
 
 export function tickClaim(s: Realm, t: ThreadOf<"claim">) {

@@ -1,5 +1,4 @@
 import type { Player } from "../player";
-import { P } from "../sim/realm";
 import { EVENT_ICON } from "../stage/icons";
 import type { EventType } from "../sim/types";
 import { cx, Icon } from "./bits";
@@ -25,7 +24,7 @@ export function Booth({ player }: { player: Player }) {
         <ol>{k.options.map((o, i) => (
           <li key={i} className={cx(i === k.chosen && s.pick)}>
             <Icon name={EVENT_ICON[o.type as EventType]} size={15} />
-            <span><b>{NAMES[o.type] ?? o.type}</b> {o.who.slice(0, 2).map((w) => P(r, w).name).join(", ")}</span>
+            <span><b>{NAMES[o.type] ?? o.type}</b> {o.who.slice(0, 2).map((w) => player.name(w)).join(", ")}</span>
             <i style={{ width: `${Math.max(4, (o.score / best) * 100)}%` }} />
           </li>
         ))}</ol>

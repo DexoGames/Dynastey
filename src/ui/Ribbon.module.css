@@ -2,6 +2,8 @@
 .ribbon canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .ribbon button { position: absolute; top: 0; bottom: 0; text-align: left; }
 .ribbon button span { position: absolute; left: 7px; bottom: 4px; right: 2px; overflow: hidden; white-space: nowrap; font-family: var(--font-display); font-size: 0.66rem; color: #fff; }
+/* No room for a title and a name on one line, so the title goes on top. */
+.ribbon .tight { white-space: normal; word-spacing: 100vw; line-height: 1.1; }
 .ribbon button:hover { background: rgba(255, 255, 255, 0.14); }
 .ribbon button::after { content: attr(data-tip); position: absolute; left: 0; bottom: calc(100% + 6px); padding: 5px 10px; background: var(--ink); color: var(--bone); font-size: 0.74rem; font-weight: 700; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
 .ribbon button:hover::after, .ribbon button:focus-visible::after { opacity: 1; }

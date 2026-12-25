@@ -41,7 +41,7 @@ export function Desk({ player, start, onClose }: { player: Player; start: Word |
   return (
     <section className={s.desk} aria-label="Letter">
       {all.length > 1 && <ul className={s.shelf} aria-label="Secrets">
-        {all.map((x) => <li key={`${x.kind}${x.event}`}><button className={cx(same(x) && s.on)} onClick={() => { setW(x); setTo(null); setSwap(false); }} aria-label={SAYS[x.kind](P(r, x.about).name, P(r, thirdOf(r, x)).name)}><Portrait realm={r} id={x.about} size={32} expr="calm" /><Icon name={SIGN[x.kind]} size={17} /><Portrait realm={r} id={thirdOf(r, x)} size={32} /></button></li>)}
+        {all.map((x) => <li key={`${x.kind}${x.event}`}><button className={cx(same(x) && s.on)} onClick={() => { setW(x); setTo(null); setSwap(false); }} aria-label={SAYS[x.kind](player.name(x.about), player.name(thirdOf(r, x)))}><Portrait realm={r} id={x.about} size={32} expr="calm" /><Icon name={SIGN[x.kind]} size={17} /><Portrait realm={r} id={thirdOf(r, x)} size={32} /></button></li>)}
       </ul>}
       <div className={cx(s.letter, w.kind === "lie" && s.false)}>
         <div className={s.pair}>
@@ -54,17 +54,17 @@ export function Desk({ player, start, onClose }: { player: Player; start: Word |
         </div>
         {swap
           ? <div className={s.faces}>{[...(w.kind === "lie" && truth !== undefined && P(r, truth).died === null ? [truth] : []), ...blame].map((id) => <Portrait key={id} realm={r} id={id} size={38} expr="calm" onPick={accuse} />)}</div>
-          : <p className={s.words}>{SAYS[w.kind](A.name, B.name)}</p>}
+          : <p className={s.words}>{SAYS[w.kind](player.name(A.id), player.name(B.id))}</p>}
       </div>
       <div className={s.to}>
         <div className={s.faces} role="group" aria-label="Send it to">
           {readers.map((id) => { const f = feels(id, w.about); return <span key={id} className={cx(s.reader, to === id && s.on)}><Portrait realm={r} id={id} size={46} expr={look(id)} crown={id === king && P(r, id).died === null} onPick={setTo} />{f && <i className={s[f]}><Icon name={f === "love" ? "heart" : "dagger"} size={12} /></i>}</span>; })}
         </div>
         {R && <div className={s.about}>
-          <b>{R.name}</b>
+          <b>{player.name(R.id)}</b>
           {traitsOf(R, 3).map((t) => <span key={t.label}>{t.label}</span>)}
         </div>}
-        <button className={s.send} disabled={to === null} onClick={() => { player.send(to!, w); onClose(); }}>{R ? `Send to ${R.name}` : "Send"}</button>
+        <button className={s.send} disabled={to === null} onClick={() => { player.send(to!, w); onClose(); }}>{R ? `Send to ${player.name(R.id)}` : "Send"}</button>
       </div>
       <Shut className={s.close} onClose={onClose} />
     </section>

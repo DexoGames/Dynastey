@@ -5,6 +5,7 @@ import { want } from "./aims";
 import type { Add } from "./storylets";
 import type { Id, Person, Realm } from "./types";
 import { courting } from "./blood";
+import { pull } from "./allure";
 
 /**
  * Love does not ask first. It can go one way, or to somebody who is looking at
@@ -34,7 +35,7 @@ export function hearts(s: Realm, add: Add, adults: Person[], line: Id[]) {
     if (a.drives.passion < 0.42 || ageOf(s, a) > 55 || s.bonds.some((x) => x.a === a.id && x.kind === "love" && x.str > 0.3 && alive(P(s, x.b)) && x.b !== spouseOf(s, a)?.id)) continue;
     // Whoever is nicest to look at, whether or not they have noticed.
     const b = adults.filter((q) => q.id !== a.id && q.id !== spouseOf(s, a)?.id && !related(s, a.id, q.id) && Math.abs(ageOf(s, q) - ageOf(s, a)) < 16 && ageOf(s, q) < 52 && opinion(s, a, q) > -5 && (q.sex !== a.sex || (a.id * 7 + 3) % 11 === 0))
-      .map((q) => ({ q, v: q.drives.charm * 0.8 + compat(a, q) * 0.5 + (others(s, q).length ? 0.1 : 0) })).sort((x, y) => y.v - x.v)[0]?.q;
+      .map((q) => ({ q, v: pull(s, a, q, line) * 0.9 + compat(a, q) * 0.5 + (others(s, q).length ? 0.1 : 0) })).sort((x, y) => y.v - x.v)[0]?.q;
     if (!b || !known(a) && !known(b) || lately(["longing"], 120, a.id)) continue;
     add("longing", [a, b], a.drives.passion * 0.6 + (spouseOf(s, a) ? (0.4 - (unionOf(s, a)?.love ?? 0.4)) * 0.4 : 0.05) - a.drives.faith * 0.1 - 0.06, 2.7, [], () => {
       const taken = others(s, b).find((q) => q.id !== a.id);

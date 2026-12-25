@@ -1,14 +1,13 @@
 import { hash, clamp } from "../sim/rng";
 import { ageOf, alive, called, H, headOf, livingHouses, P, threadsOf } from "../sim/realm";
-import { importance, MINOR } from "../sim/relevance";
 import { lineOfSuccession } from "../sim/succession";
 import type { Happening, Id, Person, Realm, Thread } from "../sim/types";
-import { computeLayout, knotX, PX_YEAR, SMALL, yearY, type Branch, type Couple, type Layout } from "./layout";
+import { computeLayout, knotX, PX_YEAR, weigh, yearY, type Branch, type Couple, type Layout } from "./layout";
 import { easeInOut, Fx } from "./fx";
 import { DEATH_ICON, type IconName } from "./icons";
 import { BLOOD, CREAM, GOLD, GOLD_DARK, HOUSE_COLOURS, INK, LOVE, alpha, mix } from "./palette";
-import { card, drawCoronet, drawCrown, drawEyes, drawFace, type Dress, type Expr, type Face } from "./portrait";
-import { drawArms, shieldPath } from "./heraldry";
+import { card, drawCoronet, drawCrown, drawEyes, drawFace, hourOf, restOf, type Dress, type Expr, type Face } from "./portrait";
+import { drawArms, shieldPath, shine } from "./heraldry";
 import { perform } from "./acting";
 
 type C = CanvasRenderingContext2D;
@@ -38,8 +37,8 @@ export class Stage {
   nodes = new Map<Id, Node>();
   crests = new Map<Id, Crest>();
   grown = new Map<Id, number>();
-  /** People who do not matter just now, drawn small. */
-  small = new Set<Id>();
+  /** People who do not matter just now, and how small they are drawn. */
+  small = new Map<Id, number>();
   /** Children whose real parents are out, but have not been announced. */
   before = new Map<Id, { father: Id | null; mother: Id | null }>();
   tied = new Map<Id, number>();
@@ -164,21 +163,24 @@ export class Stage {
   // ---- keeping up with the realm -------------------------------------------
 
   /** Sizes only change once everything has been said, and not back and forth. */
-  private weigh(s: Realm): Set<Id> {
-    if (this.behind) return this.small;
-    const v = importance(s);
-    for (const p of s.people) {
-      if (this.undead.has(p.id)) continue;
-      const x = p.died !== null ? (p.crowned !== null ? 1 : p.fame / 5) : p.id === this.selected || p.id === this.tail ? 1 : v.get(p.id) ?? 0;
-      if (x < MINOR) this.small.add(p.id); else if (x > MINOR + 0.08) this.small.delete(p.id);
-    }
+  private sizes(s: Realm, held: Set<Id>): Map<Id, number> {
+    if (!this.behind) return weigh(s, this.small, held, this.undead);
+    for (const id of held) this.small.delete(id);
     return this.small;
+  }
+  /** Open somebody's file, wherever they are, even if nobody has thought of them in a hundred years. */
+  find(id: Id) {
+    this.selected = id;
+    this.house = null;
+    if (!this.layout?.spots.has(id)) this.sync();
+    this.gotoMonth(P(this.realm!, id).born, id);
   }
 
   sync() {
     const s = this.realm;
     if (!s) return;
-    const L = (this.layout = computeLayout(s, this.sides, this.undead, this.weigh(s), this.before));
+    const held = new Set([this.selected, this.tail].filter((id): id is Id => id !== null && !this.unborn.has(id)));
+    const L = (this.layout = computeLayout(s, this.sides, this.undead, this.sizes(s, held), this.before, held));
     // Shift the whole plan so that familiar faces move as little as possible.
     let d = 0, n = 0;
     for (const [id, p] of L.spots) {
@@ -205,7 +207,7 @@ export class Stage {
       o.tx = p.x;
       o.ty = p.y;
       o.ta = 1;
-      o.ts = this.small.has(id) ? SMALL : 1;
+      o.ts = this.small.get(id) ?? 1;
     }
     for (const o of this.nodes.values()) if (!L.spots.has(o.id)) o.ta = 0;
     for (const [id, p] of L.crests) {
@@ -294,7 +296,7 @@ export class Stage {
       return;
     }
     const pts: Pt[] = [];
-    for (const [id, p] of this.layout.spots) if (alive(P(s, id)) || this.undead.has(id)) pts.push(p);
+    for (const [id, p] of this.layout.spots) if (alive(P(s, id)) && P(s, id).standing !== "away" || this.undead.has(id)) pts.push(p);
     if (!pts.length) return;
     const min = this.w < 700 ? 0.3 : 0.42;
     const f = this.fit(pts, 1.08, min, 70);
@@ -594,17 +596,8 @@ export class Stage {
 
   private drawPaper(c: C, faint: string, paper: string, dark: number) {
     const s = this.realm!, z = this.cam.z;
-    const step = PX_YEAR * (z < 0.55 ? 10 : 5) * z;
-    const yOf = (w: number) => (w - this.cam.y) * z + this.h / 2, xOf = (w: number) => (w - this.cam.x) * z + this.w / 2;
+    const yOf = (w: number) => (w - this.cam.y) * z + this.h / 2;
     const nowY = yOf(yearY(this.month));
-    c.lineWidth = 1;
-    c.strokeStyle = alpha(faint, 0.085);
-    c.beginPath();
-    const x0 = ((xOf(0) % step) + step) % step;
-    for (let x = x0; x < this.w; x += step) { c.moveTo(Math.round(x) + 0.5, 0); c.lineTo(Math.round(x) + 0.5, Math.min(this.h, nowY)); }
-    const y0 = ((yOf(0) % step) + step) % step;
-    for (let y = y0; y < Math.min(this.h, nowY); y += step) { c.moveTo(0, Math.round(y) + 0.5); c.lineTo(this.w, Math.round(y) + 0.5); }
-    c.stroke();
     // Decades, huge and faint, as if printed on the sheet.
     const size = clamp(150 * z, 54, 130);
     c.font = `${size}px ${DISPLAY}`;
@@ -622,8 +615,6 @@ export class Stage {
     if (nowY < this.h) {
       c.fillStyle = mix(paper, dark > 0.5 ? "#000000" : "#d3ccbd", 0.55);
       c.fillRect(0, nowY, this.w, this.h - nowY);
-      c.fillStyle = alpha(faint, 0.16);
-      for (let y = nowY + 18; y < this.h; y += 22) for (let x = ((xOf(0) % 22) + 22) % 22 + (Math.round((y - nowY) / 22) % 2 ? 11 : 0); x < this.w; x += 22) c.fillRect(x, y, 2, 2);
       c.beginPath();
       for (let x = 0; x <= this.w; x += 14) c.lineTo(x, nowY + Math.sin(x * 0.045 + this.now * 1.2) * 1.4);
       c.lineWidth = 4;
@@ -773,7 +764,7 @@ export class Stage {
     c.save(); c.translate(x, y); c.scale(0.36, 0.36);
     shieldPath(c);
     c.lineWidth = 14; c.strokeStyle = INK; c.stroke();
-    c.save(); c.clip(); c.translate(-38, -42); drawArms(c, h, 76, 86); c.restore();
+    c.save(); c.clip(); c.translate(-38, -42); drawArms(c, h, 76, 86); shine(c, 76, 86); c.restore();
     c.restore();
   }
 
@@ -826,7 +817,7 @@ export class Stage {
     shieldPath(c, 5, 5); c.fillStyle = dark > 0.5 ? "#000" : INK; c.fill();
     c.save();
     shieldPath(c); c.clip();
-    c.translate(-38, -42); drawArms(c, h, 76, h.arms.length ? 80 : 74, o.crack * 0.85);
+    c.translate(-38, -42); drawArms(c, h, 76, h.arms.length ? 80 : 74, o.crack * 0.85); shine(c, 76, 86);
     c.restore();
     shieldPath(c); c.lineWidth = 5; c.strokeStyle = INK; c.stroke();
     if (o.crack > 0.1) {
@@ -860,22 +851,28 @@ export class Stage {
     const dress: Dress = p.standing === "cloister" ? "cloister" : this.rivals.has(p.id) || this.crown.holder === p.id && this.crown.mode !== "float" || (p.crowned !== null && p.id === this.crown.holder) ? "royal"
       : p.returned !== undefined && s.t - p.returned < 60 ? "stranger" : this.line[0] === p.id && p.died === null ? "heir" : "noble";
     const h = H(s, this.houseOf(p));
-    return { genes: p.genes, sex: p.sex, age: ageOf(s, p), colour: HOUSE_COLOURS[h.color], pattern: h.pattern, expr, dress, scar: p.scar, seed: p.id };
+    return { genes: p.genes, sex: p.sex, age: ageOf(s, p), colour: HOUSE_COLOURS[h.color], expr, dress, scar: p.scar, seed: p.id, rest: restOf(p.drives) };
   }
   private sprite(f: Face, id: Id): HTMLCanvasElement {
     const bucket = f.age < 3 ? 0 : f.age < 16 ? 1 + Math.floor(f.age / 3) : f.age < 48 ? 9 : 10 + Math.floor((f.age - 48) / 4);
-    const key = `${id}|${bucket}|${f.expr}|${f.dress}|${f.scar}|${f.colour.main}|${Math.round(f.genes.nose * 99)}`;
+    const key = `${id}|${bucket}|${hourOf(f.age)}|${f.rest}|${f.expr}|${f.dress}|${f.scar}|${f.colour.main}|${Math.round(f.genes.nose * 99)}`;
     let v = this.sprites.get(key);
     if (v) { this.sprites.delete(key); this.sprites.set(key, v); return v; }
-    v = document.createElement("canvas");
-    const z = 176;
+    v = this.paint(f);
+    this.keep(key, v);
+    return v;
+  }
+  private paint(f: Face): HTMLCanvasElement {
+    const v = document.createElement("canvas"), z = 176;
     v.width = v.height = z;
     const c = v.getContext("2d")!;
     c.scale(z / 100, z / 100);
     drawFace(c, f);
-    this.sprites.set(key, v);
-    if (this.sprites.size > 260) this.sprites.delete(this.sprites.keys().next().value!);
     return v;
+  }
+  private keep(key: string, v: HTMLCanvasElement) {
+    this.sprites.set(key, v);
+    if (this.sprites.size > 360) this.sprites.delete(this.sprites.keys().next().value!);
   }
 
   /** The same portrait, carved: grey is baked in once, because live canvas filters are slow and Safari has none. */
@@ -883,15 +880,10 @@ export class Stage {
     const key = `${id}|stone|${Math.floor(f.age)}|${f.colour.main}`;
     let v = this.sprites.get(key);
     if (v) { this.sprites.delete(key); this.sprites.set(key, v); return v; }
-    const src = this.sprite({ ...f, expr: "dead" }, id);
-    v = document.createElement("canvas");
-    v.width = v.height = src.width;
+    v = this.paint({ ...f, expr: "dead" });
     const c = v.getContext("2d")!;
-    c.drawImage(src, 0, 0);
-    c.save();
-    c.scale(src.width / 100, src.width / 100);
     drawEyes(c, { ...f, expr: "dead" }, 0, 0, 1);
-    c.restore();
+    c.setTransform(1, 0, 0, 1, 0, 0);
     card(c, f.sex, 0, 0, v.width);
     c.clip();
     c.globalCompositeOperation = "saturation";
@@ -901,7 +893,7 @@ export class Stage {
     c.globalCompositeOperation = "source-over";
     c.globalAlpha = 0.14;
     c.fillRect(0, 0, v.width, v.height);
-    this.sprites.set(key, v);
+    this.keep(key, v);
     return v;
   }
 
@@ -928,7 +920,6 @@ export class Stage {
     const king = this.crown.holder === n.id && this.crown.mode !== "float";
     const gone = n.stone > 0.5, free = this.lords.get(n.id)?.to === null;
     const f = this.faceOf(p, gone ? "dead" : n.expr ?? this.mind(p));
-    const img = this.sprite(f, n.id);
     const size = king ? 80 : FACE;
     const bob = this.fx.calm || gone ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3;
     c.save();
@@ -948,7 +939,7 @@ export class Stage {
     c.save();
     if (n.stone < 0.97) {
       c.save();
-      c.drawImage(img, -r, -r, size, size);
+      c.drawImage(this.sprite(f, n.id), -r, -r, size, size);
       card(c, p.sex, -r, -r, size); c.clip();
       c.translate(-r, -r);
       c.scale(size / 100, size / 100);
@@ -1006,6 +997,7 @@ export class Stage {
   private badge(c: C, icon: IconName, x: number, y: number, bg: string, fg: string, size = 22) {
     c.fillStyle = INK; c.fillRect(x - size / 2 - 2, y - size / 2 - 2, size + 4, size + 4);
     c.fillStyle = bg; c.fillRect(x - size / 2, y - size / 2, size, size);
+    if (bg !== INK && bg !== CREAM) { c.save(); c.translate(x - size / 2, y - size / 2); shine(c, size, size); c.restore(); }
     this.fx.icon(c, icon, x, y, size * 0.72, fg, 0, null);
   }
   private badges(c: C, p: Person, n: Node, r: number, gone: boolean) {

@@ -50,11 +50,17 @@ export const traitsOf = (p: Person, n = 3, least = 0.17): { drive: Drive; high: 
     .map(({ d, x }) => ({ drive: d, high: x > 0, label: TRAITS[d][x < -0.34 ? 0 : x < 0 ? 1 : x < 0.34 ? 2 : 3] }));
 
 export const styled = (p: Person) => (p.rank === "duke" ? (p.sex === "f" ? "Duchess" : "Duke") : p.sex === "f" ? "Lady" : "Lord");
+/** What everybody calls them. Losing the crown loses the title, until they are dead and it does no harm. */
 export function called(p: Person): string {
-  if (!p.rival && (p.crowned === null || p.former)) return p.rank ? `${styled(p)} ${p.name}` : p.name;
+  if (!p.rival && (p.crowned === null || p.former && p.died === null)) return p.rank ? `${styled(p)} ${p.name}` : p.name;
   const n = p.regnal > 1 ? ` ${roman(p.regnal)}` : "";
   return `${p.sex === "f" ? "Queen" : "King"} ${p.name}${n}`;
 }
+
+/** The same, for prose already written: every name in it brought up to date. */
+export const titled = (s: Realm, text: string, title: (p: Person) => string = called) => text.replace(/\[p(\d+)\|[^\]]+\]/g, (_, id) => `[p${id}|${title(P(s, +id))}]`);
+/** Somebody's name with whatever they are called now, as a link. For prose that has no slot for them. */
+export const ref = (p: Person) => `[p${p.id}|${called(p)}]`;
 
 // ---- kinship -------------------------------------------------------------
 

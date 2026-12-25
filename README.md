@@ -93,10 +93,11 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 ## Where things are
 
 - `src/sim`: the realm. No DOM, plain JSON state with its own random stream, so `fork(realm)` runs a possible future without touching the real one. The odds are made with it.
-- `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes (men are square cards and women are arched), `chart.ts` draws the map.
+- `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes, as stained glass (men are square cards and women are arched, and the sun behind them moves with their age), `chart.ts` draws the map.
 - `src/player.ts`: holds back results and reveals them one beat at a time. Pace lives in `beat()`.
 - `src/shelf.ts`: saved realms, in IndexedDB. A save is the whole realm plus how much of it you have been told, taken when a month has finished playing out.
 - `src/account`: the dexo.games account. `sync.ts` keeps the shelf in step with it: the browser always has the realm being played, and the account catches up every three minutes and whenever the page is left. If two copies differ, the one that has got further wins. The account decides which realms make way for new ones, because it hears about favourites from every device. The `dexo-account` files are built by the Accounts project, which also has the database (`realms`), so don't edit them here. To try it without the real one, see "Trying it locally" in the Accounts README.
 - `src/ui`: everything around the tree.
 - `/lab.html` (dev only): contact sheet of portraits, crests and icons.
+- `design/portraits`: the portrait styles that were tried before the stained glass, and how to see them.
 - In dev, the console has `ff(1200)` to jump to a month and `until(e => e.type === "war")` to jump to an event.

@@ -34,6 +34,8 @@ export function papers(s: Realm, add: Add, line: Id[]) {
     if (a.kind !== "crown" && a.kind !== "raise") continue;
     const x = P(s, a.who), y = a.kind === "raise" ? P(s, a.about!) : x;
     if (x.standing === "jail" || x.standing === "cloister" || y.standing === "jail" || y.standing === "cloister" || x.id === k.id || y.id === k.id || !alive(y) || !adult(s, y) || y.paper || line.indexOf(y.id) === 0 || isParent(k, y) || isParent(y, k)) continue;
+    // Nobody believes a second letter about somebody once the first was shown to be false.
+    if (s.secrets.some((q) => q.kind === "forgery" && q.subject === y.id)) continue;
     const c = claimOf(s, y, k, line);
     if (c && c.str > 0.42) continue;
     const g = ghost(s, y);

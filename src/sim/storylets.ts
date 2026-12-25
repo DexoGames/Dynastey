@@ -1,5 +1,5 @@
 import {
-  addBond, addHouse, addLove, addPerson, addThread, adult, ageOf, alive, bond, closeKin, compat, dropThread, emit, freshGenes, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, spouseOf, threadsOf, unionOf, yearOf, recently,
+  addBond, addHouse, addLove, addPerson, addThread, adult, ageOf, alive, bond, closeKin, compat, dropThread, emit, freshGenes, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, spouseOf, threadsOf, unionOf, yearOf, recently, ref
 } from "./realm";
 import { chance, clamp, int, pick, range } from "./rng";
 import { addSecret, apply, canMarry, crown, kill, marry, say, sentence, stake } from "./acts";
@@ -13,6 +13,7 @@ import { bend, pursuits } from "./aims";
 import { rightOf } from "./right";
 import { betrothed, held } from "./vows";
 import { hearts } from "./hearts";
+import { allure, PRIZE, pull, station } from "./allure";
 import { discredit, papers } from "./paper";
 import { manners, sees, via, whisperers } from "./sway";
 import { barons } from "./lords";
@@ -39,7 +40,7 @@ export type Add = (type: EventType, who: Person[], like: number, heat: number, c
 /** What a fight is actually about, going by where the grudge came from. */
 function quarrel(s: Realm, cause: Id, a: Person, b: Person): string {
   const e = s.log[cause], dead = e?.how ? P(s, e.who[0]) : null;
-  if (dead && dead.id !== a.id && dead.id !== b.id) return `over the death of [p${dead.id}|${dead.name}]`;
+  if (dead && dead.id !== a.id && dead.id !== b.id) return `over the death of ${ref(dead)}`;
   switch (e?.type) {
     case "insult": return "over an insult";
     case "squabble": case "favoured": return "over something from childhood";
@@ -85,9 +86,9 @@ export function candidates(s: Realm): Candidate[] {
       const pool = adults.filter((y) => y.sex !== x.sex && y.house !== x.house && ageOf(s, y) < 50 && Math.abs(ageOf(s, y) - age) < 16 && !busyLove(y) && canMarry(s, x, y));
       if (pool.length) {
         const y = [...pool].sort((a, b) => appeal(b) - appeal(a))[0];
-        function appeal(q: Person) { return q.drives.ambition * stake(s, x.id, line) * 1.4 + q.drives.passion * 0.4 + compat(q, x) * 0.3 + (bond(s, q.id, x.id, "love")?.str ?? 0); }
+        function appeal(q: Person) { return pull(s, q, x, line) + q.drives.ambition * stake(s, x.id, line) * 0.6 + compat(q, x) * 0.3 + (bond(s, q.id, x.id, "love")?.str ?? 0); }
         const crownish = y.drives.ambition * stake(s, x.id, line) > 0.42;
-        add("courtship", [y, x], 0.3 + need + y.drives.passion * 0.2, 2.6, [bond(s, y.id, x.id, "love")?.cause], () => {
+        add("courtship", [y, x], 0.2 + need + pull(s, y, x, line) * 0.3, 2.6, [bond(s, y.id, x.id, "love")?.cause], () => {
           const e = emit(s, "courtship", {
             who: [y, x], houses: [y.house, x.house], heat: 2.6 + stake(s, x.id, line) * 1.5, causes: [bond(s, y.id, x.id, "love")?.cause],
             text: crownish ? say(s, ["{0} courts {1}, who is very close to the throne.", "{0} brings {1} gifts, and asks about the line of succession.", "{0} of {h0} wants to marry {1}, and the crown."])
@@ -104,9 +105,9 @@ export function candidates(s: Realm): Candidate[] {
       const sp = spouseOf(s, x);
       const cold = sp ? 1 - (unionOf(s, x)?.love ?? 0.5) : 0.35;
       const y = adults.filter((q) => q.id !== x.id && q.id !== sp?.id && !related(s, q.id, x.id) && !busyLove(q) && Math.abs(ageOf(s, q) - age) < 18 && opinion(s, q, x) > 0)
-        .sort((a, b) => b.drives.charm + compat(b, x) * 0.5 - a.drives.charm - compat(a, x) * 0.5)[0];
+        .map((q) => ({ q, v: pull(s, x, q, line) + compat(q, x) * 0.5 })).sort((a, b) => b.v - a.v)[0]?.q;
       if (y && (sp || spouseOf(s, y) || x.sex === y.sex) && !s.log.some((e) => e.type === "affair" && s.t - e.t < 120 && e.who.includes(x.id) && e.who.includes(y.id)))
-        add("affair", [x, y], x.drives.passion * 0.5 + cold * 0.4 - x.drives.faith * 0.25, 4.2, [bond(s, x.id, y.id, "love")?.cause], () => {
+        add("affair", [x, y], x.drives.passion * 0.5 + cold * 0.4 - x.drives.faith * 0.25 + (allure(s, y) - 0.6) * 0.3, 4.2, [bond(s, x.id, y.id, "love")?.cause], () => {
           const e = emit(s, "affair", {
             who: [x, y], houses: [x.house, y.house], heat: 4.2, secret: true, causes: [bond(s, x.id, y.id, "love")?.cause],
             text: say(s, ["{0} and {1} begin an affair.", "{0} goes riding with {1}. Neither likes horses.", "{0} and {1} have found a room with a lock.", "{1} is ill whenever the court travels. So is {0}.", "{0} writes {1} forty letters, and burns them."]),
@@ -125,14 +126,10 @@ export function candidates(s: Realm): Candidate[] {
   for (const t of threadsOf(s, "courtship")) {
     const x = P(s, t.target);
     if (!t.suitors.length) continue;
-    if (t.suitors.length < 3 && stake(s, x.id, line) > 0.25) {
+    if (t.suitors.length < 3 && (stake(s, x.id, line) > 0.25 || allure(s, x) > PRIZE)) {
       const y = adults.filter((q) => q.sex !== x.sex && !t.suitors.some((z) => z.who === q.id) && canMarry(s, x, q) && !busyLove(q) && Math.abs(ageOf(s, q) - ageOf(s, x)) < 18)
-        .sort((a, b) => b.drives.ambition + b.drives.charm - a.drives.ambition - a.drives.charm)[0];
-      if (y) add("rival", [y, x, P(s, t.suitors[0].who)], 0.35 + y.drives.ambition * 0.4, 3.6, [t.cause], () => {
-        const e = emit(s, "rival", { who: [y, x, t.suitors[0].who], houses: [y.house], causes: [t.cause], heat: 3.8, text: say(s, ["{0} wants to marry {1} too. {2} is furious.", "{1} has a second suitor: {0}, who is richer than {2}."]) });
-        t.suitors.push({ who: y.id, score: 0.15 });
-        addBond(s, t.suitors[0].who, y.id, "grudge", 0.25, e.id);
-      });
+        .map((q) => ({ q, v: pull(s, q, x, line) + allure(s, q) * 0.4 })).sort((a, b) => b.v - a.v)[0]?.q;
+      if (y) add("rival", [y, x, P(s, t.suitors[0].who)], 0.15 + pull(s, y, x, line) * 0.5, 3.6, [t.cause], () => vie(s, t, y, t.cause));
       else if (t.suitors.length === 1 && houses.length < 4) add("newhouse", [x], 0.25, 4, [t.cause], () => foreignSuitor(s, x));
     }
     if (t.suitors.length > 1) {
@@ -145,7 +142,7 @@ export function candidates(s: Realm): Candidate[] {
     if (love) add("elope", [x, love, P(s, t.suitors[0].who)], x.drives.passion * 0.75, 5.8, [bond(s, x.id, love.id, "love")?.cause, t.cause], () => {
       const jilted = t.suitors.map((q) => P(s, q.who));
       dropThread(s, t);
-      const e = marry(s, x, love, 0.9, [t.cause, bond(s, x.id, love.id, "love")?.cause ?? null], `{0} and {1} elope, leaving ${jilted[0].name} with the flowers.`, "elope");
+      const e = marry(s, x, love, 0.9, [t.cause, bond(s, x.id, love.id, "love")?.cause ?? null], `{0} and {1} elope, leaving ${ref(jilted[0])} with the flowers.`, "elope");
       for (const j of jilted) { addBond(s, j.id, x.id, "grudge", 0.6, e.id); shiftRel(s, j.house, x.house, -0.4); }
     });
   }
@@ -280,7 +277,7 @@ export function candidates(s: Realm): Candidate[] {
           sec.open = false;
           const c = emit(s, "confess", { who: [sub, v], causes: [e.id, sec.event], heat: 7, text: "{0} breaks down and confesses to killing {1}." });
           for (const q of living(s)) if (closeKin(s, q, v) && q.id !== sub.id) addBond(s, q.id, sub.id, "grudge", 0.8, c.id);
-          if (sub.id !== s.monarch) sentence(s, sub, c.id, 0.45, `for the murder of ${v.name}`);
+          if (sub.id !== s.monarch) sentence(s, sub, c.id, 0.45, `for the murder of ${ref(v)}`);
         }
       });
     }
@@ -506,7 +503,7 @@ export function denounce(s: Realm, sec: Secret, z: Person, causes: (Id | null | 
     discredit(s, sec, e);
   } else if (sec.kind === "murder" && o !== null) {
     for (const q of living(s)) if (closeKin(s, q, P(s, o)) && q.id !== sub.id) addBond(s, q.id, sub.id, "grudge", 0.9, e.id);
-    if (sub.id !== s.monarch) sentence(s, sub, e.id, 0.68, `for the murder of ${P(s, o).name}`);
+    if (sub.id !== s.monarch) sentence(s, sub, e.id, 0.68, `for the murder of ${ref(P(s, o))}`);
     else for (const h of livingHouses(s)) shiftRel(s, h.id, sub.house, -0.3);
   } else if (sub.id !== s.monarch) sentence(s, sub, e.id, 0.8, "for wearing a dead name");
 }
@@ -520,6 +517,18 @@ export function squeeze(s: Realm, z: Person, sub: Person, causes: (Id | null | u
 }
 
 /** Somebody comes home early, or is told to. */
+/** Somebody else is asking too. */
+export function vie(s: Realm, t: ThreadOf<"courtship">, y: Person, cause: Id) {
+  const x = P(s, t.target), first = P(s, t.suitors[0].who), third = t.suitors.length > 1;
+  const above = station(s, y) > station(s, first) + 0.25;
+  const e = emit(s, "rival", { who: [y, x, first], houses: [y.house], causes: [cause], heat: third ? 4.2 : 3.8, text: third ? say(s, ["Now {0} is courting {1} as well. That makes three.", "{0} joins the queue for {1}."])
+    : above ? say(s, ["{0} wants to marry {1} too, and is not used to waiting behind {2}.", "{0} asks {1} to dance. {2} is asked to hold the coats."])
+    : allure(s, y) > allure(s, first) + 0.18 ? say(s, ["{0} wants to marry {1} too. {2} buys a mirror.", "{1} has a second suitor: {0}, who is better looking than {2}, and knows it."])
+    : say(s, ["{0} wants to marry {1} too. {2} is furious.", "{1} has a second suitor: {0}. {2} sends bigger flowers."]) });
+  t.suitors.push({ who: y.id, score: 0.15 });
+  addBond(s, first.id, y.id, "grudge", 0.25, e.id);
+}
+
 export function catchOut(s: Realm, t: ThreadOf<"affair">, sp: Person, x: Person, y: Person, cause: Id | null = null) {
   dropThread(s, t);
   const e = emit(s, "exposed", {
@@ -536,7 +545,7 @@ export function catchOut(s: Realm, t: ThreadOf<"affair">, sp: Person, x: Person,
   unionOf(s, x)!.love = 0.05;
   addBond(s, sp.id, y.id, "grudge", 0.75, e.id);
   addBond(s, sp.id, x.id, "grudge", 0.45, e.id);
-  if (sp.id === s.monarch) sentence(s, y, e.id, 0.5, `for loving ${x.name}`);
+  if (sp.id === s.monarch) sentence(s, y, e.id, 0.5, `for loving ${ref(x)}`);
   else if (x.id === s.monarch && chance(s, 0.4)) annul(s, x, sp, e.id);
 }
 

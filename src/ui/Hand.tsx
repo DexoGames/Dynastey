@@ -22,9 +22,9 @@ export function Hand({ player, onBet, onWrite, writing }: { player: Player; onBe
           const p = odds[id] ?? 0, x = mine.get(id);
           return (
             <li key={id} style={{ "--c": colourOf(r, id).main, "--p": p } as CSSProperties}>
-              <Portrait realm={r} id={id} size={36} onPick={onBet} label={`Bet on ${P(r, id).name} to be crowned next`} />
+              <Portrait realm={r} id={id} size={36} onPick={onBet} label={`Bet on ${player.name(id)} to be crowned next`} />
               <span className={s.step}>{Math.round(p * 100)}%</span>
-              {x && <span className={s.stake} title={`${x.gold} coins on ${P(r, id).name}`}>{x.gold}</span>}
+              {x && <span className={s.stake} title={`${x.gold} coins on ${player.name(id)}`}>{x.gold}</span>}
             </li>
           );
         })}
