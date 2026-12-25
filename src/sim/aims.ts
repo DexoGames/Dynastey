@@ -279,7 +279,7 @@ export function pursuits(s: Realm, add: Add) {
         x.honour = clamp(x.honour + 0.05);
         addBond(s, y.id, x.id, "friend", 0.3 + y.drives.mercy * 0.2, e.id);
       });
-    if (a.tried > 2 && years > 6 && a.grip < 0.55 && a.kind !== "raise") add("renounce", [x], 0.1 + a.tried * 0.05 + (1 - x.will) * 0.25 + (ageOf(s, x) > 55 ? 0.15 : 0), 3, [a.cause], () => {
+    if (a.tried > 1 && years > 6 && a.grip < 0.55 && a.kind !== "raise") add("renounce", [x], 0.1 + a.tried * 0.05 + (1 - x.will) * 0.25 + (ageOf(s, x) > 55 ? 0.15 : 0), 3, [a.cause], () => {
       drop(s, a);
       emit(s, "renounce", { who: y ? [x, y] : [x], causes: [a.cause], heat: 3, text: a.kind === "crown" ? say(s, ["{0} takes up gardening, and stops mentioning the crown.", "{0} is not going to be crowned, and has made peace with it."]) : say(s, ["{0} lets it go. Nobody is more surprised than {0}.", "{0} is too old for this, and says so."]) });
       x.drives.ambition = clamp(x.drives.ambition - 0.1);
