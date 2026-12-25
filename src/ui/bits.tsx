@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, type CSSProperties } from "react";
+import { createContext, Fragment, useContext, useEffect, useRef, type CSSProperties } from "react";
 import { ICONS, type IconName } from "../stage/icons";
 import { card, drawCoronet, drawFace, drawCrown, type Expr } from "../stage/portrait";
 import { drawArms } from "../stage/heraldry";
@@ -10,6 +10,9 @@ import s from "./bits.module.css";
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
 export const colourOf = (r: Realm, id: Id) => HOUSE_COLOURS[H(r, P(r, id).house).color];
 export const houseColour = (h: House) => HOUSE_COLOURS[h.color];
+
+/** Dead, but nobody has been told yet. */
+export const Unsaid = createContext<Set<Id> | null>(null);
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return <svg className={s.icon} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} fill="currentColor" /></svg>;
@@ -30,10 +33,10 @@ function useCanvas(size: number, h: number, key: string, draw: (c: CanvasRenderi
 }
 
 export function Portrait({ realm, id, size = 40, expr, crown, rank, label, onPick, title = true }: { realm: Realm; id: Id; size?: number; expr?: Expr; crown?: boolean; rank?: "duke" | "lord"; label?: string; onPick?: (id: Id) => void; title?: boolean }) {
-  const p = P(realm, id), h = H(realm, p.house);
-  const e: Expr = expr ?? (p.died !== null ? "dead" : "calm");
+  const p = P(realm, id), h = H(realm, p.house), unsaid = useContext(Unsaid);
+  const e: Expr = expr ?? (p.died !== null && !unsaid?.has(id) ? "dead" : "calm");
   const age = ageOf(realm, p);
-  const key = [realm.seed, id, e, crown, h.color, Math.floor(age / 4), p.scar, p.standing, p.returned].join();
+  const key = [realm.seed, id, e, crown, h.color, age < 4 ? -Math.floor(age) : Math.floor(age / 4), p.scar, p.standing, p.returned].join();
   const ref = useCanvas(size, size, key, (c) => {
     c.clearRect(0, 0, size, size);
     c.save();

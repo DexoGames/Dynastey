@@ -58,6 +58,16 @@ export class Stage {
   rivals = new Set<Id>();
   /** Whoever holds land without a crown, and whom they answer to. */
   lords = new Map<Id, { rank: "duke" | "lord"; to: Id | null; house: Id }>();
+  /** The audience's money, sitting on whoever it is about. */
+  stakes = new Map<Id, { gold: number; against: boolean }>();
+  /** Coins on their way from the purse to somebody, or back. */
+  coins(id: Id, out: boolean) {
+    const n = 7, purse = () => { const q = this.toWorld(this.w - 40, this.h + 20); return { x: q.x, y: q.y }; }, z = Math.max(0.5, this.cam.z);
+    for (let i = 0; i < n; i++) {
+      const o = { size: 20 / z, fill: GOLD, arc: (70 + i * 9) / z, spin: 6, delay: i * 0.06, hit: i === n - 1 && out ? () => this.pop(id, 4) : undefined };
+      if (out) this.fx.fly("coin", purse(), () => this.pos(id), 0.65, o); else this.fx.fly("coin", { ...this.pos(id) }, purse, 0.75, o);
+    }
+  }
   crown = { mode: "on" as "on" | "fly" | "float" | "none", holder: null as Id | null, x: 0, y: 0, rot: 0, from: { x: 0, y: 0 }, k: 0, dur: 1, land: null as null | (() => void) };
   cam = { x: 0, y: 0, z: 0.8 };
   camTo = { x: 0, y: 0, z: 0.8 };
@@ -995,6 +1005,17 @@ export class Stage {
   private badges(c: C, p: Person, n: Node, r: number, gone: boolean) {
     const s = this.realm!;
     if (gone) { if (p.how) this.badge(c, DEATH_ICON[p.how], r - 3, r - 6, INK, mix(CREAM, "#8d867a", 0.2), 19); return; }
+    const bet = this.stakes.get(n.id);
+    if (bet) {
+      const text = String(bet.gold);
+      c.save();
+      c.translate(-r + 6, r - 9);
+      c.font = `700 13px ${MONO}`; c.textAlign = "center"; c.textBaseline = "middle";
+      const w = Math.max(24, c.measureText(text).width + 14);
+      c.beginPath(); c.roundRect(-w / 2, -12, w, 24, 12); c.fillStyle = bet.against ? "#c4182b" : GOLD; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+      c.fillStyle = bet.against ? "#fff" : INK; c.fillText(text, 0, 1);
+      c.restore();
+    }
     const rank = this.line.indexOf(n.id);
     if (rank >= 0 && rank < 3 && this.crown.mode === "on" && this.crown.holder !== n.id) {
       c.save();

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Player } from "../player";
-import { AWAY } from "../sim/meddle";
+import { AWAY, fare } from "../sim/meddle";
 import { P } from "../sim/realm";
 import type { Id } from "../sim/types";
 import { ICONS } from "../stage/icons";
@@ -8,13 +8,13 @@ import { colourOf, cx, Icon, Portrait } from "./bits";
 import s from "./Hand.module.css";
 
 /** The other end of the timeline: who might be next, and what the audience has to say about it. */
-export function Hand({ player, onPick, onWrite, writing }: { player: Player; onPick: (id: Id) => void; onWrite: () => void; writing: boolean }) {
+export function Hand({ player, onBet, onWrite, writing }: { player: Player; onBet: (id: Id) => void; onWrite: () => void; writing: boolean }) {
   const r = player.realm, h = player.hand, odds = player.bookie.odds, st = player.stage;
   const seen = (id: Id) => !st?.unborn.has(id) && (P(r, id).died === null || st?.undead.has(id)) && id !== st?.crown.holder;
-  const mine = new Map(h.stakes.map((x) => [x.who, x]));
-  const run = [...new Set([...Object.keys(odds).map(Number), ...mine.keys()])].filter((id) => id < r.people.length && seen(id)).sort((a, b) => (odds[b] ?? 0) - (odds[a] ?? 0));
+  const mine = new Map(h.bets.filter((x) => x.on.kind === "next").map((x) => [x.pick, x]));
+  const run = [...new Set([...Object.keys(odds).map(Number), ...[...mine.keys()].filter((id) => id !== null)])].filter((id) => id < r.people.length && seen(id)).sort((a, b) => (odds[b] ?? 0) - (odds[a] ?? 0));
   const show = [...run.filter((id, i) => i < 5 || mine.has(id))].sort((a, b) => Number(mine.has(b)) - Number(mine.has(a)) || run.indexOf(a) - run.indexOf(b)).slice(0, 5).sort((a, b) => run.indexOf(a) - run.indexOf(b));
-  const home = player.ready, news = home && player.known().length > 0;
+  const home = player.ready, news = home && player.known().length > 0, cost = home ? 0 : fare(r), call = cost > 0 && player.purse >= cost;
   return (
     <section className={s.hand} aria-label="Next in line">
       <ol className={s.race}>
@@ -22,16 +22,17 @@ export function Hand({ player, onPick, onWrite, writing }: { player: Player; onP
           const p = odds[id] ?? 0, x = mine.get(id);
           return (
             <li key={id} style={{ "--c": colourOf(r, id).main, "--p": p } as CSSProperties}>
-              <Portrait realm={r} id={id} size={36} onPick={onPick} />
+              <Portrait realm={r} id={id} size={36} onPick={onBet} label={`Bet on ${P(r, id).name} to be crowned next`} />
               <span className={s.step}>{Math.round(p * 100)}%</span>
               {x && <span className={s.stake} title={`${x.gold} coins on ${P(r, id).name}`}>{x.gold}</span>}
             </li>
           );
         })}
       </ol>
-      <p className={s.purse} title="Your coins"><Icon name="coin" size={16} /><b>{h.purse}</b></p>
-      <button className={cx(s.roost, writing && s.on)} onClick={onWrite} disabled={!home} aria-label={home ? "Write a letter" : "The raven is away"} title={home ? "Write a letter (R)" : "The raven is away"}>
+      <p className={s.purse} title="Your coins"><Icon name="coin" size={16} /><b>{player.purse}</b></p>
+      <button className={cx(s.roost, writing && s.on)} onClick={home ? onWrite : () => player.callHome()} disabled={!home && !call} aria-label={home ? "Write a letter" : call ? `Call the raven home for ${cost} coins` : "The raven is away"} title={home ? "Write a letter (R)" : call ? `Call the raven home for ${cost} coins` : "The raven is away"}>
         <Roost home={home} news={news && !writing} left={home ? 0 : Math.max(0, Math.min(1, (h.back - r.t) / AWAY))} />
+        {call && <span className={s.fare}><Icon name="coin" size={11} />{cost}</span>}
       </button>
     </section>
   );

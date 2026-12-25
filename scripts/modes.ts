@@ -4,7 +4,8 @@ import { spawn } from "node:child_process";
 import { cpus } from "node:os";
 import { fileURLToPath } from "node:url";
 import { kill } from "../src/sim/acts";
-import { back, believes, hearers, lies, price, tell, word, words } from "../src/sim/meddle";
+import { price } from "../src/sim/bets";
+import { believes, give, hearers, lies, tell, words } from "../src/sim/meddle";
 import { tally } from "../src/sim/odds";
 import { alive, dropThread, living, P } from "../src/sim/realm";
 import { hash } from "../src/sim/rng";
@@ -48,20 +49,20 @@ function options(s: Realm, cast: Id[], pub: Record<Id, number>): Act[] {
     out.push({ mode: "hand of god", kind: "doom", aim: id, sign: -1, run: (f) => kill(f, P(f, id), "illness").id });
     out.push({ mode: "hand of god", kind: "save", aim: id, sign: 1, run: (f) => { for (const t of [...f.threads]) if ((t.kind === "plot" && t.victim === id) || (t.kind === "illness" && t.who === id)) dropThread(f, t); return f.log.length - 1; } });
   }
-  for (const id of top.slice(0, 3)) out.push({ mode: "coin", kind: "back", aim: id, sign: 1, run: (f) => { const n = f.log.length; back(f, id, 40, 3); return n; } });
+  for (const id of top.slice(0, 3)) out.push({ mode: "money", kind: "give", aim: id, sign: 1, run: (f) => { const n = f.log.length; give(f, id, 40); return n; } });
   const send = (w: Word, to: Id, mode: string, kind: string): Act => ({ mode, kind, aim: w.about, sign: -1, run: (f) => tell(f, to, w)?.id ?? null });
   const all = words(s).flatMap((w) => hearers(s, w).filter((q) => cast.includes(q)).map((to) => ({ w, to })));
   for (const { w, to } of some(all, 5, 2)) out.push(send(w, to, "raven, true", w.kind));
   const ls = cast.flatMap((c) => lies(s, c).slice(-2)).flatMap((w) => hearers(s, w).filter((q) => cast.includes(q) && believes(s, P(s, q), w)).map((to) => ({ w, to })));
   for (const { w, to } of some(ls, 3, 3)) out.push(send(w, to, "raven, lie", "lie"));
   const both = some(all.length ? all : ls, 2, 4)[0];
-  if (both && top.length) { const id = top.find((t) => t !== both.w.about) ?? top[0]; out.push({ mode: "coin + raven", kind: both.w.kind, aim: id, sign: 1, run: (f) => { back(f, id, 40, 3); const n = f.log.length; tell(f, both.to, both.w); return n; } }); }
+  if (both && top.length) { const id = top.find((t) => t !== both.w.about) ?? top[0]; out.push({ mode: "money + raven", kind: both.w.kind, aim: id, sign: 1, run: (f) => { give(f, id, 40); const n = f.log.length; tell(f, both.to, both.w); return n; } }); }
   return out;
 }
 
 interface Row { mode: string; kind: string; shift: number; lives: number; tale: number; first: number; cast: number; meant: number }
 function work(seeds: number[], n: number) {
-  const rows: Row[] = [], bets: { p: Record<Id, number>; q: Record<Id, number>; hon: Record<Id, number> }[] = [], moments: { modes: Record<string, number[]>; words: number; hears: number; share: number[] }[] = [];
+  const rows: Row[] = [], bets: { p: Record<Id, number>; q: Record<Id, number>; }[] = [], moments: { modes: Record<string, number[]>; words: number; hears: number; share: number[] }[] = [];
   for (const seed of seeds) {
     const s = createRealm(seed);
     let next = 12 * (8 + Math.floor(hash(seed, 1) * 12));
@@ -72,7 +73,7 @@ function work(seeds: number[], n: number) {
       const cast = living(s).filter((p) => p.standing !== "away").sort((a, b) => b.fame - a.fame).slice(0, 9).map((p) => p.id);
       const q = tally(s, n), p = tally(s, n, 0, {}, true);
       const norm = (x: Record<Id, number>) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v / n]));
-      bets.push({ p: norm(p), q: norm(q), hon: Object.fromEntries(s.people.filter(alive).map((x) => [x.id, word(x)])) });
+      bets.push({ p: norm(p), q: norm(q) });
       const base = roll(s, null, n, 0, cast), base2 = roll(s, null, n, 1000, cast);
       const noise = tv(base.king, base2.king), live = (a: Out, b: Out, but?: Id) => { const c = cast.filter((x) => x !== but); return c.reduce((m, x) => m + Math.abs((a.live[x] ?? 0) - (b.live[x] ?? 0)), 0) / c.length; };
       const ln = live(base, base2), m: Record<string, number[]> = {};
@@ -111,7 +112,7 @@ table((r) => r.mode); console.log(); table((r) => `${r.mode.startsWith("raven") 
 console.log(`\nthings to tell ${avg(moments.map((m) => m.words)).toFixed(1)}, pairs ${avg(moments.map((m) => m.hears)).toFixed(0)}, share believed ${avg(moments.flatMap((m) => m.share)).toFixed(2)}, moments with nothing to tell ${(moments.filter((m) => !m.words).length / moments.length).toFixed(2)}`);
 
 // Betting, with nothing else: what is knowing the secrets worth?
-const ev = (pick: (b: (typeof bets)[number]) => Id | null, pay = false) => avg(bets.map((b) => { const id = pick(b); return id === null ? 0 : (b.p[id] ?? 0) * price(b.q[id] ?? 0) * (pay ? b.hon[id] ?? 1 : 1) - 1; }));
+const ev = (pick: (b: (typeof bets)[number]) => Id | null) => avg(bets.map((b) => { const id = pick(b); return id === null ? 0 : (b.p[id] ?? 0) * price(b.q[id] ?? 0) - 1; }));
 const ids = (b: (typeof bets)[number]) => Object.keys(b.q).map(Number).filter((k) => k >= 0);
 const best = <T,>(xs: T[], v: (x: T) => number) => [...xs].sort((a, b) => v(b) - v(a))[0] ?? null;
 console.log(`\nreturn on a coin: random ${f(avg(bets.flatMap((b) => ids(b).map((i) => (b.p[i] ?? 0) * price(b.q[i]) - 1))))}  favourite ${f(ev((b) => best(ids(b), (i) => b.q[i])))}  knows the secrets ${f(ev((b) => best(ids(b).filter((i) => b.q[i] >= 0.08), (i) => (b.p[i] ?? 0) * price(b.q[i]))))} (upper bound)`);

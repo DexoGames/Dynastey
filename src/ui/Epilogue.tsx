@@ -40,9 +40,10 @@ export function Epilogue({ player, onNew }: { player: Player; onNew: () => void 
         ))}
       </ol>
       {open !== null ? <Life key={open} realm={r} id={open} onPick={setOpen} onClose={() => setOpen(null)} /> : <>
-        {(h.sent > 0 || h.purse !== PURSE) && <div className={s.yours}>
+        {(h.sent > 0 || h.purse !== PURSE || h.score[0] + h.score[1] > 0) && <div className={s.yours}>
           {h.sent > 0 && <p title="Letters sent"><Icon name="raven" size={24} />{h.sent}</p>}
           {dead.length > 0 && <p title="Dead because of you"><Icon name="skull" size={22} />{dead.slice(0, 8).map((id) => <Portrait key={id} realm={r} id={id} size={34} onPick={setOpen} />)}{dead.length > 8 && <span>+{dead.length - 8}</span>}</p>}
+          {h.score[0] + h.score[1] > 0 && <p title="Bets won">{h.score[0]} of {h.score[0] + h.score[1]} bets won</p>}
           <p title="Your coins" className={s.gold}><Icon name="coin" size={22} />{h.purse}</p>
         </div>}
         <Feats realm={r} feats={feats} onPick={setOpen} />

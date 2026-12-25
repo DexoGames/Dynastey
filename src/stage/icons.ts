@@ -66,7 +66,7 @@ export const EVENT_ICON: Record<EventType, IconName> = {
   ward: "tower", homecoming: "boat", rumour: "letter", parley: "goblet", ambush: "dagger", changed: "mask", grown: "sun", hint: "eye", owned: "hands",
   duke: "shield", unbound: "broken", feud: "swords", peace: "leaf",
   raid: "swords", seize: "flag", revolt: "flag", grant: "scroll", decree: "scroll", secede: "crown", kneel: "hands", defect: "flag",
-  raven: "raven", coin: "coin", found: "letter", paid: "coin", snub: "coin",
+  raven: "raven", coin: "coin", found: "letter",
   sway: "strings", puppet: "strings", outdone: "strings", flatter: "sun", isolate: "mask", defy: "broken", reckon: "scroll", forge: "quill", fooled: "quill", longing: "heart", jealous: "goblet", choose: "heart",
   aim: "eye", ally: "hands", confront: "shout", amends: "hands", mend: "leaf", renounce: "leaf", inquire: "question", suspect: "question", takeup: "flag", sated: "candle",
 };

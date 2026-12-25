@@ -1,4 +1,4 @@
-import { addBond, adult, alive, bond, childrenOf, closeKin, emit, H, headOf, houseRel, living, opinion, P, spouseOf } from "./realm";
+import { addBond, adult, alive, bond, closeKin, emit, H, headOf, houseRel, living, opinion, P, spouseOf, threadsOf } from "./realm";
 import { chance, clamp } from "./rng";
 import { say, sentence } from "./acts";
 import { aimOf, want } from "./aims";
@@ -7,17 +7,17 @@ import { foil } from "./life";
 import { catchOut, denounce, duel, schemeAgainst, squeeze } from "./storylets";
 import { lineOfSuccession } from "./succession";
 import { spine, unveil } from "./sway";
-import type { Hand, Happening, Id, Person, Realm, Secret, Stake, ThreadOf, Word } from "./types";
+import type { Hand, Happening, Id, Person, Realm, Secret, ThreadOf, Word } from "./types";
 
 /**
  * What somebody outside the story can do about it. There are two verbs. A raven
  * tells one person one thing, and what happens next is up to them: nothing here
- * decides that a letter ends in a war. Coin makes somebody stronger, and comes
- * back multiplied if they are crowned and keep their word. Both leave traces.
+ * decides that a letter ends in a war. Money makes somebody stronger, and does
+ * not come back. Both leave traces. Betting does not: see `bets.ts`.
  */
 export const AWAY = 16;
 export const PURSE = 100;
-export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, stakes: [], minds: [], lies: [], back: 0, letters: {}, heat: 0, won: 0, sent: 0 });
+export const hand = (s: Realm): Hand => (s.hand ??= { purse: PURSE, bets: [], gifts: {}, minds: [], lies: [], back: 0, letters: {}, heat: 0, won: 0, score: [0, 0], sent: 0 });
 
 // ---- ravens ------------------------------------------------------------------
 
@@ -236,46 +236,43 @@ function sink(s: Realm, p: Person, about: Person, z: Person, w: Word, x: Secret 
 export const lies = (s: Realm, about: Id): Word[] => s.secrets.filter((x) => x.kind === "murder" && x.open && x.other !== null && x.subject !== about && s.t - P(s, x.other).died! < 12 * 25 && living(s).some((p) => p.id !== about && closeKin(s, p, P(s, x.other!))))
   .map((x) => ({ kind: "lie" as const, about, dead: x.other!, event: x.event }));
 
-// ---- coin ----------------------------------------------------------------------
+// ---- money ---------------------------------------------------------------------
 
-/** How much of what they owe somebody can expect to see. */
-export const word = (p: Person) => clamp(0.15 + p.honour * 1.25);
-export const MOST = 15;
-/** What a chance is worth. The house keeps a little. */
-export const price = (p: number) => Math.max(1.1, Math.min(MOST, 0.92 / Math.max(0.02, p)));
-
-/** Lend somebody the money to be taken seriously. */
-export function back(s: Realm, who: Id, gold: number, odds: number): Stake | null {
+/** Send somebody the money to be taken seriously. */
+export function give(s: Realm, who: Id, gold: number): Happening | null {
   const h = hand(s), p = P(s, who);
-  if (gold <= 0 || h.purse < gold || !alive(p) || s.monarch === who) return null;
+  if (gold <= 0 || h.purse < gold || !alive(p) || p.standing === "cloister") return null;
   h.purse -= gold;
-  const old = h.stakes.find((x) => x.who === who);
-  const x = old ?? { who, gold: 0, odds, t: s.t, was: [] };
-  x.odds = (x.odds * x.gold + odds * gold) / (x.gold + gold);
-  x.gold += gold;
-  if (!old) h.stakes.push(x);
-  // Coin turns into men, roofs and friends. It does not turn into wanting it.
-  const f = H(s, p.house), d = p.drives, saint = d.ambition < 0.42 && d.mercy + d.faith > 0.95;
+  h.gifts[who] = (h.gifts[who] ?? 0) + gold;
+  // Money turns into men, roofs and friends. It does not turn into wanting it.
+  const f = H(s, p.house), d = p.drives, saint = d.ambition < 0.42 && d.mercy + d.faith > 0.95, king = s.monarch === who;
   if (saint) { f.right = clamp(f.right + gold * 0.0012); p.honour = clamp(p.honour + 0.04); }
   else f.power = clamp(f.power + gold * 0.22, 0, 100);
   h.letters[who] = (h.letters[who] ?? 0) + 0.5;
-  const e = old ? null : emit(s, "coin", { who: [p], houses: [p.house], heat: 3.4, secret: true, text: !adult(s, p) ? say(s, ["A purse comes for {0}, to be opened when {he0} is grown. It is opened."])
+  // In the middle of a war it is spent on the war.
+  const side = threadsOf(s, "war").flatMap((w) => w.sides).find((x) => x.claimant === who);
+  if (side) side.str += Math.min(36, gold * 0.3);
+  const e = emit(s, "coin", { who: [p], houses: [p.house], heat: 3.4, secret: true, text: !adult(s, p) ? say(s, ["A purse comes for {0}, to be opened when {he0} is grown. It is opened."])
+    : side ? say(s, ["A purse comes for {0}. By morning there are more tents.", "{0} pays the men twice this month, and does not say how."])
+    : king ? say(s, ["A purse comes for {0}. The guards get new boots.", "Somebody has paid {0}'s debts. {0} pretends there were none."])
     : saint ? say(s, ["A purse comes for {0}, who gives it to the poor. The poor remember.", "{0} spends a stranger's money on a roof for the orphans."])
     : d.ambition > 0.58 ? say(s, ["A purse comes for {0}, with no name on it. {0} buys spears.", "{0} has new horses, new friends, and no idea who paid."])
     : d.guile > 0.58 ? say(s, ["A purse comes for {0}, who hires two guards and a cook.", "Somebody has paid {0}'s debts. {0} finds out what else can be paid for."])
     : say(s, ["A purse comes for {0}. There is no name on it.", "Somebody has paid {0}'s debts. {0} asks who, and nobody knows."]) });
   const a = aimOf(s, who);
   if (a?.kind === "crown") a.grip = clamp(a.grip + gold * 0.004);
-  else if (adult(s, p) && s.monarch !== null) want(s, p, "crown", null, s.monarch, p.drives.ambition * 0.62 + gold * 0.004, [e?.id ?? s.log.filter((q) => q.type === "coin" && q.who[0] === who).pop()?.id]);
-  return x;
+  else if (adult(s, p) && s.monarch !== null && !king) want(s, p, "crown", null, s.monarch, p.drives.ambition * 0.62 + gold * 0.004, [e.id]);
+  return e;
 }
 
-/** Whoever carries on where they left off. */
-function next(s: Realm, dead: Person): Person | null {
-  const heir = s.aims.find((a) => a.from === dead.id && a.kind === "crown");
-  if (heir && alive(P(s, heir.who))) return P(s, heir.who);
-  const line = lineOfSuccession(s), rank = (q: Person) => { const r = line.indexOf(q.id); return r < 0 ? 99 : r; };
-  return childrenOf(s, dead.id).filter((q) => alive(q) && q.standing !== "cloister").sort((a, b) => rank(a) - rank(b) || a.born - b.born)[0] ?? null;
+/** What it costs to have the raven home now. A coin for every month it would have been gone. */
+export const fare = (s: Realm) => Math.max(0, hand(s).back - s.t);
+export function callHome(s: Realm): boolean {
+  const h = hand(s), n = fare(s);
+  if (n <= 0 || h.purse < n) return false;
+  h.purse -= n;
+  h.back = s.t;
+  return true;
 }
 
 /** After everybody else has had their say this month. */
@@ -286,23 +283,10 @@ export function tickHand(s: Realm, from: number) {
   for (const m of h.minds.filter((q) => q.t <= s.t)) { h.minds = h.minds.filter((q) => q !== m); act(s, P(s, m.who), m.word, m.cause); }
   if (s.t % 12 === 0 && h.purse < 30) h.purse += 2;
   for (const e of s.log.slice(from)) {
-    if (e.type === "coronation") {
-      const k = P(s, e.who[0]), x = h.stakes.find((q) => q.who === k.id);
-      if (x && s.monarch === k.id) {
-        const due = Math.round(x.gold * x.odds), got = Math.round(due * word(k)), full = word(k) > 0.85;
-        h.stakes = h.stakes.filter((q) => q !== x);
-        h.purse += got;
-        h.won += got - x.gold;
-        emit(s, full ? "paid" : "snub", { who: [k], causes: [e.id], heat: 4.6, secret: true, text: full ? say(s, [`{0} remembers who believed in {him0}. ${got} coins arrive.`, `${got} coins arrive from {0}, and a note that says thank you.`]) : say(s, [`{0} owes ${due} coins and sends ${got}. There is no note.`, `{0} remembers owing ${got} coins. It was ${due}.`]) });
-      }
-    }
     const gone = e.how && e.who[0] !== undefined && P(s, e.who[0]).died === e.t ? P(s, e.who[0]) : null;
-    if (gone) for (const x of [...h.stakes]) if (x.who === gone.id) {
-      const q = next(s, gone);
-      h.stakes = h.stakes.filter((y) => y !== x);
-      // Half of it goes missing at the funeral.
-      if (q && q.id !== s.monarch && Math.floor(x.gold / 2) > 0) { const y = h.stakes.find((r) => r.who === q.id); if (y) { y.odds = (y.odds * y.gold + x.odds * x.gold / 2) / (y.gold + x.gold / 2); y.gold += Math.floor(x.gold / 2); } else h.stakes.push({ ...x, who: q.id, gold: Math.floor(x.gold / 2), was: [...x.was, gone.id] }); }
-    }
+    // Spent, one way or the other.
+    if (gone) delete h.gifts[gone.id];
+    if (e.type === "coronation") delete h.gifts[e.who[0]];
     // The truth comes out, and it is not what the letter said.
     if (["reveal", "confess"].includes(e.type)) for (const l of [...h.lies]) {
       const to = P(s, l.to), dead = P(s, l.dead);
@@ -335,7 +319,7 @@ function hunt(s: Realm, h: Hand, king: Person, cause: Id) {
   if (h.heat < 0.6) return;
   h.heat = 0.25;
   h.back = Math.max(h.back, s.t + AWAY * 3);
-  const x = h.stakes.filter((q) => { const p = P(s, q.who); return alive(p) && p.standing === "free" && adult(s, p) && !closeKin(s, king, p); }).sort((a, b) => b.gold - a.gold)[0];
+  const x = Object.entries(h.gifts).map(([k, gold]) => ({ who: +k, gold })).filter((q) => { const p = P(s, q.who); return alive(p) && p.id !== king.id && p.standing === "free" && adult(s, p) && !closeKin(s, king, p); }).sort((a, b) => b.gold - a.gold || a.who - b.who)[0];
   if (!x) { emit(s, "found", { who: [king], causes: [cause], heat: 5.6, text: "{0} has every raven in the realm shot, and sleeps better." }); return; }
   const p = P(s, x.who);
   const e = emit(s, "found", { who: [king, p], causes: [cause], heat: 6.2, text: say(s, ["{0} follows the coins, and they lead to {1}.", "{0} has the ravens shot, and asks {1} who has been paying {him1}."]) });

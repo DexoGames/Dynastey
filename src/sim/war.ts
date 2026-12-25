@@ -19,7 +19,7 @@ type War = ThreadOf<"war">;
 export function startWar(s: Realm, reason: WarReason, claimants: Person[], causes: (Id | null)[], sworn2: Id[][] = [], maker: Id | null = null): War {
   // Nobody fights their own family and keeps the family name.
   for (const [i, c] of claimants.entries()) if (i > 0 && c.house === claimants[0].house && holdings(s, c.house).length > 1 && livingHouses(s).length < 10) cadet(s, c, causes.find((x) => x !== null) ?? null, claimants[0]);
-  const sides: WarSide[] = claimants.map((c) => ({ claimant: c.id, houses: [], str: 0, start: 0 }));
+  const sides: WarSide[] = claimants.map((c) => ({ claimant: c.id, first: c.id, houses: [], str: 0, start: 0 }));
   const broken: { head: Person; to: Person; event: Id }[] = [];
   for (const h of livingHouses(s)) {
     const set = sworn2.findIndex((x) => x.includes(h.id));
@@ -163,7 +163,7 @@ function fallOut(s: Realm, w: War, side: WarSide, cause: Id) {
   const loser = P(s, side.claimant);
   if (w.sides.length > 1) {
     w.sides[0].str += side.str * 0.4;
-    emit(s, "warend", { who: [loser], causes: [cause], heat: 5, text: "{0} is out of the war." });
+    emit(s, "warend", { who: [loser], causes: [cause], heat: 5, text: "{0} is out of the war." }).side = { id: side.first, won: false };
     return;
   }
   settle(s, w, w.sides[0], [side, ...[]], cause);
@@ -177,6 +177,7 @@ function settle(s: Realm, w: War, won: WarSide, lost: WarSide[], cause: Id) {
     who: [W, ...lost.map((l) => l.claimant)], houses: [W.house], causes: [w.cause, cause], heat: 7.5,
     text: say(s, [`{0} wins the war after ${years} ${years === 1 ? "year" : "years"}.`, `The war is over. {0} has won.`]),
   });
+  e.side = { id: won.first, won: true };
   for (const l of lost) {
     for (const t of schisms(s)) if (t.king === l.claimant) endSchism(s, t);
     // The bill is paid in land.
@@ -211,6 +212,7 @@ export function settleByTreaty(s: Realm, w: War, hi: WarSide, lo: WarSide, cause
   s.owed = null;
   const A = P(s, hi.claimant), B = P(s, lo.claimant);
   const e = emit(s, "warend", { who: [A, B], houses: [A.house, B.house], causes: [w.cause, cause], heat: 6.8, title: "A treaty", text: say(s, ["{0} keeps the crown. {1} keeps {his1} head.", "{1} gives up the crown to {0}, and goes home alive."]) });
+  e.side = { id: hi.first, won: true };
   for (const t of schisms(s)) if (t.king === B.id) endSchism(s, t);
   if (s.monarch !== A.id) crown(s, A, "war", [e.id]);
   if (B.id !== s.monarch && alive(B)) B.standing = "free";

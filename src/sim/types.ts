@@ -198,6 +198,8 @@ export interface Secret {
 
 export interface WarSide {
   claimant: Id;
+  /** Whoever it was when it started. Sides outlive people. */
+  first: Id;
   houses: Id[];
   str: number;
   start: number;
@@ -256,7 +258,7 @@ export type EventType =
   | "ward" | "homecoming" | "rumour" | "parley" | "ambush" | "changed" | "grown" | "hint" | "owned"
   | "duke" | "unbound" | "feud" | "peace"
   | "raid" | "seize" | "revolt" | "grant" | "decree" | "secede" | "kneel" | "defect"
-  | "raven" | "coin" | "found" | "paid" | "snub"
+  | "raven" | "coin" | "found"
   | "aim" | "ally" | "confront" | "amends" | "mend" | "renounce" | "inquire" | "suspect" | "takeup" | "sated"
   | "sway" | "puppet" | "outdone" | "flatter" | "isolate" | "defy" | "reckon" | "forge" | "fooled" | "longing" | "jealous" | "choose";
 
@@ -284,6 +286,8 @@ export interface Happening {
   at?: number;
   /** Somebody's parents have just changed. This is who they were until now. */
   was?: { child: Id; father: Id | null; mother: Id | null };
+  /** Which side of a war this settles, by whoever started that side, and whether it won. */
+  side?: { id: Id; won: boolean };
 }
 
 export interface Reign {
@@ -351,15 +355,19 @@ export interface Region {
 
 export type Law = "eldest" | "sons" | "youngest" | "chosen";
 
-/** Coin put behind somebody, and what it pays if they are crowned. */
-export interface Stake {
-  who: Id;
+/** Something the audience can put money on. A war is known by the event that started it. */
+export type Question =
+  | { kind: "war"; cause: Id }
+  | { kind: "reign"; king: Id; until: number }
+  | { kind: "next" };
+export interface Bet {
+  on: Question;
+  /** Who it is on. For a reign, nobody means it will not last. */
+  pick: Id | null;
   gold: number;
-  /** Paid out for each coin. */
-  odds: number;
+  /** What comes back if it goes right, agreed when it was made. */
+  pays: number;
   t: number;
-  /** Everybody it has been handed down from. */
-  was: Id[];
 }
 /** Something that can be written down and sent. `about` is whoever it would hurt. */
 export type Word =
@@ -370,7 +378,9 @@ export type Word =
 /** Somebody outside the story, with a purse and a raven. Nobody at court has met them. */
 export interface Hand {
   purse: number;
-  stakes: Stake[];
+  bets: Bet[];
+  /** What somebody has been sent, for as long as it lasts. */
+  gifts: Record<Id, number>;
   /** Letters that have been read, and not yet acted on. */
   minds: { who: Id; word: Word; cause: Id; t: number }[];
   /** Letters that said something untrue, and might yet be found out. */
@@ -382,6 +392,8 @@ export interface Hand {
   /** How sure the crown is that somebody is out there, 0..1. */
   heat: number;
   won: number;
+  /** Bets that went right, and bets that did not. */
+  score: [number, number];
   sent: number;
 }
 

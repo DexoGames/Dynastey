@@ -2,8 +2,9 @@ import { createRealm, step } from "./sim/sim";
 import { P, threadsOf } from "./sim/realm";
 import { crownOver, schisms } from "./sim/land";
 import { isFree, powers } from "./sim/lords";
-import type { Happening, Id, Realm, Word } from "./sim/types";
-import { back, hand, tell, words } from "./sim/meddle";
+import type { Happening, Id, Question, Realm, Word } from "./sim/types";
+import { bet, betOn, hear, lapse, same, till, type Settled } from "./sim/bets";
+import { callHome, give, hand, tell, words } from "./sim/meddle";
 import { Bookie } from "./bookie";
 import type { Stage } from "./stage/stage";
 
@@ -30,6 +31,9 @@ export interface Lord { who: Id; house: Id; rank: "duke" | "lord"; to: Id | null
 /** Anything that changes who counts for something. */
 const POWER = new Set<Happening["type"]>(["secede", "kneel", "defect", "coronation", "inherit", "unbound", "duke", "cadet", "newhouse", "unite", "warend"]);
 
+/** A question going round the court, for as long as it is worth asking. `who` is everybody it could be, and `now` is whoever has taken over from them since. */
+export interface Asking { q: Question; who: Id[]; now: Id[]; t: number; hushed?: boolean }
+
 export class Player {
   realm: Realm;
   stage: Stage | null = null;
@@ -48,6 +52,12 @@ export class Player {
   bookie = new Bookie(() => this.changed());
   /** How much of each event is the audience's own fault, 0..1. */
   blame = new Map<Id, number>();
+  /** What could be bet on, as far as the audience has been told. */
+  asking: Asking[] = [];
+  /** Bets that have just been settled, for as long as they are worth showing. */
+  settled: Settled[] = [];
+  /** On its way to somebody, and not there yet. */
+  private sending = 0;
   private heard = new Set<Id>();
   private wishes: (() => void)[] = [];
   private held = false;
@@ -68,9 +78,63 @@ export class Player {
   get hand() { return hand(this.realm); }
   get ready() { return this.realm.t >= this.hand.back && !this.wishes.length; }
 
+  get purse() { return this.hand.purse - this.sending; }
+
   /** Send a raven, or a purse. If there is still something to be said, it waits until that has been said. */
   send(to: Id, w: Word) { this.wish(() => tell(this.realm, to, w)); }
-  back(who: Id, gold: number, odds: number) { this.wish(() => back(this.realm, who, gold, odds)); }
+  give(who: Id, gold: number) { this.sending += gold; this.wish(() => { this.sending -= gold; give(this.realm, who, gold); }); }
+  callHome() { if (callHome(this.realm)) this.changed(); }
+
+  // ---- bets. They change nothing in the realm, so they never have to wait.
+  bet(q: Question, pick: Id | null, gold: number, pays: number) {
+    if (this.purse < gold || !bet(this.realm, q, pick, gold, pays)) return;
+    this.tag();
+    const id = pick !== null ? this.face(q, pick) : q.kind === "reign" ? q.king : null;
+    if (id !== null) this.stage?.coins(id, true);
+    this.changed();
+  }
+  /** What there is to ask about somebody: the war they are in, the crown they are wearing, or the one they are not. */
+  question(id: Id): Question {
+    const w = this.warOf(id);
+    if (w) return w.q;
+    const king = this.stage?.crown.holder ?? this.realm.monarch;
+    return king !== id ? { kind: "next" } : betOn(this.realm, { kind: "reign", king: id, until: 0 })?.on ?? this.asking.find((a) => a.q.kind === "reign" && a.q.king === id && this.realm.t - a.t < 12)?.q ?? { kind: "reign", king: id, until: till(this.realm.t) };
+  }
+  private warOf(id: Id) { return this.asking.find((a) => a.q.kind === "war" && a.now.includes(id)); }
+  /** Whoever stands for one side of a question today, and which side somebody stands for. */
+  face(q: Question, pick: Id): Id { const a = q.kind === "war" ? this.asking.find((x) => same(x.q, q)) : undefined; return a?.now[a.who.indexOf(pick)] ?? pick; }
+  side(id: Id): Id { const a = this.warOf(id); return a ? a.who[a.now.indexOf(id)] : id; }
+  /** Everybody a question could be about, the likeliest first. */
+  runners(q: Question): Id[] {
+    if (q.kind === "war") return this.asking.find((a) => same(a.q, q))?.who ?? [];
+    const r = this.realm, st = this.stage;
+    return Object.keys(this.bookie.odds).map(Number).filter((id) => id < r.people.length && !st?.unborn.has(id) && (P(r, id).died === null || !!st?.undead.has(id)) && id !== (st ? st.crown.holder : r.monarch)).sort((a, b) => this.bookie.odds[b] - this.bookie.odds[a]);
+  }
+  hush(q: Question) { for (const a of this.asking) if (same(a.q, q)) a.hushed = true; this.changed(); }
+  private fallen: Id | null = null;
+  /** What this piece of news does to the questions going round. */
+  private wonder(e: Happening) {
+    const war = (q: Question) => q.kind === "war" && e.causes.includes(q.cause);
+    if (e.type === "war") this.asking.push({ q: { kind: "war", cause: e.id }, who: [...e.who], now: [...e.who], t: e.t });
+    else if (e.type === "warend" && e.side && !e.side.won) for (const a of this.asking) { const i = a.q.kind === "war" ? a.who.indexOf(e.side.id) : -1; if (i >= 0) { a.who.splice(i, 1); a.now.splice(i, 1); } }
+    else if (e.type === "warend" || e.type === "secede") this.asking = this.asking.filter((a) => !war(a.q));
+    // An heir takes over the crown and the war that came with it. A child takes over a lost cause.
+    else if (e.type === "rebel" || e.type === "coronation") for (const a of this.asking) if (a.q.kind === "war" && !a.now.includes(e.who[0])) a.now = a.now.map((x) => (P(this.realm, x).died === e.t && (e.type === "coronation" ? x === this.fallen : x === e.who[1]) ? e.who[0] : x));
+    if (e.how && P(this.realm, e.who[0]).crowned !== null) this.fallen = e.who[0];
+    if (e.type === "battle" || e.type === "betray" || e.how && this.warOf(e.who[0])) { this.bookie.doubt("war"); this.loud = true; }
+    if (e.how && e.who[0] === this.stage?.crown.holder) { this.bookie.doubt("crown"); this.loud = true; }
+    if (e.type === "coronation" || e.type === "founding") { this.asking = this.asking.filter((a) => a.q.kind !== "reign"); this.asking.push({ q: { kind: "reign", king: e.who[0], until: till(e.t) }, who: [e.who[0]], now: [e.who[0]], t: e.t }); }
+    else if (e.how) this.asking = this.asking.filter((a) => !(a.q.kind === "reign" && a.q.king === e.who[0]));
+  }
+  private cash(xs: Settled[]) {
+    if (!xs.length) return;
+    for (const x of xs) { const id = x.bet.pick ?? (x.bet.on.kind === "reign" ? x.bet.on.king : null); if (id !== null && x.how !== "lost") this.stage?.coins(id, false); }
+    this.settled.push(...xs);
+    this.tag();
+    setTimeout(() => { this.settled = this.settled.filter((x) => !xs.includes(x)); this.changed(); }, 6500);
+  }
+  /** Where the audience's money is, on the people themselves. */
+  private tag() { if (this.stage) this.stage.stakes = new Map(this.hand.bets.map((b) => [b.pick !== null ? this.face(b.on, b.pick) : (b.on.kind === "reign" ? b.on.king : -1), { gold: b.gold, against: b.pick === null }])); }
   private wish(f: () => void) { this.wishes.push(f); if (!this.queue.length) this.grant(); this.changed(); }
   private grant() {
     const from = this.realm.log.length;
@@ -110,6 +174,10 @@ export class Player {
     this.heard.clear();
     this.wishes = [];
     this.blame.clear();
+    this.asking = [];
+    this.settled = [];
+    this.sending = 0;
+    this.tag();
     this.bookie.reset();
     this.redraw();
     this.now = null;
@@ -148,7 +216,7 @@ export class Player {
     if (s.t >= SPAN && !this.endless) { this.done = true; this.changed(); return; }
     const all = step(s);
     this.stageUp(all);
-    if (!this.queue.length) this.redraw();
+    if (!this.queue.length) { this.redraw(); this.cash(lapse(s)); }
     if (this.queue.length || s.t % 6 === 0) st.sync();
     if (this.queue.length || s.t % 3 === 0) this.changed();
     if (!this.queue.length && this.bookie.stale(s, false)) this.bookie.ask(s);
@@ -176,6 +244,9 @@ export class Player {
     this.now = e;
     this.told.push(e);
     this.heard.add(e.id);
+    this.wonder(e);
+    this.cash(hear(s, e));
+    this.tag();
     const b = e.type === "raven" || e.type === "coin" ? 1 : Math.max(0, ...e.causes.map((c) => this.blame.get(c) ?? 0)) * (e.type === "saga" ? 1 : 0.78);
     if (b > 0.25) this.blame.set(e.id, b);
     if (e.heat >= 5) this.loud = true;
@@ -206,6 +277,10 @@ export class Player {
     st.hiddenThreads.clear();
     if (s.monarch !== null && st.crown.mode !== "fly") { st.crown.mode = "on"; st.crown.holder = s.monarch; }
     st.sync();
+    // Anything that ended without a word.
+    this.asking = this.asking.filter((a) => (a.q.kind === "war" ? s.threads.some((t) => t.kind === "war" && t.cause === (a.q as { cause: Id }).cause) : a.q.kind === "reign" && a.q.king === s.monarch));
+    this.cash(lapse(s));
+    if (this.loud) this.bookie.askWar(s);
     if (this.bookie.stale(s, this.loud)) { this.bookie.ask(s); this.loud = false; }
   }
   private loud = false;

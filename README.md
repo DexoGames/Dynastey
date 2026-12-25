@@ -29,6 +29,7 @@ The seed is in the URL (`/#mira`), so a link always replays the same realm.
 | Space | pause |
 | 1 2 3 | speed |
 | R | write a letter |
+| B | bet on the war, or on the next crown |
 | D | director's view: what could have happened, and what was picked |
 | Esc | close a person |
 | ← → | next monarch, on the end screen |
@@ -42,7 +43,9 @@ When the 250 years are up, the end screen has the records, the best stories of t
 You are nobody in particular, with a purse and one raven. Everything in `meddle.ts` goes through the same rules the characters live by, so nothing you do is guaranteed.
 
 - **Ravens.** Tell one person one thing you have seen. Swap the face on the letter and it becomes a lie. Whether they believe it depends on who they love, and what they do about it depends on who they are. Then the bird is away for 16 months.
-- **Coin.** Back somebody for the next crown. The money makes them stronger, and it passes to their heir. If they are crowned, how much of it you see again depends on their honour.
+- **Bets** (`bets.ts`). Three questions: who wins this war, will this monarch still rule in ten years, and who is crowned next. A bet always says what it pays and always pays it. Betting never changes the story. It pays out on news, as you hear it, and it stays on a side even if somebody's heir takes over the fight.
+- **Sending money.** Makes somebody stronger, and nothing comes back. So you can bet on somebody and then help them, or lie about whoever is in their way. Being generous can get people talking.
+- **Calling the raven home** early costs a coin for every month it had left.
 - **Odds** (`odds.ts`, run in `bookie.worker.ts`) are the simulation itself, played forward many times from what is common knowledge: no hidden plots, forgeries or fathers. If you have been paying attention, you know better.
 
 ## How the story is made

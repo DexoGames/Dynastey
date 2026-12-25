@@ -1,4 +1,4 @@
-import { alive, P } from "./realm";
+import { alive, P, threadsOf } from "./realm";
 import { hash } from "./rng";
 import { fork, step } from "./sim";
 import type { Id, Realm } from "./types";
@@ -23,8 +23,8 @@ export function believed(s: Realm, n = 0): Realm {
   return f;
 }
 
-/** Who is crowned next, over many tries. Adds to `into`, so it can be done a bit at a time. */
-export function tally(s: Realm, n: number, first = 0, into: Record<Id, number> = {}, truth = false): Record<Id, number> {
+/** Who is crowned next, over many tries. Adds to `into`, so it can be done a bit at a time. `falls` is how many months each try took to get there. */
+export function tally(s: Realm, n: number, first = 0, into: Record<Id, number> = {}, truth = false, falls: number[] = []): Record<Id, number> {
   for (let i = first; i < first + n; i++) {
     const f = truth ? fork(s) : believed(s, i);
     if (truth) { delete f.hand; f.rng = Math.floor(hash(s.seed, s.t, i, 78) * 4294967296) | 0; }
@@ -34,6 +34,24 @@ export function tally(s: Realm, n: number, first = 0, into: Record<Id, number> =
     // Somebody who is not here yet is nobody you can put money on.
     const id = who >= 0 && who < s.people.length && alive(P(s, who)) ? who : -1;
     into[id] = (into[id] ?? 0) + 1;
+    falls.push(f.t - s.t);
+  }
+  return into;
+}
+
+/** Which side wins each war that is going on, by the event that started it and whoever started the side. Wars nobody wins are left out. */
+export function battles(s: Realm, n: number, first = 0, into: Record<Id, Record<Id, number>> = {}, truth = false): Record<Id, Record<Id, number>> {
+  const wars = threadsOf(s, "war").map((w) => w.cause), from = s.log.length;
+  for (let i = first; i < first + n && wars.length; i++) {
+    const f = truth ? fork(s) : believed(s, i + 1000), end = f.t + 12 * 12;
+    if (truth) { delete f.hand; f.rng = Math.floor(hash(s.seed, s.t, i, 79) * 4294967296) | 0; }
+    while (f.t < end && f.threads.some((t) => t.kind === "war" && wars.includes(t.cause))) step(f);
+    for (const w of wars) {
+      const e = f.log.slice(from).find((x) => x.type === "warend" && x.causes.includes(w));
+      if (!e?.side) continue;
+      const m = (into[w] ??= {});
+      m[e.side.id] = (m[e.side.id] ?? 0) + 1;
+    }
   }
   return into;
 }

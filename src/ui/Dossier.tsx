@@ -6,7 +6,8 @@ import { feuds, isFree, otherSide } from "../sim/lords";
 import { biography, madeBy } from "../sim/biography";
 import { manner } from "../sim/nature";
 import { aimOf } from "../sim/aims";
-import { price, word } from "../sim/meddle";
+import { betOn } from "../sim/bets";
+import type { Slipped } from "./Bets";
 import type { AimKind, Happening, Id } from "../sim/types";
 import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield } from "./bits";
 import s from "./Dossier.module.css";
@@ -17,7 +18,7 @@ const WANTS: Record<AimKind, [IconName, string]> = {
 };
 
 /** Everything the audience knows about one person, including what the court does not. */
-export function Dossier({ player, id, following, onFollow, onPick, onSee, onClose }: { player: Player; id: Id; following: boolean; onFollow: () => void; onPick: (id: Id) => void; onSee: (e: Happening) => void; onClose: () => void }) {
+export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip, onClose }: { player: Player; id: Id; following: boolean; onFollow: () => void; onSlip: (x: Slipped) => void; onPick: (id: Id) => void; onSee: (e: Happening) => void; onClose: () => void }) {
   const r = player.realm, p = P(r, id), c = colourOf(r, id), st = player.stage;
   const told = (x: Id) => !st?.unborn.has(x);
   const life = player.told.filter((e) => e.who.includes(id) && e.heat >= 2 && e.type !== "saga").slice(-7).reverse();
@@ -33,9 +34,8 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
   const aim = dead ? undefined : aimOf(r, id), alive = (x: Id | null): x is Id => x !== null && P(r, x).died === null;
   // For most wants the person that matters is the one in the way. For some it is the one it is all for.
   const goal = aim && aim.kind !== "restore" && aim.about !== null ? aim.about : null, foe = aim && alive(aim.foe) && aim.foe !== goal ? aim.foe : null;
-  const h = player.hand, bet = h.stakes.find((x) => x.who === id), odds = price(player.bookie.odds[id] ?? 0), coins = Math.min(h.purse, Math.max(10, Math.round(h.purse / 25) * 5));
+  const q = dead ? null : player.question(id), mine = q && betOn(r, q);
   const lord = dead ? undefined : player.lords.find((l) => l.who === id);
-  const pays = (gold: number, o: number) => Math.round(gold * o * word(p));
   return (
     <section className={s.dossier} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={p.name}>
       <header>
@@ -72,11 +72,9 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onClos
       </div>
       {!dead && <div className={s.do}>
         <button className={cx(s.follow, following && s.on)} onClick={onFollow} aria-pressed={following}>{following ? "Following" : "Follow"}</button>
-        {r.monarch !== id && p.standing !== "cloister" && <button className={s.back} disabled={coins <= 0} onClick={() => player.back(id, coins, odds)} title={`Lend ${p.name} ${coins} coins. ${pays(coins, odds)} back if crowned.`}>
-          <span><Icon name="coin" size={15} />{coins}</span><svg width="14" height="10" viewBox="0 0 14 10" aria-label="pays"><path d="M0 5h11M8 1l4 4-4 4" stroke="currentColor" strokeWidth="2.2" fill="none" /></svg><span><Icon name="crown" size={15} />{pays(coins, odds)}</span>
-        </button>}
+        {q && !mine && <button className={s.money} disabled={player.purse <= 0} onClick={() => onSlip({ q, pick: q.kind === "reign" ? undefined : player.side(id) })}>Bet</button>}
+        {p.standing !== "cloister" && <button className={s.money} disabled={player.purse <= 0} onClick={() => onSlip({ to: id })}>Send money</button>}
       </div>}
-      {!dead && bet && <p className={s.bet}><Icon name="coin" size={15} />{bet.gold}<i>{pays(bet.gold, bet.odds)}</i></p>}
     </section>
   );
 }

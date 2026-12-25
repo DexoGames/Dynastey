@@ -51,12 +51,9 @@
 .aim b { font-size: 0.8rem; }
 .do { flex-shrink: 0; display: flex; gap: 8px; }
 .do .follow { flex: 1; }
-.back { flex: 1.35; display: flex; align-items: center; justify-content: center; gap: 9px; padding: 0 10px; border: 2px solid var(--gold); color: var(--gold); font-size: 0.8rem; font-weight: 700; }
-.back span { display: inline-flex; align-items: center; gap: 5px; }
-.back:hover:not(:disabled) { background: var(--gold); color: var(--gold-ink); }
-.back:disabled { opacity: 0.35; cursor: default; }
-.bet { flex-shrink: 0; display: flex; align-items: center; gap: 6px; margin: -4px 0 0; font-size: 0.76rem; font-weight: 700; color: var(--gold); }
-.bet i { margin-left: auto; font-style: normal; }
+.money { flex: 1 1 auto; padding: 8px; border: 2px solid var(--gold); color: var(--gold); font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
+.money:hover:not(:disabled) { background: var(--gold); color: var(--gold-ink); }
+.money:disabled { opacity: 0.35; cursor: default; }
 @media (max-width: 700px) { .do { min-height: 44px; } }
 
 .land { font-size: 0.8rem; font-weight: 700; color: var(--bone); }

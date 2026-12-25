@@ -4,8 +4,9 @@ import { ageOf, called, DRIVES, H, headOf, isParent, livingHouses, P, siblings }
 import { crownOver, holdings, schisms } from "../src/sim/land";
 import { biography } from "../src/sim/biography";
 import { appraise } from "../src/sim/aims";
-import { back, believes, hand, hearers, lies, price, tell, words } from "../src/sim/meddle";
-import { believed, tally } from "../src/sim/odds";
+import { amounts, bet, hear, lapse, pays } from "../src/sim/bets";
+import { believes, callHome, fare, give, hand, hearers, lies, tell, words } from "../src/sim/meddle";
+import { battles, believed, tally } from "../src/sim/odds";
 import { kin, moments, records, stories } from "../src/sim/legend";
 import { feuds } from "../src/sim/lords";
 import { sees, strings } from "../src/sim/sway";
@@ -303,10 +304,68 @@ describe("the player", () => {
 
   it("pays from a purse that cannot go below nothing", () => {
     const r = fork(a), p = r.people.find((q) => q.died === null && q.id !== r.monarch && q.standing === "free")!;
-    expect(back(r, p.id, 1000, price(0.2))).toBeNull();
-    expect(back(r, p.id, 60, price(0.2))).not.toBeNull();
-    expect(back(r, p.id, 60, price(0.2))).toBeNull();
-    expect(hand(r).purse).toBe(40);
+    expect(give(r, p.id, 1000)).toBeNull();
+    expect(give(r, p.id, 60)).not.toBeNull();
+    expect(bet(r, { kind: "next" }, p.id, 60, 90)).toBeNull();
+    expect(bet(r, { kind: "next" }, p.id, 25, 90)).not.toBeNull();
+    expect(bet(r, { kind: "next" }, p.id, 5, 90)).toBeNull();
+    expect(hand(r).purse).toBe(15);
+    hand(r).back = r.t + 16;
+    expect(fare(r)).toBe(16);
+    expect(callHome(r)).toBe(false);
+    hand(r).back = r.t + 10;
+    expect(callHome(r)).toBe(true);
+    expect([hand(r).purse, fare(r)]).toEqual([5, 0]);
+  });
+
+  it("never changes the story by betting on it", () => {
+    const go = (betting: boolean) => {
+      const r = fork(a);
+      hand(r).purse = 1e6;
+      while (r.t < a.t + 1200) {
+        for (const e of step(r)) hear(r, e);
+        lapse(r);
+        if (betting && r.monarch !== null) { bet(r, { kind: "reign", king: r.monarch, until: r.t + 60 }, r.t % 2 ? r.monarch : null, 10, 20); for (const w of r.threads) if (w.kind === "war") bet(r, { kind: "war", cause: w.cause }, w.sides[0].claimant, 10, 20); const p = r.people.find((q) => q.died === null && q.id !== r.monarch)!; bet(r, { kind: "next" }, p.id, 10, 100); }
+      }
+      return r;
+    };
+    expect(facts(go(true))).toBe(facts(go(false)));
+  });
+
+  it("settles every bet, and pays exactly what it said", () => {
+    const seen = { war: 0, reign: 0, next: 0 }, how = new Set<string>();
+    for (const seed of [11, 12, 13]) {
+      const r = createRealm(seed), h = hand(r);
+      h.purse = 1e6;
+      while (r.t < 3000) {
+        const news = step(r);
+        for (const x of [...news.flatMap((e) => { const was = h.purse, xs = hear(r, e); expect(h.purse - was).toBe(xs.reduce((n, y) => n + (y.how === "won" ? y.bet.pays : y.how === "void" ? y.bet.gold : 0), 0)); return xs; }), ...lapse(r)]) {
+          seen[x.bet.on.kind]++;
+          how.add(x.how);
+          if (x.bet.on.kind === "next" && x.how === "won") expect(r.reigns.some((q) => q.who === x.bet.pick && q.start >= x.bet.t)).toBe(true);
+          if (x.bet.on.kind === "reign") { const q = x.bet.on, held = !r.reigns.some((y) => y.start > x.bet.t && y.start < q.until && y.who !== q.king) && (P(r, q.king).died ?? 1e9) >= q.until && r.t >= q.until; expect(x.how === "won").toBe(held === (x.bet.pick !== null)); }
+        }
+        for (const w of r.threads) if (w.kind === "war" && w.rounds === 0) bet(r, { kind: "war", cause: w.cause }, w.sides[r.t % 2].claimant, 10, 21);
+        for (const b of h.bets) if (b.on.kind === "war") { const c = b.on.cause; expect(r.threads.some((t) => t.kind === "war" && t.cause === c)).toBe(true); }
+        if (r.monarch !== null) { bet(r, { kind: "reign", king: r.monarch, until: r.t + 120 }, r.t % 2 ? r.monarch : null, 10, 14); const p = r.people.filter((q) => q.died === null && q.id !== r.monarch)[r.t % 3]; if (p) bet(r, { kind: "next" }, p.id, 10, 77); }
+      }
+      expect(h.bets.length).toBeLessThan(4);
+    }
+    expect(Math.min(seen.war, seen.reign, seen.next)).toBeGreaterThan(8);
+    expect(how.has("won") && how.has("lost")).toBe(true);
+  });
+
+  it("always offers something sensible to put down", () => {
+    expect(amounts(100)).toEqual([10, 25, 50]);
+    expect(amounts(0)).toEqual([]);
+    for (let n = 1; n < 400; n++) { const x = amounts(n); expect(x.length).toBeGreaterThan(0); for (const g of x) { expect(g).toBeLessThanOrEqual(n); for (const p of [0, 0.01, 0.3, 0.9, 1]) expect(pays(g, p)).toBeGreaterThan(g); } }
+  });
+
+  it("knows roughly who is winning a war", () => {
+    const r = run(5000, 0);
+    while (!r.threads.some((t) => t.kind === "war")) step(r);
+    const w = r.threads.find((t) => t.kind === "war")!, q = battles(r, 12)[w.cause] ?? {};
+    for (const id of Object.keys(q)) expect(w.kind === "war" && w.sides.some((x) => x.claimant === +id)).toBe(true);
   });
 
   it("sets odds from what the realm knows, not from what is true", () => {

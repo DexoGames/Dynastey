@@ -232,12 +232,6 @@ export function perform(st: Stage, e: Happening, secs: number) {
       break;
     }
     case "coin": for (let i = 0; i < 6; i++) fx.fly("coin", { x: A.x + 260 - i * 14, y: A.y + 220 }, () => st.pos(a), 0.7, { size: 16, fill: GOLD, arc: 90 + i * 8, spin: 6, delay: i * 0.08, hit: i === 5 ? () => { st.pop(a, 4); st.emote(a, "glad", 4); } : undefined }); break;
-    case "paid": case "snub": {
-      const n = e.type === "paid" ? 12 : 3;
-      st.emote(a, e.type === "paid" ? "glad" : "sly", 4);
-      for (let i = 0; i < n; i++) fx.fly("coin", A, () => ({ x: A.x + 260 - i * 10, y: A.y + 240 }), 0.8, { size: 16, fill: GOLD, arc: 80 + i * 8, spin: 6, delay: i * 0.06 });
-      break;
-    }
     case "sway": case "puppet":
       st.emote(a, "sly", 7); st.emote(b, "calm", 6);
       fx.slam("strings", B.x, B.y - 74, 52, CREAM, () => { st.kick(b, 0, -40, 1.5); fx.ring(B.x, B.y, INK, 60); }, { from: 1.7, hold: 1.6, dy: -90 });
