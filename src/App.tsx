@@ -3,6 +3,7 @@ import { newSeed, playable, seedFromHash, SPEEDS, type Player } from "./player";
 import { bring, follow as keepUp } from "./account/sync";
 import { Stage } from "./stage/stage";
 import { HOUSE_COLOURS } from "./stage/palette";
+import { bloodline } from "./sim/legend";
 import { called, H, P } from "./sim/realm";
 import type { Happening, Id, Person, Word } from "./sim/types";
 import { cx, Titles, Unsaid, Worn } from "./ui/bits";
@@ -10,7 +11,7 @@ import { Bets, Slip, type Slipped } from "./ui/Bets";
 import { Booth } from "./ui/Booth";
 import { Dossier, HouseCard } from "./ui/Dossier";
 import { Desk } from "./ui/Desk";
-import { Epilogue } from "./ui/Epilogue";
+import { Epilogue, type Page } from "./ui/Epilogue";
 import { Hand } from "./ui/Hand";
 import { Library } from "./ui/Library";
 import { Map } from "./ui/Map";
@@ -34,6 +35,9 @@ export function App({ player }: { player: Player }) {
   /** The bet or gift being made. */
   const [slip, setSlip] = useState<Slipped | null>(null);
   const [library, setLibrary] = useState(false);
+  /** Where they have got to in the review, and whose tree they are looking at instead. Nobody in particular means everybody's. */
+  const [page, setPage] = useState<Page>(null);
+  const [tree, setTree] = useState<{ who: Id | null } | null>(null);
   const stage = player.stage;
 
   useEffect(() => {
@@ -55,6 +59,8 @@ export function App({ player }: { player: Player }) {
     setDesk(null);
     setSlip(null);
     setLibrary(false);
+    setPage(null);
+    setTree(null);
     if (player.stage) player.stage.tail = null;
     history.replaceState(null, "", `#${seed.toString(36)}`);
   }, [player]);
@@ -74,7 +80,18 @@ export function App({ player }: { player: Player }) {
     if (player.stage) { player.stage.selected = id; player.stage.house = null; }
   }, [player]);
   const lordOf = useCallback((h: Id) => { setHouse(h); setPicked(null); if (player.stage) { player.stage.house = h; player.stage.selected = null; } }, [player]);
-  const show = useCallback((id: Id) => { pick(id); player.stage?.find(id); }, [player, pick]);
+  const leaf = useCallback((to: { who: Id | null } | null) => {
+    setTree(to);
+    pick(null);
+    const r = player.realm;
+    player.stage?.browse(to?.who ?? null, to && (to.who === null ? new Set(r.people.map((p) => p.id)) : bloodline(r, to.who)));
+  }, [player, pick]);
+  const show = useCallback((id: Id) => {
+    // Somebody from outside the family has a tree of their own.
+    if (player.stage?.album && !player.stage.album.only.has(id)) leaf({ who: id });
+    pick(id);
+    player.stage?.find(id);
+  }, [player, pick, leaf]);
   const see = useCallback((e: Happening) => { const w = e.who.find((id) => player.stage?.layout?.spots.has(id)); player.stage?.gotoMonth(e.t, w); }, [player]);
   const write = useCallback((w: Word | true | null) => { setDesk(w); setSlip(null); player.hold(w !== null); }, [player]);
   const stake = useCallback((x: Slipped | null) => { setSlip(x); setDesk(null); player.hold(x !== null); }, [player]);
@@ -85,6 +102,9 @@ export function App({ player }: { player: Player }) {
 
   const slipped = useRef(slip);
   slipped.current = slip;
+  const treed = useRef(tree), chosen = useRef(false);
+  treed.current = tree;
+  chosen.current = picked !== null || house !== null || big;
   useEffect(() => {
     if (!location.hash) history.replaceState(null, "", `#${player.realm.seed.toString(36)}`);
     const onHash = () => { const n = seedFromHash(); if (n && n !== player.realm.seed) fresh(n); };
@@ -92,7 +112,7 @@ export function App({ player }: { player: Player }) {
       if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
       if (e.key === " " && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); player.toggle(); }
       else if (e.key >= "1" && e.key <= String(SPEEDS.length)) player.setSpeed(SPEEDS[+e.key - 1]);
-      else if (e.key === "Escape") { if (slipped.current) stake(null); else { pick(null); setBig(false); write(null); } }
+      else if (e.key === "Escape") { if (slipped.current) stake(null); else if (treed.current && !chosen.current) leaf(null); else { pick(null); setBig(false); write(null); } }
       else if (e.key.toLowerCase() === "m") setBig((b) => !b);
       else if (e.key.toLowerCase() === "r") { if (player.ready) write(true); }
       else if (e.key.toLowerCase() === "b") stake(slipped.current ? null : { q: player.asking.find((a) => a.q.kind === "war")?.q ?? { kind: "next" } });
@@ -102,7 +122,7 @@ export function App({ player }: { player: Player }) {
     addEventListener("hashchange", onHash);
     addEventListener("keydown", onKey);
     return () => { removeEventListener("hashchange", onHash); removeEventListener("keydown", onKey); };
-  }, [player, fresh, pick, write, stake, shelf]);
+  }, [player, fresh, pick, write, stake, shelf, leaf]);
 
   useEffect(() => { if (stage) stage.docked = picked !== null || house !== null; }, [stage, picked, house]);
 
@@ -117,18 +137,19 @@ export function App({ player }: { player: Player }) {
       <main className={s.stage} ref={box}>
         <canvas ref={canvas} aria-label={`The family tree of ${r.name}`} />
         {booth && <Booth player={player} />}
-        <div className={cx(s.corner, booth && s.aside, (picked !== null || house !== null) && s.under)}>
-          {(free || tail !== null) && <button className={s.back} onClick={() => follow(null)}>Back to the present</button>}
+        <div className={cx(s.corner, booth && s.aside, (picked !== null || house !== null) && s.under, tree && s.past)}>
+          {tree && <button className={s.back} onClick={() => leaf(null)}>Back to the review</button>}
+          {!tree && (free || tail !== null) && <button className={s.back} onClick={() => follow(null)}>Back to the present</button>}
           {!slip && !desk && !player.done && <Bets player={player} onSlip={stake} onPick={show} />}
         </div>
         {picked !== null && picked < r.people.length
-          && <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onSlip={stake} onClose={() => pick(null)} />}
+          && <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onSlip={stake} onClose={() => pick(null)} onTree={tree ? () => leaf({ who: picked }) : undefined} onLife={tree ? () => { setPage({ who: picked }); leaf(null); } : undefined} />}
         {picked === null && house !== null && house < r.houses.length && <HouseCard player={player} id={house} onPick={show} onClose={() => pick(null)} />}
         {desk && <Desk key={desk === true ? "new" : JSON.stringify(desk)} player={player} start={desk === true ? null : desk} onClose={() => write(null)} />}
         {slip && <Slip key={JSON.stringify(slip)} player={player} on={slip} onClose={() => stake(null)} />}
         <Scene onWrite={player.ready && !desk && !slip ? write : undefined} beside={picked !== null || house !== null} realm={r} holder={holder} event={desk || slip ? null : player.now} onPick={show} onSkip={() => player.skip()} />
         {big && <Map player={player} house={house} onHouse={lordOf} big onBig={() => setBig(false)} />}
-        {player.done && <Epilogue key={player.id} player={player} onNew={() => fresh()} />}
+        {player.done && <Epilogue key={player.id} player={player} open={page} setOpen={setPage} away={tree !== null} onTree={(who) => leaf({ who })} onNew={() => fresh()} />}
         {library && <Library player={player} onOpen={resume} onNew={() => fresh()} onClose={() => shelf(false)} />}
       </main>
       <Side player={player} onPick={show} onSee={see} onWrite={write} map={<Map player={player} house={house} onHouse={lordOf} onBig={() => setBig(!big)} />} />

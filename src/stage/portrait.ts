@@ -139,13 +139,13 @@ function pane(f: Face) {
 /** The sun at somebody's age: how low it is, its colour, how strong it is and where. Tinted by the house, so that a blue window at dawn is still blue and an orange one at noon is not yellow. */
 function sunOf(f: Face) {
   const at = hourOf(f.age), low = Math.abs(at);
-  return { at, col: mix(lightAt(at), f.colour.light, 0.28 + low * 0.18), k: 0.72 + 0.4 * (1 - low), x: 50 + at * 14, y: 29 + low * 6 };
+  return { at, col: mix(lightAt(at), f.colour.light, 0.14 + low * 0.1), k: 0.72 + 0.4 * (1 - low), x: 50 + at * 14, y: 29 + low * 6 };
 }
-/** What gets past the lead: a glow round the head, and daylight from the top left. Once on the window and once over whoever is in front of it, at half strength, because at full strength faces go the colour of tea. */
+/** What gets past the lead: a glow round the head, and daylight from the top left. Once on the window and once over whoever is in front of it, a little held back, because at full strength faces go the colour of tea. */
 function veil(f: Face) {
   const { col, k, x, y } = sunOf(f), l = C.createLinearGradient(8, 0, 92, 100);
-  wash("screen", 0.5, pool(x, y + 3, 19, 50, [[0, rgba(col, 0)], [0.24, rgba(col, k * 0.24)], [1, rgba(col, 0)]]));
-  l.addColorStop(0, "rgba(255,248,214,.33)"); l.addColorStop(0.5, "rgba(255,248,214,.1)"); l.addColorStop(1, "rgba(30,6,60,.35)"); wash("soft-light", 0.5, l);
+  wash("screen", 0.82, pool(x, y + 3, 19, 50, [[0, rgba(col, 0)], [0.24, rgba(col, k * 0.24)], [1, rgba(col, 0)]]));
+  l.addColorStop(0, "rgba(255,248,214,.33)"); l.addColorStop(0.5, "rgba(255,248,214,.1)"); l.addColorStop(1, "rgba(30,6,60,.35)"); wash("soft-light", 0.75, l);
 }
 /** The sun behind the window. */
 function sunlight(f: Face) {

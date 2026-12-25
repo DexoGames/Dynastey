@@ -1,4 +1,6 @@
 .end { position: absolute; inset: 0; z-index: 40; overflow: hidden auto; display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 32px 24px 0; background: rgba(13, 13, 13, 0.95); animation: in 0.6s ease-out both; }
+/* Still there, on the same line of the same page, for when they come back from the tree. */
+.away { visibility: hidden; pointer-events: none; }
 .end > *:first-child { margin-top: auto; }
 .end h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.7rem, 5vw, 3.2rem); line-height: 1.05; text-align: center; }
 .heads { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 30px 8px; max-width: 1000px; padding-top: 12px; }
@@ -74,6 +76,7 @@
 .life header > span { margin-top: -26px; }
 .life header > div { min-width: 0; display: grid; gap: 5px; padding-top: 14px; color: #fff; }
 .life h2 { font-size: clamp(1.4rem, 3vw, 2.1rem); text-align: left; }
+.life h2 small { display: inline-block; margin-left: 14px; font-family: var(--font-mono, inherit); font-size: 0.95rem; font-weight: 700; }
 .life em { font-style: normal; font-weight: 700; font-size: 0.95rem; }
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 0.82rem; }
 .when span { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; font-weight: 700; }
@@ -88,6 +91,9 @@
 .kin { display: grid; gap: 14px; }
 .kin > div { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 7px; }
 .kin span:first-child { width: 72px; align-self: center; font-size: 0.74rem; color: var(--bone-dim); }
+
+.tree { justify-self: start; padding: 9px 16px; border: 2px solid var(--bone); font-weight: 700; font-size: 0.76rem; }
+.tree:hover { background: var(--bone); color: var(--ink); }
 
 .line { display: grid; gap: 16px; padding: 22px 26px 0; }
 .track { position: relative; height: 8px; margin: 14px 0 26px; background: #3a362f; }
@@ -107,7 +113,8 @@
 @media (max-width: 900px) {
     .end { position: fixed; inset: var(--nav-h) 0 0; padding: 24px 14px 0; background: var(--black); }
     .when span { margin-left: 0; }
-    .go { margin: 0 -14px; }
+    .go { margin: 0 -14px; gap: 8px; }
+    .go button { padding: 12px 10px; font-size: 0.7rem; white-space: nowrap; }
     .who { grid-template-columns: 1fr; }
     .life header { gap: 14px; padding: 0 44px 14px 12px; }
     .line { padding: 14px 18px 0; }

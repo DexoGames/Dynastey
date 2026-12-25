@@ -19,7 +19,7 @@ const WANTS: Record<AimKind, [IconName, string]> = {
 };
 
 /** Everything the audience knows about one person, including what the court does not. */
-export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip, onClose }: { player: Player; id: Id; following: boolean; onFollow: () => void; onSlip: (x: Slipped) => void; onPick: (id: Id) => void; onSee: (e: Happening) => void; onClose: () => void }) {
+export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip, onTree, onLife, onClose }: { player: Player; id: Id; following: boolean; /** Once it is over, there is only looking back. */ onTree?: () => void; onLife?: () => void; onFollow: () => void; onSlip: (x: Slipped) => void; onPick: (id: Id) => void; onSee: (e: Happening) => void; onClose: () => void }) {
   const r = player.realm, p = P(r, id), c = colourOf(r, id), st = player.stage;
   const told = (x: Id) => !st?.unborn.has(x);
   const life = player.told.filter((e) => e.who.includes(id) && e.heat >= 2 && e.type !== "saga").slice(-7).reverse();
@@ -75,7 +75,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip
       {imp && <div className={cx(s.ties, s.secret)}><Icon name="mask" size={17} /><span>Impostor</span></div>}
       {life.length > 0 && <ol className={s.life}>{life.map((e) => <li key={e.id}><button onClick={() => onSee(e)} aria-label={`Go to ${yearOf(r, e.t)}`}><Icon name={iconOf(e)} size={13} />{yearOf(r, e.t)}</button><p><Prose realm={r} text={e.text} onPick={onPick} /></p></li>)}</ol>}
       </div>
-      {!dead && <div className={s.do}>
+      {onLife ? <div className={s.do}><button className={s.follow} onClick={onLife}>Life story</button><button className={s.money} onClick={onTree}>Family tree</button></div> : !dead && <div className={s.do}>
         <button className={cx(s.follow, following && s.on)} onClick={onFollow} aria-pressed={following}>{following ? "Following" : "Follow"}</button>
         {q && !mine && <button className={s.money} disabled={player.purse <= 0} onClick={() => onSlip({ q, pick: q.kind === "reign" ? undefined : player.side(id) })}>Bet</button>}
         {p.standing !== "cloister" && <button className={s.money} disabled={player.purse <= 0} onClick={() => onSlip({ to: id })}>Send money</button>}

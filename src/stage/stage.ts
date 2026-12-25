@@ -86,6 +86,8 @@ export class Stage {
   private parents = new Map<Id, string>();
   /** Whoever is being written about, or bet on. The rest of the tree steps back, and the camera finds them, unless the viewer would rather look elsewhere. */
   private topic: { ids: Id[]; covered: number; lead: boolean; back: { x: number; y: number; z: number } | null; on: boolean; k: number } = { ids: [], covered: 0, lead: false, back: null, on: false, k: 0 };
+  /** Looking back once it is over: everybody there ever was, or only one person's family. */
+  album: { who: Id | null; only: Set<Id> } | null = null;
   mood = { dark: 0, sick: 0, gold: 0 };
   sick = 0;
   w = 1; h = 1; dpr = 1;
@@ -151,6 +153,7 @@ export class Stage {
     this.hiddenThreads.clear();
     this.worn.clear();
     this.small.clear();
+    this.album = null;
     this.line = [];
     this.behind = false;
     this.fx.clear();
@@ -187,11 +190,33 @@ export class Stage {
     this.gotoMonth(P(this.realm!, id).born, id);
   }
 
+  /** Open the album, or close it with nobody in it. */
+  browse(who: Id | null, only: Set<Id> | null) {
+    this.album = only && { who, only };
+    this.selected = this.house = this.tail = null;
+    this.shot = this.attention = null;
+    this.follow();
+    this.sync();
+    // A different page, not everybody running to a new place.
+    for (const n of [...this.nodes.values()]) {
+      if (n.ta === 0) { this.nodes.delete(n.id); this.grown.delete(n.id); this.looks.delete(n.id); continue; }
+      Object.assign(n, { x: n.tx, y: n.ty, vx: 0, vy: 0, scale: n.ts, vs: 0, alpha: 1, stone: P(this.realm!, n.id).died !== null && !only ? 1 : 0 });
+    }
+    for (const o of [...this.crests.values()]) { if (o.ts === 0) this.crests.delete(o.id); else Object.assign(o, { x: o.tx, y: o.ty, vx: 0, vy: 0, scale: 1, vs: 0 }); }
+    for (const m of [this.grown, this.tied]) for (const k of m.keys()) m.set(k, 1);
+    this.overview();
+    Object.assign(this.cam, this.camTo);
+  }
+
   sync() {
     const s = this.realm;
     if (!s) return;
     const held = new Set([this.selected, this.tail, ...(this.topic.on ? this.topic.ids : [])].filter((id): id is Id => id !== null && !this.unborn.has(id)));
-    const L = (this.layout = computeLayout(s, this.sides, this.undead, this.sizes(s, held), this.before, held));
+    const book = this.album, small = book && book.who !== null ? new Map<Id, number>() : this.sizes(s, held);
+    const L = (this.layout = computeLayout(s, this.sides, this.undead, small, this.before, held, book?.only));
+    if (book) L.twigs.clear();
+    // Where the in-laws came from is another family's tree.
+    if (book && book.who !== null) L.branches = L.branches.filter((b) => b.crest === null || !b.far);
     // Shift the whole plan so that familiar faces move as little as possible.
     let d = 0, n = 0;
     for (const [id, p] of L.spots) {
@@ -218,7 +243,7 @@ export class Stage {
       o.tx = p.x;
       o.ty = p.y;
       o.ta = 1;
-      o.ts = this.small.get(id) ?? 1;
+      o.ts = small.get(id) ?? 1;
     }
     for (const o of this.nodes.values()) if (!L.spots.has(o.id)) o.ta = 0;
     for (const [id, p] of L.crests) {
@@ -292,13 +317,20 @@ export class Stage {
   private fit(pts: Pt[], maxZ: number, minZ: number, pad: number) {
     const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad;
     const y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad * 1.15;
-    const i = { ...this.inset, bottom: this.topic.on ? this.topic.covered : this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
+    const i = { ...this.inset, top: this.bare ? 56 : this.inset.top, bottom: this.bare ? 14 : this.topic.on ? this.topic.covered : this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
     const z = clamp(Math.min(vw / (x2 - x1), vh / (y2 - y1)), minZ, maxZ);
     return { x: (x1 + x2) / 2 - (i.left - i.right) / 2 / z, y: (y1 + y2) / 2 - (i.top - i.bottom) / 2 / z, z };
   }
   overview() {
     const s = this.realm;
     if (!s || !this.layout) return;
+    if (this.album) {
+      const f = this.fit([...this.layout.spots.values(), ...this.layout.crests.values()], 1.1, this.album.who === null ? 0.07 : 0.36, 60), me = this.album.who !== null ? this.layout.spots.get(this.album.who) : undefined;
+      // Too many to fit. Start with whoever it is about.
+      if (me && f.z <= 0.361) Object.assign(f, { x: me.x, y: me.y });
+      this.camTo = f;
+      return;
+    }
     const mine = this.tail !== null ? this.layout.spots.get(this.tail) : undefined;
     if (mine) {
       const near = [mine];
@@ -404,14 +436,14 @@ export class Stage {
   zoomAt(p: Pt, f: number) {
     this.take();
     const w = this.toWorld(p.x, p.y);
-    this.cam.z = clamp(this.cam.z * f, 0.18, 2.6);
+    this.cam.z = clamp(this.cam.z * f, this.album ? 0.07 : 0.18, 2.6);
     this.cam.x = w.x - (p.x - this.w / 2) / this.cam.z;
     this.cam.y = w.y - (p.y - this.h / 2) / this.cam.z;
     this.camTo = { ...this.cam };
   }
   private hitNode(p: Pt): Id | null {
     const w = this.toWorld(p.x, p.y);
-    let best: Id | null = null, d = 48;
+    let best: Id | null = null, d = this.album ? Math.max(48, 15 / this.cam.z) : 48;
     for (const n of this.nodes.values()) {
       if (n.alpha < 0.4) continue;
       const k = Math.max(Math.abs(n.x - w.x), Math.abs(n.y + 6 - w.y) * 0.85);
@@ -478,7 +510,7 @@ export class Stage {
       n.rot += n.vr * dt + n.vx * 0.00006;
       n.alpha += (n.ta - n.alpha) * (1 - Math.exp(-dt * 3));
       if (n.ta === 0 && n.alpha < 0.03) { this.nodes.delete(n.id); this.grown.delete(n.id); this.looks.delete(n.id); continue; }
-      const gone = p.died !== null && !this.undead.has(n.id);
+      const gone = p.died !== null && !this.undead.has(n.id) && !this.album;
       n.stone += ((gone ? 1 : 0) - n.stone) * (1 - Math.exp(-dt * 2.2));
       n.bars += ((p.standing === "jail" && !gone ? 1 : 0) - n.bars) * (1 - Math.exp(-dt * 7));
       n.flash = Math.max(0, n.flash - dt * 2.4);
@@ -596,7 +628,10 @@ export class Stage {
     for (const o of this.crests.values()) if (o.x > v.x1 && o.x < v.x2 && o.y > v.y1 && o.y < v.y2) this.drawCrest(c, o, dark);
     this.fx.drawBits(c, false);
     const order = [...this.nodes.values()].sort((a, b) => a.y - b.y);
-    for (const n of order) if (n.x > v.x1 && n.x < v.x2 && n.y > v.y1 && n.y < v.y2) this.drawNode(c, n, dark);
+    for (const n of order) if (n.x > v.x1 && n.x < v.x2 && n.y > v.y1 && n.y < v.y2) {
+      this.drawNode(c, n, dark, this.album?.who === n.id ? 1 : 0);
+      if (this.album && P(s, n.id).crowned !== null && n.id !== this.crown.holder && !this.rivals.has(n.id)) { c.save(); c.translate(n.x, n.y - 36 * n.scale); c.rotate(-0.09); drawCrown(c, 38 * n.scale, HOUSE_COLOURS[H(s, P(s, n.id).house).color].main); c.restore(); }
+    }
     this.drawTies(c);
     this.drawThreadsAbove(c, dark);
     this.fx.drawActs(c, false);
@@ -655,7 +690,7 @@ export class Stage {
     const size = clamp(150 * z, 54, 130);
     c.font = `${size}px ${DISPLAY}`;
     c.textBaseline = "top";
-    const decade = PX_YEAR * 10 * z, every = decade < size * 0.95 ? 20 : 10;
+    const decade = PX_YEAR * 10 * z, every = [10, 20, 50].find((n) => decade * n / 10 >= size * 0.95) ?? 100;
     const first = Math.floor((((0 - this.h / 2) / z + this.cam.y) / PX_YEAR) / every) * every;
     for (let y = first; yOf(y * PX_YEAR) < Math.min(this.h, nowY); y += every) {
       const py = yOf(y * PX_YEAR);
@@ -752,7 +787,7 @@ export class Stage {
       const pts = this.path(b);
       if (!pts) continue;
       const n = this.nodes.get(b.child)!, p = P(s, b.child);
-      const live = this.fertile.has(b.child);
+      const live = this.album !== null || this.fertile.has(b.child);
       const hc = HOUSE_COLOURS[H(s, this.houseOf(p)).color];
       const focus = this.house === null || this.houseOf(p) === this.house;
       const mine = eye !== null && (b.child === eye || b.from === eye || b.other === eye);
@@ -1022,10 +1057,10 @@ export class Stage {
     if (n.scale <= 0.01) return;
     const s = this.realm!, p = P(s, n.id);
     const king = this.crown.holder === n.id && this.crown.mode !== "float";
-    const gone = n.stone > 0.5, free = this.lords.get(n.id)?.to === null;
-    const f = this.faceOf(p, gone ? "dead" : n.expr ?? this.mind(p));
+    const gone = n.stone > 0.5, past = this.album !== null && p.died !== null, free = this.lords.get(n.id)?.to === null;
+    const f = this.faceOf(p, gone ? "dead" : past ? "calm" : n.expr ?? this.mind(p));
     const size = king ? 80 : FACE;
-    const bob = this.fx.calm || gone ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3;
+    const bob = this.fx.calm || gone || past ? 0 : Math.sin(this.now * 1.3 + n.id * 1.9) * 1.3;
     c.save();
     const focus = this.house === null || this.houseOf(p) === this.house;
     c.globalAlpha = n.alpha * (focus || lit ? 1 : 0.25) * (lit ? 1 : 1 - n.stone * 0.22) * this.clear(n, 40);
@@ -1071,9 +1106,10 @@ export class Stage {
     // Name plate. Grows as the camera pulls back, so it stays legible.
     const fs = clamp(8.2 / this.cam.z, 10.5, 15.5) * (n.ts < 1 ? 1.24 : 1);
     const born = s.startYear + Math.floor(p.born / 12);
-    if (gone) this.tag(c, called(p), 0, r + 12, theirs || lit ? INK : mix("#cfc7b8", "#3a322d", dark), theirs || lit ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
+    if (past) this.tag(c, called(p), 0, r + 13, INK, CREAM, fs, 92, this.cam.z > 0.6 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
+    else if (gone) this.tag(c, called(p), 0, r + 12, theirs || lit ? INK : mix("#cfc7b8", "#3a322d", dark), theirs || lit ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
     else this.tag(c, this.title(p), 0, r + 13, king ? GOLD : free ? CREAM : INK, king ? "#2a1e02" : free ? INK : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
-    this.badges(c, p, n, r, gone);
+    this.badges(c, p, n, r, gone || past);
     c.restore();
 
   }
@@ -1341,8 +1377,11 @@ export class Stage {
 
   // ---- banners -------------------------------------------------------------
 
+  /** On a phone the whole tree needs the room the banners take. */
+  private get bare() { return this.album !== null && this.w < 700; }
   private banners() {
     const s = this.realm!, small = this.w < 700;
+    if (this.bare) return [];
     const w = small ? 38 : 50, gap = small ? 8 : 16;
     const cur = this.crown.holder !== null ? P(s, this.crown.holder).house : null, also = new Set([...this.rivals].map((id) => P(s, id).house)), frees = new Set([...this.lords.values()].filter((l) => l.to === null).map((l) => l.house));
     const hs = s.houses.filter((h) => (h.fallen === null || s.people.some((p) => p.house === h.id && this.undead.has(p.id))) && s.people.some((p) => p.house === h.id && !this.unborn.has(p.id)))

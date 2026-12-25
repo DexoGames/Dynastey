@@ -70,7 +70,7 @@ export function knotX(ax: number, bx: number, centre: number): number {
   return out - Math.sign(out - inn || 1) * (SPOUSE / 2);
 }
 
-export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>, small?: Map<Id, number>, before?: Map<Id, { father: Id | null; mother: Id | null }>, held?: Set<Id>): Layout {
+export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>, small?: Map<Id, number>, before?: Map<Id, { father: Id | null; mother: Id | null }>, held?: Set<Id>, only?: Set<Id>): Layout {
   // Until the truth has been told, a child hangs where they always did.
   const people = before?.size ? s.people.map((p) => { const b = before.get(p.id); return b ? { ...p, father: b.father, mother: b.mother, raised: undefined } : p; }) : s.people;
   const n = people.length;
@@ -117,12 +117,13 @@ export function computeLayout(s: Realm, sides: Map<Id, number>, reveal?: Set<Id>
   const mattered = new Set<Id>();
   for (const p of people) if (p.died === null && p.standing !== "away") for (const q of [p.father, p.mother, p.raised?.father, p.raised?.mother]) if (q !== null && q !== undefined) mattered.add(q);
   for (const u of s.unions) if (u.endHow !== "annulled") for (const [a, b] of [[u.a, u.b], [u.b, u.a]]) if (people[a].crowned !== null) mattered.add(b);
-  for (const p of people) {
+  if (only) for (const id of only) show.add(id);
+  else for (const p of people) {
     if (p.died === null) climb(p.id, p.standing === "away" ? 0 : small?.has(p.id) ? 1 : 2);
     else if (s.t - p.died < 12 * (p.crowned !== null || mattered.has(p.id) ? 50 : p.fame > 2.5 ? 20 : 4) || reveal?.has(p.id)) climb(p.id, 0);
   }
   // Anybody the viewer has asked about, whoever they are, with whoever they married.
-  for (const id of held ?? []) {
+  for (const id of only ? [] : held ?? []) {
     if (!people[id]) continue;
     climb(id, 1);
     for (const u of s.unions) if ((u.a === id || u.b === id) && u.endHow !== "annulled") climb(u.a === id ? u.b : u.a, 0);

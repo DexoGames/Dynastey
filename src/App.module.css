@@ -15,4 +15,5 @@
     .app > aside { grid-row: 5; }
     .corner { top: 96px; right: 10px; gap: 8px; }
     .corner.under { z-index: 9; }
+    .corner.past { top: 10px; }
 }
