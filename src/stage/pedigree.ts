@@ -144,3 +144,59 @@ export function computePedigree(s: Realm, id: Id): Pedigree {
   }
   return { spots, crests: new Map(), branches, couples, twigs: new Map(), sizes };
 }
+
+/** How two people are joined: everybody on the way, and the lines between them. */
+export interface Line { people: Id[]; /** Child, then parent. */ births: Set<string>; /** The two of them, lowest first. */ couples: Set<string> }
+export const tie = (a: Id, b: Id) => `${Math.min(a, b)}-${Math.max(a, b)}`;
+
+/**
+ * The shortest way from one person to another along what is drawn. By blood if
+ * there is one, which is up to somebody they both come from and down again, and
+ * otherwise through whoever married in.
+ */
+export function lineBetween(L: Layout, from: Id, to: Id): Line | null {
+  type Way = { to: Id; how: "up" | "down" | "wed"; cost: number };
+  const ways = new Map<Id, Way[]>(), parents = new Map<Id, Set<Id>>();
+  const add = (a: Id, w: Way) => { const l = ways.get(a); if (l) l.push(w); else ways.set(a, [w]); };
+  for (const b of L.branches) for (const p of [b.from, b.other]) if (p !== null) {
+    // Given the choice, not by one of the long ways round.
+    const cost = b.far ? 1.01 : 1;
+    add(b.child, { to: p, how: "up", cost }); add(p, { to: b.child, how: "down", cost });
+    const l = parents.get(b.child); if (l) l.add(p); else parents.set(b.child, new Set([p]));
+  }
+  for (const { a, b } of L.couples) { add(a, { to: b, how: "wed", cost: 1 }); add(b, { to: a, how: "wed", cost: 1 }); }
+
+  const search = (blood: boolean): { id: Id; how: Way["how"] | null }[] | null => {
+    // Once somebody has gone down, going back up again would no longer be blood.
+    const key = (id: Id, down: boolean) => `${id}|${blood && down}`;
+    const open = [{ id: from, down: false, cost: 0, how: null as Way["how"] | null, by: "" }], done = new Map<string, (typeof open)[number]>();
+    while (open.length) {
+      const i = open.reduce((m, o, k) => (o.cost < open[m].cost ? k : m), 0), at = open.splice(i, 1)[0], k = key(at.id, at.down);
+      if (done.has(k)) continue;
+      done.set(k, at);
+      if (at.id === to) {
+        const out: { id: Id; how: Way["how"] | null }[] = [];
+        for (let o: typeof at | undefined = at; o; o = done.get(o.by)) out.push({ id: o.id, how: o.how });
+        return out.reverse();
+      }
+      for (const w of ways.get(at.id) ?? []) if (!blood || (w.how !== "wed" && !(at.down && w.how === "up"))) open.push({ id: w.to, down: w.how === "down", cost: at.cost + w.cost, how: w.how, by: k });
+    }
+    return null;
+  };
+  const steps = search(true) ?? search(false);
+  if (!steps) return null;
+  const people = new Set(steps.map((x) => x.id)), births = new Set<string>(), couples = new Set<string>();
+  const born = (c: Id, p: Id) => births.add(`${c}|${p}`);
+  for (let i = 1; i < steps.length; i++) {
+    const a = steps[i - 1].id, { id: b, how } = steps[i];
+    if (how === "up") born(a, b); else if (how === "down") born(b, a); else couples.add(tie(a, b));
+    // Brothers and sisters have both parents in common, not only the one we happened to come by.
+    if (how === "up" && steps[i + 1]?.how === "down") {
+      const c = steps[i + 1].id;
+      for (const p of parents.get(a)!) if (p !== b && parents.get(c)!.has(p)) { people.add(p); born(a, p); born(c, p); }
+    }
+  }
+  // A child hangs from the cord between its parents, so that is part of the way too.
+  for (const b of L.branches) if (b.from !== null && b.other !== null && (births.has(`${b.child}|${b.from}`) || births.has(`${b.child}|${b.other}`))) couples.add(tie(b.from, b.other));
+  return { people: [...people], births, couples };
+}

@@ -22,7 +22,7 @@ import { kill } from "../src/sim/acts";
 import { Player } from "../src/player";
 import { sees, strings } from "../src/sim/sway";
 import { computeLayout, SPOUSE, weigh } from "../src/stage/layout";
-import { computePedigree } from "../src/stage/pedigree";
+import { computePedigree, lineBetween, tie } from "../src/stage/pedigree";
 import { HOUSE_COLOURS } from "../src/stage/palette";
 import { SIGILS } from "../src/stage/sigils";
 import { COLOUR_COUNT, kinOf, SIGIL_COUNT } from "../src/sim/shields";
@@ -482,6 +482,24 @@ describe("somebody's own tree", () => {
       }
       for (const s of xs) expect(Number.isFinite(s.x + s.y)).toBe(true);
       for (let i = 0; i < xs.length; i++) for (let j = 0; j < i; j++) expect(Math.abs(xs[i].x - xs[j].x) > 60 || Math.abs(xs[i].y - xs[j].y) > 100, `${p.name} in ${r.name}`).toBe(true);
+    }
+  });
+
+  it("can show how anybody on it is related, with nobody in between left out", () => {
+    for (const r of realms.slice(0, 4)) for (const p of r.people) {
+      const L = computePedigree(r, p.id), blood = new Set<number>([p.id]);
+      for (const q of blood) for (const c of childrenOf(r, q)) blood.add(c.id);
+      for (const q of L.spots.keys()) {
+        const line = lineBetween(L, q, p.id)!, on = new Set(line?.people);
+        expect(on.has(q) && on.has(p.id), `${P(r, q).name} on ${p.name}'s tree`).toBe(true);
+        // Every step is somebody's child or somebody's spouse, and it all hangs together.
+        const reached = new Set([q]);
+        for (const x of reached) for (const y of on) if (line.births.has(`${x}|${y}`) || line.births.has(`${y}|${x}`) || line.couples.has(tie(x, y))) reached.add(y);
+        expect(reached.size).toBe(on.size);
+        for (const b of line.births) { const [c, o] = b.split("|").map(Number); expect(isParent(P(r, o), P(r, c)) && on.has(c) && on.has(o)).toBe(true); }
+        // Whoever came from them is joined by blood, never through a marriage.
+        if (blood.has(q)) expect(line.births.size).toBe(on.size - 1);
+      }
     }
   });
 });

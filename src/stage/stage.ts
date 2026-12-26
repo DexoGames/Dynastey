@@ -2,7 +2,7 @@ import { hash, clamp } from "../sim/rng";
 import { ageOf, alive, called, H, headOf, livingHouses, P, threadsOf } from "../sim/realm";
 import { lineOfSuccession } from "../sim/succession";
 import type { Happening, Id, Person, Realm, Thread } from "../sim/types";
-import { computePedigree } from "./pedigree";
+import { computePedigree, lineBetween, tie, type Line } from "./pedigree";
 import { computeLayout, knotX, PX_YEAR, weigh, yearY, type Branch, type Couple, type Layout } from "./layout";
 import { easeInOut, Fx } from "./fx";
 import { DEATH_ICON, type IconName } from "./icons";
@@ -87,6 +87,8 @@ export class Stage {
   private parents = new Map<Id, string>();
   /** Whoever is being written about, or bet on. The rest of the tree steps back, and the camera finds them, unless the viewer would rather look elsewhere. */
   private topic: { ids: Id[]; covered: number; lead: boolean; back: { x: number; y: number; z: number } | null; on: boolean; k: number } = { ids: [], covered: 0, lead: false, back: null, on: false, k: 0 };
+  /** On somebody's own tree, how whoever is being pointed at comes to be on it. The rest steps back the same way. */
+  private kin: { line: Line | null; eye: Id | null; of: Layout | null; k: number } = { line: null, eye: null, of: null, k: 0 };
   /** Looking back once it is over: everybody there ever was, or one person's own tree. */
   album: { who: Id | null } | null = null;
   mood = { dark: 0, sick: 0, gold: 0 };
@@ -489,6 +491,16 @@ export class Stage {
       this.fx.emit("spark", p.x, p.y, 1, { colours: ["#ff8a3a", "#ffc83a", "#ff5a36"], angle: -Math.PI / 2, cone: 0.7, speed: 160 / this.cam.z, drag: 0.15, life: 3.4, size: 3 / this.cam.z, front: false });
     }
 
+    const who = this.album?.who ?? null, eye = this.hover ?? this.selected, kin = this.kin;
+    if (who === null) { kin.line = null; kin.eye = null; kin.k = 0; }
+    else {
+      const seen = eye !== null && eye !== who && this.layout!.spots.has(eye) ? eye : null;
+      if (seen !== null && (seen !== kin.eye || kin.of !== this.layout)) kin.line = lineBetween(this.layout!, seen, who);
+      // Keep the last one while everybody comes back.
+      if (seen === null && kin.of !== this.layout) kin.line = null;
+      kin.eye = seen; kin.of = this.layout;
+      kin.k += ((seen !== null && kin.line ? 1 : 0) - kin.k) * (1 - Math.exp(-dt * (seen !== null ? 12 : 7)));
+    }
     const about = this.topic;
     about.k += ((about.on ? 1 : 0) - about.k) * (1 - Math.exp(-dt * 7));
     if (about.lead) {
@@ -638,8 +650,7 @@ export class Stage {
     this.fx.drawBits(c, false);
     const order = [...this.nodes.values()].sort((a, b) => a.y - b.y);
     for (const n of order) if (n.x > v.x1 && n.x < v.x2 && n.y > v.y1 && n.y < v.y2) {
-      this.drawNode(c, n, dark, this.album?.who === n.id ? 1 : 0);
-      if (this.album && P(s, n.id).crowned !== null && n.id !== this.crown.holder && !this.rivals.has(n.id)) { c.save(); c.translate(n.x, n.y - 36 * n.scale); c.rotate(-0.09); drawCrown(c, 38 * n.scale, HOUSE_COLOURS[H(s, P(s, n.id).house).color].main); c.restore(); }
+      this.drawPerson(c, n, dark);
     }
     this.drawTies(c);
     this.drawThreadsAbove(c, dark);
@@ -653,11 +664,35 @@ export class Stage {
     }
     for (const id of this.lords.keys()) this.drawRank(c, id);
     this.drawCrownNow(c);
+    this.drawKin(c, paper, dark);
     this.drawTopic(c, paper, dark);
     this.fx.drawBits(c, true);
     c.restore();
     this.fx.drawActs(c, true);
     this.drawBanners(c, dark);
+  }
+  private drawPerson(c: C, n: Node, dark: number) {
+    const s = this.realm!;
+    this.drawNode(c, n, dark, this.album?.who === n.id ? 1 : 0);
+    if (this.album && P(s, n.id).crowned !== null && n.id !== this.crown.holder && !this.rivals.has(n.id)) { c.save(); c.translate(n.x, n.y - 36 * n.scale); c.rotate(-0.09); drawCrown(c, 38 * n.scale, HOUSE_COLOURS[H(s, P(s, n.id).house).color].main); c.restore(); }
+  }
+  /** From whoever is being pointed at to whoever this tree is about, in front of everybody else. */
+  private drawKin(c: C, paper: string, dark: number) {
+    const { line, k } = this.kin;
+    if (!line || k < 0.01) return;
+    const v = this.view(20);
+    c.globalAlpha = 0.72 * k;
+    c.fillStyle = paper;
+    c.fillRect(v.x1, v.y1, v.x2 - v.x1, v.y2 - v.y1);
+    c.globalAlpha = 1;
+    this.drawBranches(c, paper, dark, line.births);
+    this.drawCouples(c, dark, line.couples);
+    for (const n of line.people.map((id) => this.nodes.get(id)).filter((n) => n !== undefined).sort((a, b) => a.y - b.y)) {
+      if (n.scale < 0.05) continue;
+      this.drawPerson(c, n, dark);
+      this.drawRank(c, n.id);
+      if (n.id === this.crown.holder) this.drawCrownNow(c);
+    }
   }
   /** The people a panel is about, in front of everybody else. */
   private drawTopic(c: C, paper: string, dark: number) {
@@ -779,7 +814,7 @@ export class Stage {
     return { x: pts[i].x + (pts[i + 1].x - pts[i].x) * t, y: pts[i].y + (pts[i + 1].y - pts[i].y) * t };
   }
 
-  private drawBranches(c: C, paper: string, dark: number) {
+  private drawBranches(c: C, paper: string, dark: number, only?: Set<string>) {
     const s = this.realm!, L = this.layout!;
     const heirPath = new Set<Id>();
     const top = this.crown.holder;
@@ -788,18 +823,20 @@ export class Stage {
       for (let id: Id | null = this.line[0], i = 0; id !== null && id !== top && i < 6; i++) { heirPath.add(id); const b = L.branches.find((q) => q.child === id); id = b ? (b.from) : null; const p = id !== null ? P(s, id) : null; if (p && p.id !== top && s.unions.some((u) => (u.a === p.id && u.b === top) || (u.b === p.id && u.a === top))) break; }
     }
     // Point at somebody, and their own parents and children stand out.
-    const eye = this.hover ?? this.selected;
-    this.parents.clear();
+    const own = this.album !== null && this.album.who !== null, eye = own ? null : this.hover ?? this.selected;
+    if (!only) this.parents.clear();
+    if (!only && own && this.kin.eye !== null) for (const id of this.kin.line?.people ?? []) this.parents.set(id, HOUSE_COLOURS[H(s, this.houseOf(P(s, id))).color].main);
     const drawn: { b: Branch; pts: Pt[]; col: string; w: number; k: number; a: number }[] = [];
     const v = this.view(30), seen = (pts: Pt[]) => pts.some((p) => p.x > v.x1) && pts.some((p) => p.x < v.x2) && pts.some((p) => p.y > v.y1) && pts.some((p) => p.y < v.y2);
     for (const b of L.branches) {
+      if (only && !only.has(`${b.child}|${b.from}`) && !only.has(`${b.child}|${b.other}`)) continue;
       const pts = this.path(b);
       if (!pts) continue;
       const n = this.nodes.get(b.child)!, p = P(s, b.child);
       const live = this.album !== null || this.fertile.has(b.child);
       const hc = HOUSE_COLOURS[H(s, this.houseOf(p)).color];
       const focus = this.house === null || this.houseOf(p) === this.house;
-      const mine = eye !== null && (b.child === eye || b.from === eye || b.other === eye);
+      const mine = only !== undefined || eye !== null && (b.child === eye || b.from === eye || b.other === eye);
       const col = mix(hc.main, mix("#b3aa98", "#4b423c", dark), live ? 0 : 0.8);
       if (b.child === eye) for (const q of [b.from, b.other]) if (q !== null) this.parents.set(q, hc.main);
       if (!seen(pts)) continue;
@@ -853,6 +890,7 @@ export class Stage {
     lift();
     c.setLineDash([]);
     c.globalAlpha = 1;
+    if (only) return;
     // Where a line stopped, a bare twig.
     for (const [id, count] of L.twigs) {
       const n = this.nodes.get(id);
@@ -883,9 +921,10 @@ export class Stage {
   }
 
   /** Marriage is a cord plaited from both houses. A broken one hangs loose, but the children still hold on. */
-  private drawCouples(c: C, dark: number) {
+  private drawCouples(c: C, dark: number, only?: Set<string>) {
     const s = this.realm!, v = this.view(80);
     for (const cp of this.layout!.couples) {
+      if (only && !only.has(tie(cp.a, cp.b))) continue;
       const { u } = cp, a = this.nodes.get(cp.a), b = this.nodes.get(cp.b);
       if (!a || !b || a.scale <= 0.05 || b.scale <= 0.05) continue;
       if (Math.max(a.x, b.x) < v.x1 || Math.min(a.x, b.x) > v.x2 || Math.max(a.y, b.y) < v.y1 || Math.min(a.y, b.y) > v.y2) continue;
