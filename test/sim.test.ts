@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createRealm, fork, step } from "../src/sim/sim";
-import { ageOf, called, DRIVES, fond, freshGenes, H, headOf, isParent, livingHouses, mixGenes, P, siblings, titled } from "../src/sim/realm";
+import { ageOf, called, childrenOf, DRIVES, fond, freshGenes, H, headOf, isParent, living, livingHouses, mixGenes, P, siblings, titled } from "../src/sim/realm";
 import { crownOver, holdings, schisms } from "../src/sim/land";
 import { addUp } from "../src/account/stats";
 import { unzip, zip } from "../src/account/zip";
@@ -12,6 +12,8 @@ import { amounts, bet, hear, lapse, pays } from "../src/sim/bets";
 import { believes, callHome, fare, give, hand, hearers, lies, tell, words } from "../src/sim/meddle";
 import { battles, believed, tally } from "../src/sim/odds";
 import { deed } from "../src/sim/biography";
+import { outdated, REALMS, realmName } from "../src/sim/names";
+import { cover, named, retitle } from "../src/shelf";
 import { movers } from "../src/sim/influence";
 import { kin, moments, records, stories } from "../src/sim/legend";
 import { feuds, isFree } from "../src/sim/lords";
@@ -744,6 +746,115 @@ describe("what gets told", () => {
       }
     }
     expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe("betting in the middle of the news", () => {
+  /** A player with nobody watching, whose clock only moves when it is told to. */
+  const seat = (stop: (p: Player) => boolean) => {
+    const g = globalThis as unknown as Record<string, unknown>, was = [g.Worker, g.document, g.requestAnimationFrame], sent: string[] = [];
+    let work: { onmessage: (m: unknown) => void };
+    g.Worker = class { onmessage!: (m: unknown) => void; constructor() { work = this; } postMessage(m: { id: number; what: "crown" | "war"; realm: Realm }) { sent.push(m.what); queue.push(m); } };
+    g.document = { querySelector: () => null, hidden: false };
+    g.requestAnimationFrame = () => 0;
+    const queue: { id: number; what: "crown" | "war"; realm: Realm }[] = [];
+    const answer = () => { for (const m of queue.splice(0)) work.onmessage({ data: { id: m.id, what: m.what, n: 20, falls: Array(20).fill(50), into: m.what === "crown" ? { 1: 20 } : Object.fromEntries(m.realm.threads.flatMap((t) => (t.kind === "war" ? [[t.cause, { [t.sides[0].first]: 20 }]] : []))) } }); };
+    const p = new Player(7919), sets = () => new Set<number>(), quiet = () => undefined;
+    p.stage = { unborn: sets(), undead: sets(), before: new Map(), grown: new Map(), worn: new Map(), hiddenThreads: sets(), stakes: new Map(), crown: { mode: "on", holder: p.realm.monarch }, fx: { bump: quiet }, title: () => "", sync: quiet, play: quiet, coins: quiet, rename: quiet } as never;
+    let now = 0;
+    const run = (secs: number) => { for (let i = 0; i < secs * 10; i++) { p["tick"](now += 100); answer(); } };
+    for (let i = 0; i < 400000 && !stop(p); i++) { p["tick"](now += 100); answer(); if (p.now && !stop(p)) p["left"] = 1e-6; }
+    return { p, run, sent, done: () => { [g.Worker, g.document, g.requestAnimationFrame] = was; } };
+  };
+  const war = (p: Player) => p.asking.find((a) => a.q.kind === "war")?.q;
+
+  it("works the odds out even though opening the bet stopped the clock", () => {
+    const { p, run, done } = seat((x) => x.now?.type === "battle");
+    const q = war(p)!, who = p.runners(q)[0], t = p.realm.t;
+    expect(p.bookie.chance(q, who)).toBeNull();
+    p.hold(true, q);
+    run(60);
+    expect(p.over(q) || p.bookie.chance(q, who) !== null).toBe(true);
+    expect(p.realm.t).toBe(t);
+    expect(p.paused).toBe(true);
+    done();
+  });
+
+  it("stays stopped for anything that is not a bet", () => {
+    const { p, run, done } = seat((x) => x.now?.type === "battle");
+    const e = p.now;
+    p.hold(true);
+    run(60);
+    expect(p.now).toBe(e);
+    done();
+  });
+
+  it("works the odds out after the news is skipped", () => {
+    const { p, run, sent, done } = seat((x) => x.now?.type === "battle" && !x["queue"].length);
+    const n = sent.length;
+    p.skip();
+    run(0.1);
+    expect(sent.slice(n)).toContain("war");
+    done();
+  });
+
+  it("knows when there is nothing left to bet on", () => {
+    const { p, done } = seat((x) => x.now?.type === "war");
+    const q = war(p)!, side = p.runners(q)[0];
+    expect(p.over(q)).toBe(false);
+    expect(p.stands(q, side)).toBe(true);
+    p.asking = [];
+    expect(p.over(q)).toBe(true);
+    expect(p.stands(q, side)).toBe(false);
+    done();
+  });
+});
+
+describe("shortcuts", () => {
+  it("keeps the same answers as looking through everybody", () => {
+    for (const seed of [7919, 23757]) {
+      const r = createRealm(seed);
+      while (r.t < 2400) {
+        step(r);
+        if (r.t % 7) continue;
+        expect(living(r)).toEqual(r.people.filter((p) => p.died === null));
+        for (const p of r.people) expect(childrenOf(r, p.id).map((c) => c.id)).toEqual(r.people.filter((c) => c.father === p.id || c.mother === p.id).map((c) => c.id));
+      }
+    }
+  });
+
+  it("never writes to what has already happened, so copies can share it", () => {
+    const r = run(7919, 1200), was = JSON.stringify(r), f = fork(r);
+    const freeze = (x: unknown): void => { if (x && typeof x === "object" && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(freeze); } };
+    f.log.forEach(freeze);
+    while (f.t < 2400) step(f);
+    expect(JSON.stringify(r)).toBe(was);
+  });
+});
+
+describe("what realms are called", () => {
+  it("has plenty of names, all different, and uses them evenly", () => {
+    expect(new Set(REALMS).size).toBe(REALMS.length);
+    expect(REALMS.some(outdated)).toBe(false);
+    const n: Record<string, number> = {};
+    for (let i = 0; i < REALMS.length * 100; i++) { const x = realmName(1 + i * 6131); n[x] = (n[x] ?? 0) + 1; }
+    expect(Object.keys(n).length).toBe(REALMS.length);
+    expect(Math.max(...Object.values(n))).toBeLessThan(180);
+  });
+
+  it("gives old saves new names, never the same one twice, and changes nothing else", () => {
+    const games = [1, 2, 3, 4, 5].map((id) => { const realm = run(7919, 24), now = realm.name; realm.name = "Lorne Vale"; for (const e of realm.log) if (e.type === "founding") { e.title = "Lorne Vale"; e.text = e.text.replace(now, "Lorne Vale"); } return { id, realm, blame: [] as [number, number][], asking: [] }; });
+    const list = named(games.map((g) => cover(g, g.id)));
+    expect(new Set(list.map((c) => c.realm.name)).size).toBe(5);
+    expect(list.some((c) => outdated(c.realm.name))).toBe(false);
+    expect(named([...list].reverse()).map((c) => c.realm.name).reverse()).toEqual(list.map((c) => c.realm.name));
+    const was = structuredClone(games[3]), g = retitle(games[3], list[3]), at = g.realm.log.findIndex((e) => e.type === "founding");
+    expect(g.realm.name).toBe(list[3].realm.name);
+    expect(JSON.stringify(g)).not.toContain("Lorne Vale");
+    expect(g.realm.log[at].text).toContain(g.realm.name);
+    g.realm.name = was.realm.name;
+    g.realm.log[at] = was.realm.log[at];
+    expect(g).toEqual(was);
   });
 });
 

@@ -9,9 +9,17 @@
     <meta name="theme-color" content="#0d0d0d">
     <link rel="preload" href="/fonts/archivo-black-400.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/jetbrains-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/jetbrains-mono-700.woff2" as="font" type="font/woff2" crossorigin>
+    <style>
+        /* Only for when a realm has to come from the account first. */
+        body { background: #0d0d0d; }
+        .wait { position: fixed; inset: 0; margin: auto; width: 56px; height: 56px; opacity: 0; animation: wait 1.4s 0.4s ease-in-out infinite alternate; }
+        @keyframes wait { from { opacity: 0; } to { opacity: 1; } }
+    </style>
 </head>
 <body>
-    <div id="root"></div>
+    <div id="root"><img class="wait" src="/favicon.svg" alt="Loading"></div>
     <noscript>Dynastey needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.tsx"></script>
 </body>

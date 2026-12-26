@@ -105,6 +105,7 @@ export class Stage {
   behind = false;
   inset = { top: 130, bottom: 110, left: 30, right: 30 };
   private sprites = new Map<string, HTMLCanvasElement>();
+  private spare: HTMLCanvasElement[] = [];
   private raf = 0;
   private power = new Map<Id, number>();
   private bannerSprites = new Map<string, HTMLCanvasElement>();
@@ -142,12 +143,15 @@ export class Stage {
     this.dpr = Math.min(2, window.devicePixelRatio || 1);
     this.canvas.width = Math.round(w * this.dpr);
     this.canvas.height = Math.round(h * this.dpr);
+    // That wiped it, and it still shows through a little.
+    if (this.under) this.under = this.now + 0.1;
     const small = w < 700;
     this.inset = small ? { top: 104, bottom: 84, left: 14, right: 14 } : { top: 138, bottom: 104, left: 40, right: 40 };
   }
 
   load(r: Realm) {
     this.realm = r;
+    for (const v of [...this.sprites.values(), ...this.bannerSprites.values(), ...this.stamps.values(), ...[...this.looks.values()].map((x) => x.v)]) v.width = 0;
     for (const m of [this.nodes, this.crests, this.grown, this.before, this.tied, this.frayed, this.sides, this.sprites, this.power, this.bannerSprites, this.looks, this.stamps]) m.clear();
     this.unborn.clear();
     this.undead.clear();
@@ -200,7 +204,7 @@ export class Stage {
     this.sync();
     // A different page, not everybody running to a new place.
     for (const n of [...this.nodes.values()]) {
-      if (n.ta === 0) { this.nodes.delete(n.id); this.grown.delete(n.id); this.looks.delete(n.id); continue; }
+      if (n.ta === 0) { this.nodes.delete(n.id); this.grown.delete(n.id); this.forget(n.id); continue; }
       Object.assign(n, { x: n.tx, y: n.ty, vx: 0, vy: 0, scale: n.ts, vs: 0, alpha: 1, stone: P(this.realm!, n.id).died !== null && !album ? 1 : 0 });
     }
     for (const o of [...this.crests.values()]) { if (o.ts === 0) this.crests.delete(o.id); else Object.assign(o, { x: o.tx, y: o.ty, vx: 0, vy: 0, scale: 1, vs: 0 }); }
@@ -464,8 +468,12 @@ export class Stage {
     this.now += dt;
     if (!this.realm || !this.layout) return;
     this.update(dt);
+    if (this.under && this.now > this.under) return;
     this.draw();
   };
+  /** A whole page has opened over the tree, so there is no use painting it once that has faded in. */
+  private under = 0;
+  hide(on: boolean) { this.under = on ? this.under || this.now + 1 : 0; }
 
   private update(dt: number) {
     const s = this.realm!;
@@ -510,7 +518,7 @@ export class Stage {
       n.vr = spring(n.rot, n.vr, 0, 90, 8);
       n.rot += n.vr * dt + n.vx * 0.00006;
       n.alpha += (n.ta - n.alpha) * (1 - Math.exp(-dt * 3));
-      if (n.ta === 0 && n.alpha < 0.03) { this.nodes.delete(n.id); this.grown.delete(n.id); this.looks.delete(n.id); continue; }
+      if (n.ta === 0 && n.alpha < 0.03) { this.nodes.delete(n.id); this.grown.delete(n.id); this.forget(n.id); continue; }
       const gone = p.died !== null && !this.undead.has(n.id) && !this.album;
       n.stone += ((gone ? 1 : 0) - n.stone) * (1 - Math.exp(-dt * 2.2));
       n.bars += ((p.standing === "jail" && !gone ? 1 : 0) - n.bars) * (1 - Math.exp(-dt * 7));
@@ -979,15 +987,20 @@ export class Stage {
     const face = this.faceKey(f, n.id), key = `${face}|${z}|${gx}|${gy}|${shut}`, was = this.looks.get(n.id);
     if (was?.key === key) return was.v;
     const v = was?.v ?? document.createElement("canvas"), c = v.getContext("2d")!;
-    v.width = v.height = z;
+    // Eyes hardly ever stay still. Wiping it is far cheaper than having the browser make a new one.
+    if (v.width !== z) v.width = v.height = z; else c.clearRect(0, 0, z, z);
+    c.save();
     c.imageSmoothingQuality = "high";
     c.drawImage(this.sprite(f, face), 0, 0, z, z);
     card(c, f.sex, 0, 0, z); c.clip();
     c.scale(z / 100, z / 100);
     drawEyes(c, f, gx, gy, shut);
+    c.restore();
     this.looks.set(n.id, { key, v });
     return v;
   }
+  /** A canvas holds on to its memory until the browser gets round to it, which can be a long while. One with no size holds nothing. */
+  private forget(id: Id) { const x = this.looks.get(id); if (x) { x.v.width = 0; this.looks.delete(id); } }
   /** Something that never changes, painted once at about the size it is wanted and stamped from then on. The box is where it sits around the origin. */
   private stamp(c: C, key: string, [x, y, w, h]: [number, number, number, number], make: (g: C) => void) {
     const m = c.getTransform(), k = 2 ** (Math.ceil(Math.log2(Math.max(0.1, Math.hypot(m.a, m.b))) * 2) / 2), id = `${key}|${k.toFixed(2)}`;
@@ -1003,16 +1016,18 @@ export class Stage {
     c.drawImage(v, x, y, v.width / k, v.height / k);
   }
   private paint(f: Face): HTMLCanvasElement {
-    const v = document.createElement("canvas"), z = 176;
-    v.width = v.height = z;
-    const c = v.getContext("2d")!;
+    const z = 176, old = this.spare.pop(), v = old ?? document.createElement("canvas"), c = v.getContext("2d")!;
+    if (old) c.clearRect(0, 0, z, z); else v.width = v.height = z;
+    c.save();
     c.scale(z / 100, z / 100);
     drawFace(c, f);
+    c.restore();
     return v;
   }
   private keep(key: string, v: HTMLCanvasElement) {
     this.sprites.set(key, v);
-    if (this.sprites.size > 360) this.sprites.delete(this.sprites.keys().next().value!);
+    // Enough for everybody on the tree and the faces they have just been pulling. The oldest is painted over.
+    while (this.sprites.size > Math.max(120, this.nodes.size * 1.5)) { const [k, x] = this.sprites.entries().next().value!; this.sprites.delete(k); if (this.spare.length < 4) this.spare.push(x); else x.width = 0; }
   }
 
   /** The same portrait, carved: grey is baked in once, because live canvas filters are slow and Safari has none. */
@@ -1022,8 +1037,11 @@ export class Stage {
     if (v) { this.sprites.delete(key); this.sprites.set(key, v); return v; }
     v = this.paint({ ...f, expr: "dead" });
     const c = v.getContext("2d")!;
+    c.save();
+    c.scale(v.width / 100, v.width / 100);
     drawEyes(c, { ...f, expr: "dead" }, 0, 0, 1);
-    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.restore();
+    c.save();
     card(c, f.sex, 0, 0, v.width);
     c.clip();
     c.globalCompositeOperation = "saturation";
@@ -1033,6 +1051,7 @@ export class Stage {
     c.globalCompositeOperation = "source-over";
     c.globalAlpha = 0.14;
     c.fillRect(0, 0, v.width, v.height);
+    c.restore();
     this.keep(key, v);
     return v;
   }

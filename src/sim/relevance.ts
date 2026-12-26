@@ -1,4 +1,4 @@
-import { ageOf, alive, emit, headOf, living, livingHouses, P, spouseOf, threadCast } from "./realm";
+import { ageOf, alive, childrenOf, emit, headOf, living, livingHouses, P, spouseOf, threadCast } from "./realm";
 import { lineOfSuccession } from "./succession";
 import { say } from "./acts";
 import { heirOf } from "./houses";
@@ -16,7 +16,7 @@ export function importance(s: Realm, line = lineOfSuccession(s)): Map<Id, number
     if (!p) return;
     up(p.id, v);
     up(spouseOf(s, p)?.id, kin + 0.1);
-    for (const c of s.people) if (alive(c) && (c.father === p.id || c.mother === p.id)) up(c.id, kin);
+    for (const c of childrenOf(s, p.id)) if (alive(c)) up(c.id, kin);
   };
   for (const p of living(s)) up(p.id, Math.min(1, p.fame / 6.5) + (p.standing === "jail" || p.standing === "exile" || p.ward !== null || p.former ? 0.35 : 0));
   line.forEach((id, i) => up(id, i < 4 ? 0.9 - i * 0.1 : 0.3));

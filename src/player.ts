@@ -7,7 +7,8 @@ import { bet, betOn, hear, lapse, same, till, type Settled } from "./sim/bets";
 import { callHome, give, hand, tell, words } from "./sim/meddle";
 import { Bookie } from "./bookie";
 import { finish } from "./account/stats";
-import { store, type Game } from "./shelf";
+import { shelved, store, type Game } from "./shelf";
+import { realmName } from "./sim/names";
 import type { Stage } from "./stage/stage";
 
 /**
@@ -158,8 +159,20 @@ export class Player {
     for (const f of this.wishes.splice(0)) f();
     this.stageUp(this.realm.log.slice(from));
   }
+  /** What somebody is trying to bet on. The odds come once the news has been told, so the telling has to finish even though time has stopped. */
+  private wants: Question | null = null;
+  private owed() { const q = this.wants; return !!q && (!!this.now || this.queue.length > 0) && this.bookie.chance(q, q.kind === "war" ? this.runners(q)[0] ?? null : q.kind === "reign" ? q.king : null) === null; }
+  /** Nothing left to bet on: the war has ended, or the reign has. */
+  over(q: Question): boolean {
+    if (q.kind === "next") return false;
+    return q.kind === "war" ? !this.asking.some((a) => same(a.q, q)) : (this.stage?.crown.holder ?? this.realm.monarch) !== q.king || this.gone(q.king);
+  }
+  /** Can somebody still be picked? */
+  stands(q: Question, pick: Id): boolean { return q.kind === "war" ? this.runners(q).includes(pick) : !this.gone(pick) && (q.kind === "reign" || pick !== (this.stage?.crown.holder ?? this.realm.monarch)); }
+  private gone(id: Id) { return P(this.realm, id).died !== null && !this.stage?.undead.has(id); }
   /** Stop for a moment, without forgetting whether it was stopped already. */
-  hold(on: boolean) {
+  hold(on: boolean, q: Question | null = null) {
+    this.wants = on ? q : null;
     if (on && !this.paused) { this.paused = this.held = true; this.changed(); }
     else if (!on && this.held) { this.paused = this.held = false; this.last = performance.now(); this.changed(); }
   }
@@ -194,6 +207,7 @@ export class Player {
     this.wishes = [];
     this.settled = [];
     this.sending = 0;
+    this.wants = null;
     this.bookie.reset();
     this.now = null;
     this.month = 0;
@@ -207,6 +221,7 @@ export class Player {
     this.changed();
   }
   private fresh() {
+    visit(this.realm.name);
     hand(this.realm);
     this.id = Date.now();
     this.savedT = -1;
@@ -228,6 +243,7 @@ export class Player {
     this.left = 0;
     this.done = g.realm.t >= SPAN;
     this.bookie.askWar(g.realm);
+    this.bookie.ask(g.realm);
   }
 
   // ---- saving. It happens by itself, whenever there is nothing left to say.
@@ -244,7 +260,7 @@ export class Player {
 
   setSpeed(n: number) { this.speed = n; this.paused = this.held = false; this.changed(); }
   toggle() { this.paused = !this.paused; this.held = false; this.changed(); }
-  skip() { this.left = 0; if (this.paused) this.toggle(); }
+  skip() { this.left = Math.min(this.left, 1e-6); if (this.paused) this.toggle(); }
   goOn() { this.endless = true; this.done = false; this.paused = false; this.changed(); }
 
   private tick = (t: number) => {
@@ -252,14 +268,16 @@ export class Player {
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;
     // Nor while they are busy with the account panel.
-    if (this.paused || this.done || !this.stage || document.querySelector("dialog[open]")) return;
+    const owed = this.paused && this.owed();
+    if (this.paused && !owed || this.done || !this.stage || document.querySelector("dialog[open]")) return;
     if (this.left > 0) {
-      this.left -= dt * this.speed;
+      this.left -= dt * (owed ? Math.max(3, this.speed) : this.speed);
       if (this.left > 0) return;
       if (!this.queue.length && this.now) { this.now = null; this.stage.covered = 0; this.settle(); this.changed(); }
     }
-    if (!this.queue.length && this.wishes.length) this.grant();
+    if (!owed && !this.queue.length && this.wishes.length) this.grant();
     if (this.queue.length) { this.tell(this.queue.shift()!); return; }
+    if (owed) return;
     this.month += dt * this.speed;
     if (this.month < MONTH) return;
     this.month = 0;
@@ -356,4 +374,14 @@ export class Player {
 /** A game saved by an older version might be missing something. Better to find out before it is on the table. */
 export function playable(g: Game): boolean { try { step(fork(g.realm)); return true; } catch { return false; } }
 export const seedFromHash = () => { const n = parseInt(location.hash.slice(1), 36); return Number.isFinite(n) && n > 0 ? n % 2147483647 : 0; };
-export const newSeed = () => 1 + Math.floor(Math.random() * 60466175);
+/** Somewhere they have not just been, and do not have on the shelf. */
+export function newSeed() {
+  const been = new Set([...shelved, ...lately()]);
+  let n = 0;
+  for (let i = 0; i < 60; i++) { n = 1 + Math.floor(Math.random() * 60466175); if (!been.has(realmName(n))) break; }
+  return n;
+}
+/** The last few realms they were in, saved or not. */
+const BEEN = "dynastey:been";
+const lately = (): string[] => { try { return JSON.parse(localStorage.getItem(BEEN) ?? "[]"); } catch { return []; } };
+const visit = (name: string) => { try { localStorage.setItem(BEEN, JSON.stringify([name, ...lately().filter((n) => n !== name)].slice(0, 25))); } catch { /* then they might come back sooner */ } };

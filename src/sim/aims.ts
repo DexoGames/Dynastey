@@ -1,5 +1,5 @@
 import {
-  addBond, adult, ageOf, alive, bond, childrenOf, closeKin, emit, H, headOf, isParent, living, P, shiftRel, siblings, spouseOf, threadsOf, fond, since, widowed,
+  addBond, adult, ageOf, alive, bond, childrenOf, closeKin, emit, H, headOf, isParent, living, P, shiftRel, siblings, spouseOf, threadsOf, fond, since, widowed, lastOf,
 } from "./realm";
 import { chance, clamp, range } from "./rng";
 import { apply, say, stake } from "./acts";
@@ -118,7 +118,7 @@ function ponder(s: Realm, p: Person, line: Id[]) {
   if (p !== king) {
     const c = claimOf(s, p, king, line), ahead = rank > 0 ? P(s, line[rank - 1]) : king;
     const v = p.drives.ambition * 0.72 + (c?.str ?? 0) * 0.3 + (rank >= 0 ? 0.16 - rank * 0.03 : 0) + (head ? H(s, p.house).power / 500 + H(s, p.house).right * 0.25 : 0) - 0.32;
-    if (rank >= 0 || c || head) add(v, () => want(s, p, "crown", null, (rank > 0 && !isParent(p, ahead) ? ahead : king).id, v, [s.log.filter((e) => e.type === "coronation" && e.who[0] === king.id).pop()?.id]));
+    if (rank >= 0 || c || head) add(v, () => want(s, p, "crown", null, (rank > 0 && !isParent(p, ahead) ? ahead : king).id, v, [lastOf(s, (e) => e.type === "coronation" && e.who[0] === king.id)?.id]));
   }
   // What was done to a parent waits until the child is old enough to do something about it.
   for (const id of [p.father, p.mother]) {
@@ -136,11 +136,11 @@ function ponder(s: Realm, p: Person, line: Id[]) {
     const v = 0.1 + p.drives.ambition * 0.36 + fond(s, p, kid) * 0.3 + (p === king ? 0.12 : 0) - r * 0.03;
     add(v, () => want(s, p, "raise", kid.id, ahead.id, v, [s.log.find((e) => e.type === "birth" && e.who[0] === kid.id)?.id]));
   }
-  if (p !== king) { const v = covets(s, p, king), now = swayOver(s, king.id); add(v, () => want(s, p, "sway", king.id, now && now.shown && now.by !== p.id ? now.by : null, v, [s.log.filter((e) => e.type === "coronation" && e.who[0] === king.id).pop()?.id])); }
+  if (p !== king) { const v = covets(s, p, king), now = swayOver(s, king.id); add(v, () => want(s, p, "sway", king.id, now && now.shown && now.by !== p.id ? now.by : null, v, [lastOf(s, (e) => e.type === "coronation" && e.who[0] === king.id)?.id])); }
   const g = s.bonds.filter((x) => x.a === p.id && x.kind === "grudge" && x.str > 0.55 && alive(P(s, x.b))).sort((x, y) => y.str - x.str)[0];
   if (g) { const v = g.str * 0.45 + p.drives.temper * 0.2 - p.drives.mercy * 0.15; add(v, () => want(s, p, "ruin", null, g.b, v, [g.cause])); }
   const lost = head ? s.regions.filter((r) => r.heart === p.house && r.holder !== null && r.holder !== p.house)[0] : undefined;
-  if (lost) { const v = 0.26 + p.drives.ambition * 0.2 + p.drives.temper * 0.1 + p.drives.faith * 0.08; add(v, () => want(s, p, "restore", lost.id, headOf(s, lost.holder!)?.id ?? null, v, [s.log.filter((e) => e.land?.some((l) => l.region === lost.id)).pop()?.id])); }
+  if (lost) { const v = 0.26 + p.drives.ambition * 0.2 + p.drives.temper * 0.1 + p.drives.faith * 0.08; add(v, () => want(s, p, "restore", lost.id, headOf(s, lost.holder!)?.id ?? null, v, [lastOf(s, (e) => e.land?.some((l) => l.region === lost.id))?.id])); }
   const l = s.bonds.filter((x) => x.a === p.id && x.kind === "love" && x.str > 0.45 && alive(P(s, x.b)) && x.b !== spouseOf(s, p)?.id && P(s, x.b).sex !== p.sex).sort((x, y) => y.str - x.str)[0];
   if (l) { const v = l.str * 0.4 + p.drives.passion * 0.35 - p.drives.faith * 0.15, sp = spouseOf(s, P(s, l.b)) ?? spouseOf(s, p); if (sp) add(v, () => want(s, p, "wed", l.b, sp.id, v, [l.cause])); }
   out.sort((x, y) => y.v - x.v)[0]?.run();
@@ -157,7 +157,7 @@ export function tickAims(s: Realm, line: Id[]) {
     if (!alive(p) || p.standing === "cloister" || p.standing === "away") { drop(s, a); continue; }
     a.grip *= 1 - 0.0022 * (1.4 - p.will);
     const over = () => { drop(s, a); };
-    const end = foe && !alive(foe) ? s.log.filter((e) => e.how && e.who[0] === foe.id).pop() : undefined;
+    const end = foe && !alive(foe) ? lastOf(s, (e) => e.how && e.who[0] === foe.id) : undefined;
     if (a.grip < 0.16) { over(); continue; }
     if (a.kind === "crown") {
       if (s.monarch === p.id) over();

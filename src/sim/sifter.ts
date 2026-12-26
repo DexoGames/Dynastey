@@ -1,10 +1,10 @@
-import { closeKin, emit, isParent, P, siblings, called } from "./realm";
+import { closeKin, emit, isParent, P, siblings, called, lastOf } from "./realm";
 import { nemesis } from "./aims";
 import { feudOf } from "./lords";
 import type { EventType, Happening, Id, Realm, Saga } from "./types";
 
 /** Two people, and everything they have done to each other. */
-const between = (s: Realm, a: Id, b: Id, types: EventType[]) => s.log.filter((x) => types.includes(x.type) && x.who.length > 1 && (x.who[0] === a && x.who[1] === b || x.who[0] === b && x.who[1] === a));
+const between = (s: Realm, a: Id, b: Id, types: EventType[]) => s.log.filter((x) => x.who.length > 1 && (x.who[0] === a && x.who[1] === b || x.who[0] === b && x.who[1] === a) && types.includes(x.type));
 
 /**
  * The story sifter. It reads the log after the fact, looking for shapes that
@@ -80,7 +80,7 @@ export function sift(s: Realm, from: number) {
     // Years of somebody else's reign.
     if (e.type === "defy" || e.type === "reckon" || e.type === "outdone" || (e.how && e.who[0] !== undefined)) {
       const [q, k] = e.type === "defy" ? [e.who[1], e.who[0]] : e.type === "reckon" ? [e.who[1], e.who[2]] : e.type === "outdone" ? [e.who[1], e.who[2]] : [-1, e.who[0]];
-      const first = s.log.filter((x) => x.type === "sway" && x.who[1] === k && (q < 0 || x.who[0] === q)).pop();
+      const first = lastOf(s, (x) => x.type === "sway" && x.who[1] === k && (q < 0 || x.who[0] === q));
       if (first && s.t - first.t >= 72 && !s.log.some((x) => x.t > first.t && x.id !== e.id && (x.type === "defy" || x.type === "outdone") && x.who.includes(k) && x.who.includes(first.who[0])))
         note(s, `puppet-${first.who[0]}-${k}`, `The reign of ${P(s, first.who[0]).name}, uncrowned`, [first.who[0], k], [P(s, first.who[0]).house], [...s.log.filter((x) => x.causes.includes(first.id)).slice(0, 2).map((x) => x.id), first.id, e.id], 1, `{0} ruled through {1} for ${Math.round((s.t - first.t) / 12)} years.`);
     }

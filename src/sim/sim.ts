@@ -1,5 +1,5 @@
 import { addHouse, addPerson, adult, emit, freshGenes, headOf, living, livingHouses, threadsOf } from "./realm";
-import { range } from "./rng";
+import { range, rnd } from "./rng";
 import { crown, say } from "./acts";
 import { direct, tickProphecy } from "./director";
 import { sift } from "./sifter";
@@ -27,7 +27,8 @@ export function createRealm(seed: number): Realm {
     log: [], reigns: [], heard: 0, sagas: [], pulse: [], rel: {}, wrongs: {}, monarch: null, law: "eldest", chosenHeir: null,
     director: { tension: 2, phase: "calm", phaseStart: 0, until: 14, used: {}, tired: {}, picks: [] }, lastPlague: -100, said: {},
   };
-  s.name = realmName(s);
+  s.name = realmName(seed);
+  rnd(s); // names used to be drawn here, and every seed since depends on it
   s.startYear = 900 + Math.floor(range(s, 0, 30)) * 10;
   s.law = range(s, 0, 1) < 0.55 ? "sons" : "eldest";
 
@@ -109,4 +110,8 @@ export function step(s: Realm): Happening[] {
   return s.log.slice(from);
 }
 
-export const fork = (s: Realm): Realm => structuredClone(s);
+/** A copy that can go its own way. What has already happened is never written to again, so the record itself is shared: it is half of everything. */
+export function fork(s: Realm): Realm {
+  const { log, ...rest } = s;
+  return { ...structuredClone(rest), log: log.slice() };
+}

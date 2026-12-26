@@ -21,7 +21,6 @@ export const H = (s: Realm, id: Id) => s.houses[id];
 export const alive = (p: Person) => p.died === null;
 export const ageOf = (s: Realm, p: Person) => ((p.died ?? s.t) - p.born) / 12;
 export const adult = (s: Realm, p: Person) => ageOf(s, p) >= 18;
-export const living = (s: Realm) => s.people.filter(alive);
 export const unionOf = (s: Realm, p: Person): Union | null => {
   const u = p.union === null ? null : s.unions[p.union];
   return u && u.end === null ? u : null;
@@ -30,8 +29,37 @@ export const spouseOf = (s: Realm, p: Person): Person | null => {
   const u = unionOf(s, p);
   return u ? P(s, u.a === p.id ? u.b : u.a) : null;
 };
-export const childrenOf = (s: Realm, id: Id) => s.people.filter((p) => p.father === id || p.mother === id);
-export const membersOf = (s: Realm, h: Id) => s.people.filter((p) => alive(p) && p.house === h);
+/** Everybody's children, looked up all the time and changed hardly ever. Kept beside the realm rather than in it, and never saved. */
+interface Broods { upTo: number; alive: Person[] | null; near: Set<Id>[]; kids: Person[][]; sorted: Partial<Record<Realm["law"], Person[][]>> }
+const NONE: Person[] = [], broods = new WeakMap<Realm, Broods>();
+function broodsOf(s: Realm): Broods {
+  let b = broods.get(s);
+  if (!b) broods.set(s, (b = { upTo: 0, alive: null, near: [], kids: [], sorted: {} }));
+  for (; b.upTo < s.people.length; b.upTo++) {
+    b.alive = null;
+    const p = s.people[b.upTo];
+    if (p) for (const q of p.father === p.mother ? [p.father] : [p.father, p.mother]) if (q !== null) { (b.kids[q] ??= []).push(p); for (const x of Object.values(b.sorted)) delete x[q]; }
+  }
+  return b;
+}
+/** Somebody has died, or turns out not to have. */
+export const counted = (s: Realm) => { const b = broods.get(s); if (b) b.alive = null; };
+/** Not to be changed by whoever asks. */
+export const theLiving = (s: Realm): readonly Person[] => { const b = broodsOf(s); return (b.alive ??= s.people.filter(alive)); };
+export const living = (s: Realm): Person[] => theLiving(s).slice();
+/** Somebody turns out to have had other parents all along. */
+export const reparented = (s: Realm) => { broods.delete(s); };
+export const childrenOf = (s: Realm, id: Id): Person[] => broodsOf(s).kids[id]?.slice() ?? [];
+/** The same, in the order they would inherit. Not to be changed by whoever asks. */
+export function ordered(s: Realm, id: Id): readonly Person[] {
+  const b = broodsOf(s), sorted = (b.sorted[s.law] ??= []), known = sorted[id] ?? (b.kids[id] ? undefined : NONE);
+  if (known) return known;
+  const kids = b.kids[id].slice().sort((a, b) => a.born - b.born);
+  if (s.law === "sons") kids.sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === "m" ? -1 : 1));
+  if (s.law === "youngest") kids.reverse();
+  return (sorted[id] = kids);
+}
+export const membersOf = (s: Realm, h: Id) => theLiving(s).filter((p) => p.house === h);
 export const headOf = (s: Realm, h: Id): Person | null => {
   const king = s.monarch !== null ? s.people[s.monarch] : null;
   if (king && king.house === h) return king;
@@ -72,11 +100,20 @@ export function ancestors(s: Realm, id: Id, depth: number, out = new Map<Id, num
   for (const q of [p.father, p.mother, p.trueFather, p.trueMother, p.raised?.father ?? null, p.raised?.mother ?? null]) if (q !== null) ancestors(s, q, depth, out, d + 1);
   return out;
 }
+/** Whether any of them is on a list. The same search, but it can stop as soon as it knows. */
+export function descends(s: Realm, id: Id, depth: number, from: ReadonlySet<Id>, seen = new Set<Id>(), d = 0): boolean {
+  if (d > depth || seen.has(id)) return false;
+  if (from.has(id)) return true;
+  seen.add(id);
+  const p = P(s, id);
+  for (const q of [p.father, p.mother, p.trueFather, p.trueMother, p.raised?.father ?? null, p.raised?.mother ?? null]) if (q !== null && descends(s, q, depth, from, seen, d + 1)) return true;
+  return false;
+}
 /** Share a grandparent, by blood or by paperwork. Second cousins are fair game, as they always were. */
 export function related(s: Realm, a: Id, b: Id): boolean {
   if (P(s, a).birthHouse === P(s, b).birthHouse) return true;
-  const x = ancestors(s, a, 2);
-  for (const k of ancestors(s, b, 2).keys()) if (x.has(k)) return true;
+  const { near } = broodsOf(s), kin = (id: Id) => (near[id] ??= new Set(ancestors(s, id, 2).keys())), x = kin(a);
+  for (const k of kin(b)) if (x.has(k)) return true;
   return false;
 }
 export const isParent = (p: Person, c: Person) => c.father === p.id || c.mother === p.id;
@@ -118,6 +155,8 @@ export const compat = (a: Person, b: Person) =>
 export const fond = (s: Realm, a: Person, b: Person) => opinion(s, a, b) / 100;
 /** Has anything like this been logged in the last so many months? */
 export const since = (s: Realm, months: number, f: (e: Happening) => boolean) => { for (let i = s.log.length - 1; i >= 0 && s.t - s.log[i].t < months; i--) if (f(s.log[i])) return true; return false; };
+/** The last thing to happen that fits, looking from now backwards. */
+export function lastOf(s: Realm, f: (e: Happening) => unknown): Happening | undefined { for (let i = s.log.length - 1; i >= 0; i--) if (f(s.log[i])) return s.log[i]; return undefined; }
 /** The same, for one type of event. */
 export const recently = (s: Realm) => (type: EventType, months: number, f: (e: Happening) => boolean = () => true) => since(s, months, (e) => e.type === type && f(e));
 
@@ -237,7 +276,7 @@ export function unlike(s: Realm, p: Person): number {
 export const chest = (s: Realm, id: Id) => s.hand?.gifts[id] ?? 0;
 
 /** The purse that started it, for anything that would not have happened without one. */
-export const coinOf = (s: Realm, id: Id) => (chest(s, id) ? s.log.filter((e) => e.type === "coin" && e.who[0] === id).pop()?.id : undefined);
+export const coinOf = (s: Realm, id: Id) => (chest(s, id) ? lastOf(s, (e) => e.type === "coin" && e.who[0] === id)?.id : undefined);
 
 // ---- the record ----------------------------------------------------------
 

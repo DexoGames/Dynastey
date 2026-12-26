@@ -36,6 +36,8 @@ function useCanvas(size: number, h: number, key: string, draw: (c: CanvasRenderi
     draw(c);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size, h, key]);
+  // Hundreds of these come and go, and browsers are slow to let go of the memory.
+  useEffect(() => { const el = ref.current; return () => { if (el) el.width = 0; }; }, []);
   return ref;
 }
 

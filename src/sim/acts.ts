@@ -1,6 +1,6 @@
 import {
   addBond, addThread, adult, ageOf, alive, bond, chest, childrenOf, closeKin, dropThread, emit, H, headOf, isParent,
-  living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unionOf,
+  living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unionOf, counted,
 } from "./realm";
 import { chance, clamp, hash, pick, range } from "./rng";
 import { lineOfSuccession } from "./succession";
@@ -65,6 +65,7 @@ export function kill(s: Realm, p: Person, how: DeathHow, o: KillOpts = {}): Happ
   const wasHead = headOf(s, p.house)?.id === p.id;
   const heat = o.heat ?? Math.min(10, 2 + st * 4 + p.fame * 0.25 + (killer ? 1.5 : 0) + (wasMonarch ? 1.5 : 0));
   p.died = s.t;
+  counted(s);
   p.how = how;
   if (killer) {
     p.killer = killer.id;

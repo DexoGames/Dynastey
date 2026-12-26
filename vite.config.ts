@@ -19,4 +19,16 @@ function injectCspOnBuild(): Plugin {
   };
 }
 
-export default defineConfig({ base: "/", plugins: [react(), injectCspOnBuild()] });
+/** Everybody needs the account module, but the page only finds out once everything else is running. */
+function fetchAccountEarly(): Plugin {
+  return {
+    name: "fetch-account-early",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler: (_, { bundle }) => Object.values(bundle ?? {}).filter((x) => x.type === "chunk" && x.name === "dexo-account").map((x) => ({ tag: "link", attrs: { rel: "modulepreload", crossorigin: true, href: `/${x.fileName}` }, injectTo: "head" as const })),
+    },
+  };
+}
+
+export default defineConfig({ base: "/", plugins: [react(), injectCspOnBuild(), fetchAccountEarly()] });

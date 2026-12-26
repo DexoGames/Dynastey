@@ -1,4 +1,4 @@
-import { addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, H, headOf, isParent, living, opinion, P, spouseOf, threadsOf, unionOf } from "./realm";
+import { addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, H, headOf, isParent, living, opinion, P, spouseOf, threadsOf, unionOf, lastOf } from "./realm";
 import { chance, clamp } from "./rng";
 import { say, sentence } from "./acts";
 import { aimOf, want } from "./aims";
@@ -57,7 +57,7 @@ export function tickSway(s: Realm) {
     if (alive(q) && alive(o) && k?.id === o.id && q.id !== k.id && q.standing === "free") continue;
     dropThread(s, t);
     if (!t.shown || !alive(q) || !k || q.id === k.id) continue;
-    const last = s.log.filter((e) => e.type === "coronation" && e.who[0] === k.id).pop()?.id;
+    const last = lastOf(s, (e) => e.type === "coronation" && e.who[0] === k.id)?.id;
     // A new reign goes through the old one's drawers.
     if (t.known && adult(s, k) && o.id !== k.id && opinion(s, k, q) < 5 && q.standing === "free") {
       const e = emit(s, "reckon", { who: [k, q, o], houses: [q.house], causes: [t.cause, last], heat: 5.6, text: say(s, ["{0} has read what {1} signed in {2}'s name.", "{0} knows who really ruled for {2}, and sends for {1}."]) });

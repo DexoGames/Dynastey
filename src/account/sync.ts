@@ -1,4 +1,4 @@
-import { cover, covers, discard, fetchGame, heeded, mark, note, onStore, others, readFor, receive, type Cover, type Game } from "../shelf";
+import { cover, covers, discard, fetchGame, heeded, mark, note, onStore, others, readFor, receive, retitle, type Cover, type Game } from "../shelf";
 import type { Player } from "../player";
 import { follow as keepScore } from "./stats";
 import { loadAccount } from "./useAccount";
@@ -139,7 +139,7 @@ export async function bring(id: number): Promise<Game | null> {
   try {
     const s = await account.rpc<string | null>("load_realm", { realm_id: id });
     if (!s) return null;
-    const g = await unzip<Game>(s);
+    const g = retitle(await unzip<Game>(s), c);
     await receive({ ...cover(g, c.at), owner: me, up: g.realm.t, fav: c.fav }, g);
     return g;
   } catch { return null; }

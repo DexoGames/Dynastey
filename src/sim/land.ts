@@ -118,15 +118,20 @@ export function settleIn(s: Realm, shares: [Id, number][]) {
 export const r$ = (r: Region) => `[r${r.id}|${r.name}]`;
 export const holdings = (s: Realm, h: Id) => s.regions.filter((r) => r.holder === h);
 export const seatOf = (s: Realm, h: Id): Region | null => holdings(s, h).sort((a, b) => Number(b.id === s.capital) - Number(a.id === s.capital) || Number(b.heart === h) - Number(a.heart === h) || a.since - b.since || b.wealth - a.wealth)[0] ?? null;
+/** How far it is from each region to the others. Holders change, but the map never does. */
+const roads = new WeakMap<Region, number[]>();
 export function hops(s: Realm, a: Region, b: Region): number {
-  const seen = new Set([a.id]);
-  let level = [a.id];
-  for (let d = 0; level.length; d++) {
-    if (level.includes(b.id)) return d;
-    level = [...new Set(level.flatMap((x) => s.regions[x].near))].filter((x) => !seen.has(x));
-    for (const x of level) seen.add(x);
+  let far = roads.get(a);
+  if (!far) {
+    roads.set(a, (far = []));
+    far[a.id] = 0;
+    for (let level = [a.id]; level.length;) {
+      const next: Id[] = [];
+      for (const x of level) for (const y of s.regions[x].near) if (far[y] === undefined) { far[y] = far[x] + 1; next.push(y); }
+      level = next;
+    }
   }
-  return 9;
+  return far[b.id] ?? 9;
 }
 /** What a house can put in the field, going by its land alone. */
 export function might(s: Realm, h: Id): number {

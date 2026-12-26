@@ -1,5 +1,6 @@
 import {
   addBond, addPerson, addThread, adult, ageOf, alive, ancestors, chest, bond, dropThread, emit, headOf, houseRel, living, livingHouses, opinion, P, ref, related, spouseOf, threadsOf,
+  childrenOf,
 } from "./realm";
 import { chance, clamp, pick, range } from "./rng";
 import { expect, stray, tickBlood, tickPregnancy, unmask, courting } from "./blood";
@@ -53,7 +54,7 @@ export function tickLife(s: Realm) {
     const age = ageOf(s, m);
     if (age > 44 || a.standing !== "free" || b.standing !== "free") continue;
     if (threadsOf(s, "pregnancy").some((t) => t.mother === m.id)) continue;
-    const kids = s.people.filter((q) => q.mother === m.id);
+    const kids = childrenOf(s, m.id).filter((q) => q.mother === m.id);
     if (kids.length && s.t - kids[kids.length - 1].born < 14) continue;
     const need = [3, 2.2, 1.1, 0.3][kids.length] ?? 0.05;
     // A monarch without an heir hears about it at breakfast.

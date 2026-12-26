@@ -1,5 +1,5 @@
 import {
-  addBond, adult, ageOf, alive, bond, chest, coinOf, childrenOf, closeKin, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unlike, unionOf, recently, ref
+  addBond, adult, ageOf, alive, bond, chest, coinOf, childrenOf, closeKin, emit, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, siblings, spouseOf, threadsOf, unlike, unionOf, recently, ref, lastOf,
 } from "./realm";
 import { chance, clamp, int, range } from "./rng";
 import { canMarry, kill, marry, say, stake } from "./acts";
@@ -89,7 +89,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     const z = adults.filter((q) => q.id !== c.id && !isParent(q, c) && !siblings(q, c) && q.id !== spouseOf(s, c)?.id)
       .map((q) => ({ q, v: q.drives.guile * 0.35 - opinion(s, q, c) / 260 + odd * 0.4 + (1 - q.honour) * 0.15 + (line.includes(q.id) ? 0.12 : 0) })).sort((a, b) => b.v - a.v)[0];
     if (!z || (odd < 0.2 && opinion(s, z.q, c) > -12)) continue;
-    const mother = P(s, c.mother), hint = s.log.filter((e) => (e.type === "affair" || e.type === "exposed") && e.who.includes(mother.id)).pop()?.id;
+    const mother = P(s, c.mother), hint = lastOf(s, (e) => (e.type === "affair" || e.type === "exposed") && e.who.includes(mother.id))?.id;
     add("rumour", [z.q, c, mother], z.v - 0.26, 5, [hint, g(z.q, c)?.cause], () => {
       c.doubt = clamp(c.doubt + 0.24 + odd * 0.3);
       const e = emit(s, "rumour", { who: [z.q, c, mother], houses: [c.house], causes: [hint, g(z.q, c)?.cause], heat: 5, text: say(s, odd > 0.3 ? ["{0} points out that {1} looks nothing like {his1} father.", "{0} stands under the old king's portrait and asks where {1} got that nose."] : ["{0} says {1} is another man's child. There is no proof.", "{0} spreads a story about {2} and a musician.", "{0} asks why {1} has nobody's chin.", "Somebody is saying {1} is a bastard. It is {0}."]) });
@@ -109,7 +109,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
     const pair = pool(h.id).flatMap((a) => pool(k.id).filter((b) => a.sex !== b.sex && Math.abs(ageOf(s, a) - ageOf(s, b)) < 8 && !related(s, a.id, b.id)).map((b) => [a, b] as const))[0];
     if (!pair) continue;
     const rel = houseRel(s, h.id, k.id), peace = rel < -0.3;
-    const last = peace ? s.log.filter((e) => e.houses.includes(h.id) && e.houses.includes(k.id) && e.heat > 4).pop()?.id : undefined;
+    const last = peace ? lastOf(s, (e) => e.houses.includes(h.id) && e.houses.includes(k.id) && e.heat > 4)?.id : undefined;
     add("betrothal", [...pair], 0.3 + (peace ? 0.18 : 0.1 + rel * 0.15) + Math.max(stake(s, pair[0].id, line), stake(s, pair[1].id, line)) * 0.2 + (X.drives.ambition + Y.drives.ambition) * 0.08, 4, [last], () =>
       betroth(s, pair[0], pair[1], [last ?? null], peace ? "{h0} and {h1} will make peace with a wedding: {0} and {1}." : undefined));
   }
@@ -150,7 +150,7 @@ export function intrigues(s: Realm, add: Add, line: Id[]) {
       if (!adult(s, p) || crownOver(s, p.house) || p.standing === "jail" || since("claim", 60, (e) => e.who[0] === p.id)) continue;
       const word = sworn(s, p.id, king.id);
       add("claim", [p, king], p.drives.ambition * 0.75 + c.str * 0.62 + grudgeStr(s, p.id, king.id) * 0.2 - opinion(s, p, king) / 300 - (word ? p.honour * 0.3 : 0) - (held(s, p, king.house) ? 0.2 : 0) - (boy ? 0.36 : 0.5) - (rightOf(s, king.house) - 0.35) * 0.45 - s.weary * 0.15 + Math.min(0.4, chest(s, p.id) * 0.005), 5.8 + (boy ? 0.5 : 0),
-        [g(p, king)?.cause, s.log.filter((e) => e.type === "coronation" && e.who[0] === king.id).pop()?.id], () => press(s, p, king, c, null, [coinOf(s, p.id), g(p, king)?.cause, s.log.filter((e) => e.type === "coronation" && e.who[0] === king.id).pop()?.id]));
+        [g(p, king)?.cause, lastOf(s, (e) => e.type === "coronation" && e.who[0] === king.id)?.id], () => press(s, p, king, c, null, [coinOf(s, p.id), g(p, king)?.cause, lastOf(s, (e) => e.type === "coronation" && e.who[0] === king.id)?.id]));
     }
     // Some would rather own a monarch than be one.
     for (const y of lordsOf(s, king.house)) {

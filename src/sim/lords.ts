@@ -1,4 +1,4 @@
-import { addBond, addThread, adult, alive, bond, dropThread, emit, H, headOf, houseRel, isParent, livingHouses, opinion, P, shiftRel, threadsOf, since, relKey } from "./realm";
+import { addBond, addThread, adult, alive, bond, dropThread, emit, H, headOf, houseRel, isParent, livingHouses, opinion, P, shiftRel, threadsOf, since, relKey, lastOf } from "./realm";
 import { chance, clamp } from "./rng";
 import { say } from "./acts";
 import { authority, crownOver, holdings, hops, r$, seatOf } from "./land";
@@ -107,7 +107,7 @@ export function tickLords(s: Realm) {
     const p = headOf(s, h.id), was = p?.rank;
     dub(s, h.id);
     if (p && h.id !== (s.monarch !== null ? P(s, s.monarch).house : -1) && !p.rival && was === "lord" && p.rank === "duke")
-      emit(s, "duke", { who: [p], houses: [h], causes: [s.log.filter((e) => e.land?.some((l) => l.to === h.id)).pop()?.id], heat: 3.2, text: say(s, [`{h0} holds ${holdings(s, h.id).length} regions now. {0} orders new stationery.`, `{0} has enough land to be called that now, and insists on it.`, "That makes a duchy. {0} has done the sums.", "{0} has every gate repainted, with a bigger coronet.", "The neighbours start bowing lower to {0}, just in case."]) });
+      emit(s, "duke", { who: [p], houses: [h], causes: [lastOf(s, (e) => e.land?.some((l) => l.to === h.id))?.id], heat: 3.2, text: say(s, [`{h0} holds ${holdings(s, h.id).length} regions now. {0} orders new stationery.`, `{0} has enough land to be called that now, and insists on it.`, "That makes a duchy. {0} has done the sums.", "{0} has every gate repainted, with a bigger coronet.", "The neighbours start bowing lower to {0}, just in case."]) });
   }
   for (const p of s.people) if (p.rank && p.died === null && headOf(s, p.house)?.id !== p.id) delete p.rank;
   const royal = s.monarch !== null ? P(s, s.monarch).house : null;

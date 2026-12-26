@@ -1,4 +1,4 @@
-import { pick, rnd } from "./rng";
+import { hash, pick, rnd } from "./rng";
 import type { Realm, Sex } from "./types";
 
 // Each house draws from one tongue, so a name alone hints at a bloodline. Short, easy to say,
@@ -37,11 +37,37 @@ const HOUSES = [
   "Penrose", "Redfern", "Swann", "Tallow", "Underhill", "Whitlock", "Nettle", "Ironside", "Jessop", "Foxley",
   "Bellamy", "Cutler", "Grimble", "Orrery", "Hobday", "Dunmore", "Thistle", "Holloway", "Oakes", "Pettigrew",
 ];
-const REALMS = ["Estmere", "Wendland", "Harrowmark", "Oldmoor", "Brennick", "Lorne Vale", "Tamsey", "Cinderholt", "Averland", "Skerrow"];
+/** All there used to be. Realms saved back then are given a new one when they come off the shelf. */
+const OLD_REALMS = ["Estmere", "Wendland", "Harrowmark", "Oldmoor", "Brennick", "Lorne Vale", "Tamsey", "Cinderholt", "Averland", "Skerrow"];
+/** No two alike in sound or shape, so a shelf of them can be told apart. */
+export const REALMS = [
+  "Abberlyn", "Amberlough", "Arkovia", "Ashkettle", "Aurelune", "Bastravia", "Bellwether", "Brindle Hills", "Bryndis", "Caldervale",
+  "Candlemarch", "Corvenna", "Crowsfoot", "Dovrenia", "Dragomere", "Drumlin", "Dusk Harbour", "Eastering", "Eisenmark", "Elderwick",
+  "Emberlund", "Fallowdeep", "Farthing Isles", "Fenwyn", "Florinelle", "Gildermoor", "Glimmerfen", "Gossamer Coast", "Grauberg", "Halcyon",
+  "Hartsong", "Hollin", "Hvitland", "Illyrande", "Inkwell", "Iskarra", "Ivorhold", "Jackdaw Isles", "Jorvania", "Juniper Reach",
+  "Karolinde", "Kestovia", "Koravy", "Lanternhead", "Larkspur", "Lindisholm", "Lumarre", "Maravel", "Mistlethorn", "Montjoie",
+  "Moonrake", "Nachtwald", "Nightingale", "Nine Rivers", "Norrovia", "Old Saltire", "Orlaith", "Osterwyn", "Oxlip Vale", "Palisande",
+  "Pellucine", "Pomerelle", "Puddingstone", "Quesnay", "Quillon", "Quince Hollow", "Rimewater", "Rookhaven", "Rosmarin", "Roskelde",
+  "Sable Shore", "Saltmarch", "Sarabande", "Sunder Isles", "Sverrland", "Tarn Hollow", "Thornish", "Tintamarre", "Tremontaine", "Ulverholt",
+  "Umberside", "Valdoro", "Velmora", "Verdigris", "Vintermark", "Westering", "Whalebone Bay", "Wintergreen", "Wyrmsey", "Yarrowdale",
+  "Yewbarrow", "Ysmark", "Zarandel", "Zephyrine",
+];
 const PLACE_A = ["Crow", "Mill", "Black", "Goose", "Wether", "Hollow", "Stag", "Long", "Kettle", "Raven", "Thorn", "Widow's ", "Pike", "Ember", "Marl", "Fools' "];
 const PLACE_B = ["ford", "moor", "bridge", "field", "wick", "marsh", "gate", "hill", "mere", "down", "cross", "end"];
 
-export const realmName = (s: Realm) => pick(s, REALMS);
+/** The same seed is always the same place, unless the shelf has one of those already. */
+export function realmName(seed: number, taken?: ReadonlySet<string>): string {
+  const at = Math.floor(hash(seed, 4141) * REALMS.length);
+  for (let i = 0; i < REALMS.length; i++) { const n = REALMS[(at + i * 37) % REALMS.length]; if (!taken?.has(n)) return n; }
+  return REALMS[at];
+}
+export const outdated = (name: string) => OLD_REALMS.includes(name);
+/** Calls a saved realm something else, everywhere it says so. Nothing that has happened in it changes. */
+export function rechristen(r: Realm, name: string) {
+  const old = r.name;
+  r.name = name;
+  for (const e of r.log) if (e.type === "founding") { if (e.title === old) e.title = name; e.text = e.text.replace(old, name); }
+}
 
 export function houseName(s: Realm): string {
   const taken = new Set(s.houses.map((h) => h.name));

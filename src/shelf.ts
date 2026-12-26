@@ -1,4 +1,5 @@
 import type { Asking } from "./player";
+import { outdated, realmName, rechristen } from "./sim/names";
 import type { Id, Realm } from "./sim/types";
 
 /**
@@ -103,15 +104,34 @@ export const mark = (id: number, fav: boolean) => change(id, (old, covers) => { 
 /** The account has heard, and this is how it left it. They may have changed their mind again since. */
 export const heeded = (id: number, asked: boolean, fav: boolean) => change(id, (old, covers) => { if (old && !!old.fav === asked) covers.put({ ...old, fav, owed: undefined }); });
 
+/** Realms from when there were only ten names get better ones, the oldest choosing first. */
+export function named(all: Cover[]): Cover[] {
+  const taken = new Set(all.map((c) => c.realm.name).filter((n) => !outdated(n))), names = new Map<number, string>();
+  for (const c of [...all].sort((a, b) => a.id - b.id)) if (outdated(c.realm.name)) { const n = realmName(c.realm.seed, taken); taken.add(n); names.set(c.id, n); }
+  return all.map((c) => (names.has(c.id) ? { ...c, realm: { ...c.realm, name: names.get(c.id)! } } : c));
+}
+/** What is on the shelf, as far as anybody has looked. */
+export let shelved: ReadonlySet<string> = new Set();
+
 /** The latest first, or nothing if this browser does not keep anything. */
 export async function covers(): Promise<Cover[] | null> {
   try {
     const all = await wait<Cover[]>((await open()).transaction("covers").objectStore("covers").getAll());
-    return all.filter(theirs).sort(latest);
+    const list = named(all.filter(theirs)).sort(latest);
+    shelved = new Set(list.map((c) => c.realm.name));
+    return list;
   } catch { return null; }
 }
 export async function fetchGame(id: number): Promise<Game | null> {
-  try { return (await wait<Game | undefined>((await open()).transaction("games").objectStore("games").get(id))) ?? null; } catch { return null; }
+  try {
+    const g = (await wait<Game | undefined>((await open()).transaction("games").objectStore("games").get(id))) ?? null;
+    return g && outdated(g.realm.name) ? retitle(g, (await covers())?.find((c) => c.id === id)) : g;
+  } catch { return null; }
+}
+/** Makes sure a realm is called what its cover says. */
+export function retitle(g: Game, c?: Cover): Game {
+  if (outdated(g.realm.name)) rechristen(g.realm, c && !outdated(c.realm.name) ? c.realm.name : realmName(g.realm.seed));
+  return g;
 }
 /** Whether a realm on this shelf is in somebody else's account. */
 export async function others(id: number): Promise<boolean> {

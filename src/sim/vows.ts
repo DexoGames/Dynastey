@@ -1,4 +1,4 @@
-import { addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, H, headOf, living, livingHouses, opinion, P, shiftRel, threadsOf } from "./realm";
+import { addBond, addThread, adult, ageOf, alive, bond, dropThread, emit, H, headOf, living, livingHouses, opinion, P, shiftRel, threadsOf, lastOf } from "./realm";
 import { chance, clamp, range } from "./rng";
 import { canMarry, kill, marry, say } from "./acts";
 import type { Happening, Id, Person, Realm, ThreadOf, Vow } from "./types";
@@ -108,7 +108,7 @@ export function tickWards(s: Realm) {
     if (c.ward === null) continue;
     const h = H(s, c.ward);
     if (h.fallen !== null || c.ward === c.house || c.id === s.monarch) { c.ward = null; continue; }
-    const why = s.log.filter((e) => e.type === "ward" && e.who[0] === c.id).pop()?.id ?? null;
+    const why = lastOf(s, (e) => e.type === "ward" && e.who[0] === c.id)?.id ?? null;
     if (s.t % 12 === c.id % 12) {
       // You cannot help growing up with people.
       const near = living(s).filter((q) => q.house === h.id && Math.abs(ageOf(s, q) - ageOf(s, c)) < 9);

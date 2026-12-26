@@ -70,7 +70,8 @@ function Done({ player, x }: { player: Player; x: Settled }) {
 /** Pick somebody, pick an amount, see what comes back. */
 export function Slip({ player, on, onClose }: { player: Player; on: Slipped; onClose: () => void }) {
   const r = player.realm, all = amounts(player.purse), gift = "to" in on;
-  const [pick, setPick] = useState<Id | null | undefined>(gift ? on.to : on.pick);
+  const [chose, setPick] = useState<Id | null | undefined>(gift ? on.to : on.pick);
+  const pick = !gift && typeof chose === "number" && !player.stands(on.q, chose) ? undefined : chose;
   const [gold, setGold] = useState(all[Math.min(1, all.length - 1)] ?? 0);
   const q = gift ? null : on.q, mine = q && betOn(r, q), st = player.stage;
   // Whoever has been picked, or everybody there is to pick from. A war has two sides whatever happens.

@@ -77,7 +77,7 @@ function doers(s: Realm, e: Happening): Id[] {
   return (DOER[e.type] ?? []).map((i) => e.who[i]).filter((x) => x !== undefined);
 }
 
-export function movers(s: Realm, n = 6): Mover[] {
+export function movers(s: Realm, n = 9): Mover[] {
   const credit = new Float64Array(s.log.length);
   const got = new Map<Id, Map<Id, number>>(), crowned = new Set<Id>(s.reigns.map((r) => r.who));
   for (const e of s.log) if (e.type === "secede") crowned.add(e.who[0]);

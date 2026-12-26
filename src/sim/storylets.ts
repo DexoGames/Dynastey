@@ -1,5 +1,5 @@
 import {
-  addBond, addHouse, addLove, addPerson, addThread, adult, ageOf, alive, bond, closeKin, compat, dropThread, emit, freshGenes, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, spouseOf, threadsOf, unionOf, yearOf, recently, ref
+  addBond, addHouse, addLove, addPerson, addThread, adult, ageOf, alive, bond, closeKin, compat, dropThread, emit, freshGenes, H, headOf, houseRel, isParent, living, livingHouses, opinion, P, related, shiftRel, spouseOf, threadsOf, unionOf, yearOf, recently, ref, counted, lastOf, since,
 } from "./realm";
 import { chance, clamp, int, pick, range } from "./rng";
 import { addSecret, apply, canMarry, crown, kill, marry, say, sentence, stake } from "./acts";
@@ -105,7 +105,7 @@ export function candidates(s: Realm): Candidate[] {
       const cold = sp ? 1 - (unionOf(s, x)?.love ?? 0.5) : 0.35;
       const y = adults.filter((q) => q.id !== x.id && q.id !== sp?.id && !related(s, q.id, x.id) && !busyLove(q) && Math.abs(ageOf(s, q) - age) < 18 && opinion(s, q, x) > 0)
         .map((q) => ({ q, v: pull(s, x, q, line) + compat(q, x) * 0.5 })).sort((a, b) => b.v - a.v)[0]?.q;
-      if (y && (sp || spouseOf(s, y) || x.sex === y.sex) && !s.log.some((e) => e.type === "affair" && s.t - e.t < 120 && e.who.includes(x.id) && e.who.includes(y.id)))
+      if (y && (sp || spouseOf(s, y) || x.sex === y.sex) && !since(s, 120, (e) => e.type === "affair" && e.who.includes(x.id) && e.who.includes(y.id)))
         add("affair", [x, y], x.drives.passion * 0.5 + cold * 0.4 - x.drives.faith * 0.25 + (allure(s, y) - 0.6) * 0.3, 4.2, [bond(s, x.id, y.id, "love")?.cause], () => {
           const e = emit(s, "affair", {
             who: [x, y], houses: [x.house, y.house], heat: 4.2, secret: true, causes: [bond(s, x.id, y.id, "love")?.cause],
@@ -343,7 +343,7 @@ export function candidates(s: Realm): Candidate[] {
         crown(s, heir, "heir", [e.id]);
       });
     for (const p of all.filter((q) => (q.standing === "jail" || q.standing === "exile") && !isParent(q, king)))
-      if (sees(s, king, p) > 5) add("pardon", [king, p], 0.1 + manners(s, king, "mercy") * 0.5, 4, [via(s, king.id)], () => { const why = s.log.filter((e) => (e.type === "jail" || e.type === "exile" || e.type === "escape") && e.who[0] === p.id || e.type === "usurp" && e.who[1] === p.id).pop(); p.standing = "free"; apply(s, king, p, "pardon", why?.id ?? -1, ""); });
+      if (sees(s, king, p) > 5) add("pardon", [king, p], 0.1 + manners(s, king, "mercy") * 0.5, 4, [via(s, king.id)], () => { const why = lastOf(s, (e) => (e.type === "jail" || e.type === "exile" || e.type === "escape") && e.who[0] === p.id || e.type === "usurp" && e.who[1] === p.id); p.standing = "free"; apply(s, king, p, "pardon", why?.id ?? -1, ""); });
   }
   if (regency) {
     const r = P(s, regency.regent), c = P(s, regency.child);
@@ -387,8 +387,9 @@ export function candidates(s: Realm): Candidate[] {
     const lateLost = () => lately("pretender", 12 * 60, () => true) ? [] : s.people.filter((q) => q.how === "vanished" && q.returned === undefined && s.t - q.died! > 80 && s.t - q.died! < 420 && ageOf(s, { ...q, died: null }) >= 18 && ageOf(s, { ...q, died: null }) < 60);
     for (const x of lateLost()) add("pretender", [x, king], 0.4, 7.6, [], () => {
       const real = chance(s, 0.4);
-      const cause = s.log.filter((e) => e.how === "vanished" && e.who[0] === x.id).pop()?.id ?? null;
+      const cause = lastOf(s, (e) => e.how === "vanished" && e.who[0] === x.id)?.id ?? null;
       x.died = null;
+      counted(s);
       x.how = undefined;
       x.killer = undefined;
       x.returned = s.t;
@@ -413,8 +414,8 @@ export function candidates(s: Realm): Candidate[] {
     });
   }
   for (const x of all.filter((q) => q.standing === "jail" && adult(s, q)))
-    add("escape", [x], x.drives.guile * 0.35 + x.drives.valour * 0.3 - 0.05, 6, [s.log.filter((e) => e.type === "jail" && e.who[0] === x.id).pop()?.id], () => {
-      const c = s.log.filter((e) => e.type === "jail" && e.who[0] === x.id).pop()?.id;
+    add("escape", [x], x.drives.guile * 0.35 + x.drives.valour * 0.3 - 0.05, 6, [lastOf(s, (e) => e.type === "jail" && e.who[0] === x.id)?.id], () => {
+      const c = lastOf(s, (e) => e.type === "jail" && e.who[0] === x.id)?.id;
       if (chance(s, 0.2)) kill(s, x, "fall", { causes: [c], text: "{0} climbs out of the tower on a rope of sheets. It is one sheet short.", heat: 6.5 });
       else {
         x.standing = "exile";
@@ -448,7 +449,7 @@ export function candidates(s: Realm): Candidate[] {
       const xs = adults.filter((p) => p.house === h.id && single(p) && ageOf(s, p) < 45), ys = adults.filter((p) => p.house === g.id && single(p) && ageOf(s, p) < 45);
       const x = xs[0], y = ys.find((q) => x && q.sex !== x.sex && canMarry(s, x, q));
       if (x && y && !busyLove(x) && !busyLove(y)) {
-        const last = s.log.filter((e) => e.houses.includes(h.id) && e.houses.includes(g.id) && e.heat > 4).pop()?.id;
+        const last = lastOf(s, (e) => e.houses.includes(h.id) && e.houses.includes(g.id) && e.heat > 4)?.id;
         add("courtship", [x, y], 0.6, 4, [last], () => {
           const e = emit(s, "courtship", { who: [x, y], houses: [h, g], causes: [last], heat: 4, text: "{h0} and {h1} want peace. {0} and {1} are introduced." });
           addThread(s, { kind: "courtship", target: y.id, suitors: [{ who: x.id, score: 0.25 }], motive: "peace", cause: e.id });

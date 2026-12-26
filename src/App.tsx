@@ -92,7 +92,10 @@ export function App({ player }: { player: Player }) {
   }, [player, pick, leaf]);
   const see = useCallback((e: Happening) => { const w = e.who.find((id) => player.stage?.layout?.spots.has(id)); player.stage?.gotoMonth(e.t, w); }, [player]);
   const write = useCallback((w: Word | true | null) => { setDesk(w); setSlip(null); player.hold(w !== null); }, [player]);
-  const stake = useCallback((x: Slipped | null) => { setSlip(x); setDesk(null); player.hold(x !== null); }, [player]);
+  const stake = useCallback((x: Slipped | null) => { setSlip(x); setDesk(null); player.hold(x !== null, x && "q" in x ? x.q : null); }, [player]);
+  // The war can end, or the king can die, while somebody is still making up their mind.
+  const lost = !!slip && "q" in slip && player.over(slip.q);
+  useEffect(() => { if (lost) stake(null); }, [lost, stake]);
   const follow = useCallback((id: Id | null) => {
     setTail(id);
     if (player.stage) { player.stage.tail = id; player.stage.follow(); }
@@ -123,6 +126,9 @@ export function App({ player }: { player: Player }) {
   }, [player, fresh, pick, write, stake, shelf, leaf]);
 
   useEffect(() => { if (stage) stage.docked = picked !== null || house !== null; }, [stage, picked, house]);
+
+  const covered = library || player.done && !tree;
+  useEffect(() => stage?.hide(covered), [stage, covered]);
 
   const r = player.realm, holder = stage?.crown.holder ?? r.monarch;
   const col = holder !== null ? HOUSE_COLOURS[H(r, P(r, holder).house).color] : null;

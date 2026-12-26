@@ -1,15 +1,8 @@
-import { alive, ancestors, childrenOf, P } from "./realm";
+import { alive, descends, ordered, P } from "./realm";
 import type { Id, Person, Realm } from "./types";
 
 const fit = (p: Person) =>
   alive(p) && !p.rival && !p.disinherited && !p.bastard && p.standing !== "cloister" && p.standing !== "exile";
-
-export function ordered(s: Realm, id: Id): Person[] {
-  const kids = childrenOf(s, id).sort((a, b) => a.born - b.born);
-  if (s.law === "sons") kids.sort((a, b) => (a.sex === b.sex ? a.born - b.born : a.sex === "m" ? -1 : 1));
-  if (s.law === "youngest") kids.reverse();
-  return kids;
-}
 
 /**
  * The line of succession: the monarch's descendants first, then outward through
@@ -45,7 +38,7 @@ export function lineOfSuccession(s: Realm, from: Id | null = s.monarch, limit = 
       const p = P(s, id);
       for (const q of p.raised ? [p.raised.father, p.raised.mother] : [p.father, p.mother]) {
         if (q === null || up.includes(q)) continue;
-        const royal = P(s, q).birthHouse === house || [...ancestors(s, q, 6).keys()].some((a) => crowned.has(a));
+        const royal = P(s, q).birthHouse === house || descends(s, q, 6, crowned);
         if (royal) up.push(q);
       }
     }

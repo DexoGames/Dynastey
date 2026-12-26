@@ -1,10 +1,9 @@
-import { addBond, addHouse, adult, ageOf, alive, childrenOf, DRIVES, emit, H, headOf, isParent, membersOf, opinion, P, shiftRel, siblings, spouseOf, unionOf } from "./realm";
+import { addBond, addHouse, adult, ageOf, alive, childrenOf, DRIVES, emit, H, headOf, isParent, membersOf, opinion, ordered, P, shiftRel, siblings, spouseOf, theLiving, unionOf, since } from "./realm";
 import { clamp } from "./rng";
 import { likeness } from "./shields";
 import { say } from "./acts";
 import { holdings, inheritLand, r$, seatOf, splitLand, take } from "./land";
 import { dub, inheritFeuds, otherSide } from "./lords";
-import { ordered } from "./succession";
 import type { Happening, Id, Person, Realm, Region } from "./types";
 
 /**
@@ -37,7 +36,9 @@ function nearest(s: Realm, from: Id, ok: (p: Person) => boolean): Person | null 
 export function heirOf(s: Realm, h: Id): Person | null {
   const head = headOf(s, h);
   if (!head) return null;
-  return nearest(s, head.id, (p) => alive(p) && p.house === h && p.id !== head.id && p.standing !== "cloister");
+  const ok = (p: Person) => alive(p) && p.house === h && p.id !== head.id && p.standing !== "cloister";
+  // No use searching the whole family tree for somebody who is not there.
+  return theLiving(s).some(ok) ? nearest(s, head.id, ok) : null;
 }
 const leads = (s: Realm, p: Person) => headOf(s, p.house)?.id === p.id;
 export const leadsOrWill = (s: Realm, p: Person) => leads(s, p) || heirOf(s, p.house)?.id === p.id;
@@ -143,7 +144,7 @@ export const passedOver = (x: Person, over: Person) => siblings(x, over) && x.fa
  * whoever leads them, or has a family and nothing to inherit. And there has to be land in it.
  * Whoever stands to inherit has every reason to stay, and no family splits twice in a generation.
  */
-const settled = (s: Realm, h: Id, years: number) => !s.log.some((e) => e.type === "cadet" && e.houses[1] === h && s.t - e.t < years * 12);
+const settled = (s: Realm, h: Id, years: number) => !since(s, years * 12, (e) => e.type === "cadet" && e.houses[1] === h);
 /** Whether somebody would walk out on the head of their house, and how much they want to. */
 export function wouldSplit(s: Realm, x: Person, over: Person, line: Id[], hurt: number): number {
   const slighted = passedOver(x, over);

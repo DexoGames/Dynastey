@@ -1,5 +1,6 @@
 import {
   addBond, addPerson, addThread, adult, ageOf, alive, bond, childrenOf, dropThread, emit, H, headOf, living, P, related, siblings, spouseOf, threadsOf, unionOf, unlike, fond, since,
+  reparented, lastOf,
 } from "./realm";
 import { chance, clamp, range } from "./rng";
 import { addSecret, canMarry, kill, marry, say, stake } from "./acts";
@@ -209,7 +210,7 @@ function farewell(s: Realm) {
     const c = P(s, x.subject), f = x.other !== null ? P(s, x.other) : null, m = P(s, c.trueMother ?? c.mother!);
     x.open = false;
     if (c.standing === "away" || ageOf(s, c) < 3) continue;
-    const q = f && alive(f) && x.known.includes(f.id) && f.standing === "free" ? f : alive(m) && m.standing === "free" ? m : null, last = s.log.filter((e) => e.how && e.who[0] === c.id).pop();
+    const q = f && alive(f) && x.known.includes(f.id) && f.standing === "free" ? f : alive(m) && m.standing === "free" ? m : null, last = lastOf(s, (e) => e.how && e.who[0] === c.id);
     if (!q || !f || x.told) continue;
     x.told = true;
     emit(s, "hint", { who: [q, c, ...(q === m ? [f] : [])], houses: [c.house], causes: [x.event, last?.id], heat: 4.2, secret: true, text: q === f ? say(s, ["{0} weeps for {1} longer than a friend would. {1} was his child.", "{0} pays for {1}'s tomb. He was {his1} father, and never said."]) : say(s, ["{0} buries {1}, and writes to {2}. It was his child too.", "{0} tells {2} at the graveside that {1} was his."]) });
@@ -240,6 +241,7 @@ export function unmask(s: Realm, x: Secret, e: Happening, by: Person) {
   if (c.trueFather !== null) c.father = c.trueFather;
   if (c.trueMother !== null) c.mother = c.trueMother;
   c.trueFather = c.trueMother = null;
+  reparented(s);
   if (c.id === s.monarch) scandal(s, c, e.id);
   else c.bastard = !s.unions.some((u) => u.endHow !== "annulled" && ((u.a === c.father && u.b === c.mother) || (u.b === c.father && u.a === c.mother)));
   if (dad && alive(dad) && !x.known.includes(dad.id)) {

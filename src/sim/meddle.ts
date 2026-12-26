@@ -1,4 +1,4 @@
-import { addBond, adult, alive, bond, closeKin, emit, H, headOf, houseRel, living, opinion, P, spouseOf, threadsOf, ref } from "./realm";
+import { addBond, adult, alive, bond, closeKin, emit, H, headOf, houseRel, living, opinion, P, spouseOf, threadsOf, ref, lastOf } from "./realm";
 import { chance, clamp } from "./rng";
 import { say, sentence } from "./acts";
 import { aimOf, want } from "./aims";
@@ -311,7 +311,7 @@ export function tickHand(s: Realm, from: number) {
       if (gone || caught) delete h.letters[held];
       if (caught) {
         h.heat = clamp(h.heat + 0.22 + n * 0.08);
-        const f = emit(s, "found", { who: [king, P(s, held)], causes: [e.id, s.log.filter((q) => q.type === "raven" && q.who[0] === held).pop()?.id], heat: 5, text: say(s, ["{0}'s men find a letter in {1}'s room. Nobody knows the hand.", "There is a black feather in {1}'s room, and a letter. {0} reads it twice."]) });
+        const f = emit(s, "found", { who: [king, P(s, held)], causes: [e.id, lastOf(s, (q) => q.type === "raven" && q.who[0] === held)?.id], heat: 5, text: say(s, ["{0}'s men find a letter in {1}'s room. Nobody knows the hand.", "There is a black feather in {1}'s room, and a letter. {0} reads it twice."]) });
         hunt(s, h, king, f.id);
       }
     }

@@ -1,4 +1,4 @@
-import { H, P, titled } from "./realm";
+import { H, P, titled, lastOf } from "./realm";
 import type { EventType, Happening, Id, Person, Realm } from "./types";
 
 /**
@@ -109,7 +109,7 @@ function storyOf(s: Realm, h: Id, foes: { foe: Id; long: number }[]): string {
 
   // ---- what became of it
   if (gone) {
-    const e = s.log.filter((x) => x.t === house.fallen && x.houses.includes(h) && ["extinct", "unite", "inherit", "coronation"].includes(x.type)).pop(), to = house.joined;
+    const e = lastOf(s, (x) => x.t === house.fallen && x.houses.includes(h) && ["extinct", "unite", "inherit", "coronation"].includes(x.type)), to = house.joined;
     if (to === null) out.push(e?.type === "extinct" ? `Died out with ${p$(P(s, e.who[0]))}` : "Died out");
     else if (e?.type === "inherit") out.push(`${p$(P(s, e.who[1]))} was the last of them, and ${h$(s, to)} got what was left`);
     else if (e?.type === "coronation") out.push(`Became part of ${h$(s, to)} when ${p$(P(s, e.who[0]))} was crowned`);
