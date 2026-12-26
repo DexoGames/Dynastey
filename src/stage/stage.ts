@@ -2,6 +2,7 @@ import { hash, clamp } from "../sim/rng";
 import { ageOf, alive, called, H, headOf, livingHouses, P, threadsOf } from "../sim/realm";
 import { lineOfSuccession } from "../sim/succession";
 import type { Happening, Id, Person, Realm, Thread } from "../sim/types";
+import { computePedigree } from "./pedigree";
 import { computeLayout, knotX, PX_YEAR, weigh, yearY, type Branch, type Couple, type Layout } from "./layout";
 import { easeInOut, Fx } from "./fx";
 import { DEATH_ICON, type IconName } from "./icons";
@@ -86,8 +87,8 @@ export class Stage {
   private parents = new Map<Id, string>();
   /** Whoever is being written about, or bet on. The rest of the tree steps back, and the camera finds them, unless the viewer would rather look elsewhere. */
   private topic: { ids: Id[]; covered: number; lead: boolean; back: { x: number; y: number; z: number } | null; on: boolean; k: number } = { ids: [], covered: 0, lead: false, back: null, on: false, k: 0 };
-  /** Looking back once it is over: everybody there ever was, or only one person's family. */
-  album: { who: Id | null; only: Set<Id> } | null = null;
+  /** Looking back once it is over: everybody there ever was, or one person's own tree. */
+  album: { who: Id | null } | null = null;
   mood = { dark: 0, sick: 0, gold: 0 };
   sick = 0;
   w = 1; h = 1; dpr = 1;
@@ -190,9 +191,9 @@ export class Stage {
     this.gotoMonth(P(this.realm!, id).born, id);
   }
 
-  /** Open the album, or close it with nobody in it. */
-  browse(who: Id | null, only: Set<Id> | null) {
-    this.album = only && { who, only };
+  /** Open the album, or close it. */
+  browse(album: Stage["album"]) {
+    this.album = album;
     this.selected = this.house = this.tail = null;
     this.shot = this.attention = null;
     this.follow();
@@ -200,7 +201,7 @@ export class Stage {
     // A different page, not everybody running to a new place.
     for (const n of [...this.nodes.values()]) {
       if (n.ta === 0) { this.nodes.delete(n.id); this.grown.delete(n.id); this.looks.delete(n.id); continue; }
-      Object.assign(n, { x: n.tx, y: n.ty, vx: 0, vy: 0, scale: n.ts, vs: 0, alpha: 1, stone: P(this.realm!, n.id).died !== null && !only ? 1 : 0 });
+      Object.assign(n, { x: n.tx, y: n.ty, vx: 0, vy: 0, scale: n.ts, vs: 0, alpha: 1, stone: P(this.realm!, n.id).died !== null && !album ? 1 : 0 });
     }
     for (const o of [...this.crests.values()]) { if (o.ts === 0) this.crests.delete(o.id); else Object.assign(o, { x: o.tx, y: o.ty, vx: 0, vy: 0, scale: 1, vs: 0 }); }
     for (const m of [this.grown, this.tied]) for (const k of m.keys()) m.set(k, 1);
@@ -212,11 +213,9 @@ export class Stage {
     const s = this.realm;
     if (!s) return;
     const held = new Set([this.selected, this.tail, ...(this.topic.on ? this.topic.ids : [])].filter((id): id is Id => id !== null && !this.unborn.has(id)));
-    const book = this.album, small = book && book.who !== null ? new Map<Id, number>() : this.sizes(s, held);
-    const L = (this.layout = computeLayout(s, this.sides, this.undead, small, this.before, held, book?.only));
+    const book = this.album, own = book && book.who !== null ? computePedigree(s, book.who) : null, small = own?.sizes ?? this.sizes(s, held);
+    const L = (this.layout = own ?? computeLayout(s, this.sides, this.undead, small, this.before, held, book ? new Set(s.people.map((p) => p.id)) : undefined));
     if (book) L.twigs.clear();
-    // Where the in-laws came from is another family's tree.
-    if (book && book.who !== null) L.branches = L.branches.filter((b) => b.crest === null || !b.far);
     // Shift the whole plan so that familiar faces move as little as possible.
     let d = 0, n = 0;
     for (const [id, p] of L.spots) {
@@ -373,6 +372,8 @@ export class Stage {
     this.camTo = { ...this.cam };
   }
   gotoMonth(t: number, id?: Id) {
+    // Years are nowhere in particular on somebody's own tree.
+    if (this.album && this.album.who !== null && (id === undefined || !this.layout?.spots.has(id))) return;
     this.take();
     const p = id !== undefined ? this.layout?.spots.get(id) : undefined;
     this.camTo = { x: p?.x ?? this.cam.x, y: p?.y ?? yearY(t), z: Math.max(0.7, this.cam.z) };
@@ -615,7 +616,7 @@ export class Stage {
     c.fillRect(0, 0, this.w, this.h);
     const sh = this.fx.shake;
     const sx = sh ? (Math.random() - 0.5) * sh : 0, sy = sh ? (Math.random() - 0.5) * sh : 0;
-    this.drawPaper(c, faint, paper, dark);
+    if (!this.album || this.album.who === null) this.drawPaper(c, faint, paper, dark);
     c.save();
     c.translate(this.w / 2 + sx, this.h / 2 + sy);
     c.scale(this.cam.z, this.cam.z);
@@ -1106,7 +1107,15 @@ export class Stage {
     // Name plate. Grows as the camera pulls back, so it stays legible.
     const fs = clamp(8.2 / this.cam.z, 10.5, 15.5) * (n.ts < 1 ? 1.24 : 1);
     const born = s.startYear + Math.floor(p.born / 12);
-    if (past) this.tag(c, called(p), 0, r + 13, INK, CREAM, fs, 92, this.cam.z > 0.6 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
+    if (this.album && this.album.who !== null) {
+      // Side by side in rows, so the years go underneath, where there is room for them.
+      this.tag(c, past ? called(p) : this.title(p), 0, r + 13, king ? GOLD : INK, king ? "#2a1e02" : CREAM, fs, 84);
+      const years = past ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : `Born ${born}`;
+      c.font = `700 ${fs * 0.86}px ${MONO}`; c.textAlign = "center"; c.textBaseline = "middle";
+      const w = c.measureText(years).width + 8, y = r + 13 + fs * 1.45;
+      c.fillStyle = mix(CREAM, "#1a1210", dark); c.fillRect(-w / 2, y - fs * 0.6, w, fs * 1.2);
+      c.fillStyle = mix(INK, CREAM, dark); c.fillText(years, 0, y);
+    } else if (past) this.tag(c, called(p), 0, r + 13, INK, CREAM, fs, 92, this.cam.z > 0.6 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
     else if (gone) this.tag(c, called(p), 0, r + 12, theirs || lit ? INK : mix("#cfc7b8", "#3a322d", dark), theirs || lit ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
     else this.tag(c, this.title(p), 0, r + 13, king ? GOLD : free ? CREAM : INK, king ? "#2a1e02" : free ? INK : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
     this.badges(c, p, n, r, gone || past);
@@ -1377,8 +1386,8 @@ export class Stage {
 
   // ---- banners -------------------------------------------------------------
 
-  /** On a phone the whole tree needs the room the banners take. */
-  private get bare() { return this.album !== null && this.w < 700; }
+  /** Somebody's own tree is not about houses, and on a phone the whole tree needs the room the banners take. */
+  private get bare() { return this.album !== null && (this.album.who !== null || this.w < 700); }
   private banners() {
     const s = this.realm!, small = this.w < 700;
     if (this.bare) return [];

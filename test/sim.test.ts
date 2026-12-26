@@ -20,6 +20,7 @@ import { kill } from "../src/sim/acts";
 import { Player } from "../src/player";
 import { sees, strings } from "../src/sim/sway";
 import { computeLayout, SPOUSE, weigh } from "../src/stage/layout";
+import { computePedigree } from "../src/stage/pedigree";
 import { HOUSE_COLOURS } from "../src/stage/palette";
 import { SIGILS } from "../src/stage/sigils";
 import { COLOUR_COUNT, kinOf, SIGIL_COUNT } from "../src/sim/shields";
@@ -458,6 +459,20 @@ describe("the tree", () => {
         for (const s of xs) expect(Number.isFinite(s.x + s.y)).toBe(true);
         for (let i = 0; i < xs.length; i++) for (let j = 0; j < i; j++) expect(Math.abs(xs[i].x - xs[j].x) > 40 || Math.abs(xs[i].y - xs[j].y) > 60).toBe(true);
       }
+    }
+  });
+});
+
+describe("somebody's own tree", () => {
+  it("has their parents and children in it, joined to the right people, and nobody on top of anybody else", () => {
+    for (const r of realms.slice(0, 8)) for (const p of r.people) {
+      const { spots, branches, couples } = computePedigree(r, p.id), xs = [...spots.values()];
+      for (const q of r.people) if (isParent(p, q) || isParent(q, p)) expect(spots.has(q.id), `${q.name} on ${p.name}'s tree`).toBe(true);
+      for (const b of branches) for (const q of [b.from, b.other]) if (q !== null) expect(spots.has(q) && isParent(P(r, q), P(r, b.child))).toBe(true);
+      for (const c of couples) expect(spots.has(c.a) && spots.has(c.b)).toBe(true);
+      for (const q of r.people) if (isParent(p, q)) expect(branches.some((b) => b.child === q.id && (b.from === p.id || b.other === p.id))).toBe(true);
+      for (const s of xs) expect(Number.isFinite(s.x + s.y)).toBe(true);
+      for (let i = 0; i < xs.length; i++) for (let j = 0; j < i; j++) expect(Math.abs(xs[i].x - xs[j].x) > 60 || Math.abs(xs[i].y - xs[j].y) > 100, `${p.name} in ${r.name}`).toBe(true);
     }
   });
 });

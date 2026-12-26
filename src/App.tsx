@@ -3,7 +3,6 @@ import { newSeed, playable, seedFromHash, SPEEDS, type Player } from "./player";
 import { bring, follow as keepUp } from "./account/sync";
 import { Stage } from "./stage/stage";
 import { HOUSE_COLOURS } from "./stage/palette";
-import { bloodline } from "./sim/legend";
 import { called, H, P } from "./sim/realm";
 import type { Happening, Id, Person, Word } from "./sim/types";
 import { cx, Titles, Unsaid, Worn } from "./ui/bits";
@@ -83,12 +82,11 @@ export function App({ player }: { player: Player }) {
   const leaf = useCallback((to: { who: Id | null } | null) => {
     setTree(to);
     pick(null);
-    const r = player.realm;
-    player.stage?.browse(to?.who ?? null, to && (to.who === null ? new Set(r.people.map((p) => p.id)) : bloodline(r, to.who)));
+    player.stage?.browse(to);
   }, [player, pick]);
   const show = useCallback((id: Id) => {
     // Somebody from outside the family has a tree of their own.
-    if (player.stage?.album && !player.stage.album.only.has(id)) leaf({ who: id });
+    if (player.stage?.album && !player.stage.layout?.spots.has(id)) leaf({ who: id });
     pick(id);
     player.stage?.find(id);
   }, [player, pick, leaf]);

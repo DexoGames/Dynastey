@@ -117,18 +117,6 @@ export function kin(s: Realm, id: Id): Kin {
   };
 }
 
-/** Everybody somebody's own family tree has in it: whoever they came from, whoever they grew up with, and everybody who came from them, with whoever they married. */
-export function bloodline(s: Realm, id: Id): Set<Id> {
-  const out = new Set<Id>(), wed = (q: Id) => { for (const u of s.unions) if (u.endHow !== "annulled" && (u.a === q || u.b === q)) out.add(u.a === q ? u.b : u.a); };
-  const up = (q: Id) => { if (out.has(q)) return; out.add(q); const p = P(s, q); for (const x of [p.father, p.mother]) if (x !== null) up(x); };
-  up(id);
-  const { father, mother } = P(s, id), down = new Set<Id>([id]);
-  for (const p of s.people) if (father !== null && p.father === father || mother !== null && p.mother === mother) out.add(p.id);
-  // Going through a set while it grows visits the new ones too.
-  for (const q of down) { out.add(q); wed(q); for (const c of childrenOf(s, q)) { down.add(c.id); for (const x of [c.father, c.mother]) if (x !== null) out.add(x); } }
-  return out;
-}
-
 export type Feat = { label: string; who?: Id; houses?: Id[]; value: string };
 const years = (m: number) => { const y = Math.floor(m / 12); return y < 1 ? `${Math.max(1, Math.round(m))} ${Math.round(m) <= 1 ? "month" : "months"}` : `${y} ${y === 1 ? "year" : "years"}`; };
 
