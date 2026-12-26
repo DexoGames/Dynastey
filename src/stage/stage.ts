@@ -317,21 +317,21 @@ export class Stage {
 
   // ---- camera --------------------------------------------------------------
 
-  private fit(pts: Pt[], maxZ: number, minZ: number, pad: number) {
+  /** Everything in view, or as much as fits with one of them in it and no room wasted past the edges. */
+  private fit(pts: Pt[], maxZ: number, minZ: number, pad: number, on?: Pt) {
     const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad;
     const y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad * 1.15;
     const i = { ...this.inset, top: this.bare ? 56 : this.inset.top, bottom: this.bare ? 14 : this.topic.on ? this.topic.covered : this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
     const z = clamp(Math.min(vw / (x2 - x1), vh / (y2 - y1)), minZ, maxZ);
-    return { x: (x1 + x2) / 2 - (i.left - i.right) / 2 / z, y: (y1 + y2) / 2 - (i.top - i.bottom) / 2 / z, z };
+    const mid = (a: number, b: number, room: number, want?: number) => { const over = Math.max(0, (b - a - room / z) / 2), m = (a + b) / 2; return want === undefined ? m : clamp(want, m - over, m + over); };
+    return { x: mid(x1, x2, vw, on?.x) - (i.left - i.right) / 2 / z, y: mid(y1, y2, vh, on?.y) - (i.top - i.bottom) / 2 / z, z };
   }
   overview() {
     const s = this.realm;
     if (!s || !this.layout) return;
     if (this.album) {
-      const f = this.fit([...this.layout.spots.values(), ...this.layout.crests.values()], 1.1, this.album.who === null ? 0.07 : 0.36, 60), me = this.album.who !== null ? this.layout.spots.get(this.album.who) : undefined;
-      // Too many to fit. Start with whoever it is about.
-      if (me && f.z <= 0.361) Object.assign(f, { x: me.x, y: me.y });
-      this.camTo = f;
+      const who = this.album.who;
+      this.camTo = this.fit([...this.layout.spots.values(), ...this.layout.crests.values()], 1.1, who === null ? 0.07 : 0.36, 60, who !== null ? this.layout.spots.get(who) : undefined);
       return;
     }
     const mine = this.tail !== null ? this.layout.spots.get(this.tail) : undefined;

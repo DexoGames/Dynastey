@@ -5,11 +5,12 @@ import { knotX, SPOUSE, type Branch, type Couple, type Layout } from "./layout";
 /**
  * One person's own tree, which has them in the middle whichever family they
  * belong to: where they came from fans out above, both sides alike, and
- * whoever came from them spreads out below. Down is generations here, not time.
+ * whoever came from them spreads out below, as far as anybody knows either way.
+ * Down is generations here, not time.
  */
-const UP = 3, DOWN = 3, ROW = 158, /** Whoever it is about is larger, and so is the room round them. */ ROOM = 24, RAIL = 78, STEP = 13, GAP = 22;
+const ROW = 158, /** Whoever it is about is larger, and so is the room round them. */ ROOM = 24, RAIL = 78, STEP = 13, GAP = 22;
 /** How large each generation is drawn, by how far it is from whoever this is about. */
-const SIZE = [1.3, 1, 0.9, 0.8];
+const SIZE = [1.3, 1, 0.9, 0.8], sizeOf = (row: number) => SIZE[Math.min(3, Math.max(1, Math.abs(row)))];
 
 export interface Pedigree extends Layout { sizes: Map<Id, number> }
 interface Block { at: { id: Id; x: number; row: number }[]; /** How far it reaches either way, row by row. */ from: number[]; to: number[] }
@@ -30,41 +31,46 @@ export function settle(want: number[], width: number[]): number[] {
 export function computePedigree(s: Realm, id: Id): Pedigree {
   const spots: Layout["spots"] = new Map(), sizes = new Map<Id, number>(), branches: Branch[] = [], couples: Couple[] = [];
   const unionOf = (a: Id, b: Id) => [...s.unions].reverse().find((u) => (u.a === a && u.b === b) || (u.a === b && u.b === a));
-  const put = (q: Id, x: number, row: number) => { spots.set(q, { x, y: row * ROW + (row > 0 ? ROOM : 0) }); sizes.set(q, q === id ? SIZE[0] : SIZE[Math.max(1, Math.abs(row))]); };
+  const put = (q: Id, x: number, row: number) => { spots.set(q, { x, y: row * ROW + (row > 0 ? ROOM : 0) }); sizes.set(q, q === id ? SIZE[0] : sizeOf(row)); };
   /** Married, or only parents of the same child. */
   const pair = (a: Id, b: Id, hub: Id, kids: boolean, arch = false) => { const u = unionOf(a, b); if (u) couples.push({ u, a, b, hub, kids, over: u.end !== null, arch }); };
   /** A child hangs from the cord between its parents. If there never was one, it hangs from each of them. */
-  const hang = (child: Id, rail: number, far = false) => {
+  const hang = (child: Id, rail: number, far = false, near: Map<Id, unknown> | null = null) => {
     const p = P(s, child), q = [p.father, p.mother].filter((x): x is Id => x !== null && spots.has(x));
     if (!q.length) return;
     const b = { child, hub: q[0], from: q[0], other: null, crest: null, rail, far };
     if (q.length > 1 && couples.some((c) => (c.a === q[0] && c.b === q[1]) || (c.a === q[1] && c.b === q[0]))) branches.push({ ...b, other: q[1] });
-    else for (const from of q) branches.push({ ...b, hub: from, from });
+    else for (const from of q) branches.push({ ...b, hub: from, from, far: far || near !== null && !near.has(from) });
   };
 
   // ---- whoever came from them --------------------------------------------------
-  const seen = new Set<Id>([id]), hung: [Id, number][] = [];
-  const half = (row: number) => 7 + SIZE[Math.max(1, row)] * 36;
+  const seen = new Set<Id>([id]), hung: [Id, number, Map<Id, number>][] = [];
+  const blood = new Set<Id>([id]);
+  for (const q of blood) for (const c of childrenOf(s, q)) blood.add(c.id);
+  const half = (row: number) => 7 + sizeOf(row) * 36;
   const build = (q: Id, row: number): Block => {
-    const kids = row < DOWN ? childrenOf(s, q).filter((c) => !seen.has(c.id)) : [];
-    const mates: Id[] = [], wide = SPOUSE + (row ? 0 : ROOM);
-    // The last of them come without whoever they married.
-    if (row < DOWN) for (const u of s.unions) if (u.endHow !== "annulled" && (u.a === q || u.b === q)) mates.push(u.a === q ? u.b : u.a);
-    for (const c of kids) { const o = c.father === q ? c.mother : c.father; if (o !== null) mates.push(o); }
-    const seats = new Map<Id, number>([[q, 0]]);
-    let n = 0;
-    // To the right, then the left, then further out.
-    for (const m of mates) if (!seen.has(m)) { seen.add(m); seats.set(m, n % 2 ? -(n + 1) / 2 : n / 2 + 1); n++; }
+    const wide = SPOUSE + (row ? 0 : ROOM), seats = new Map<Id, number>([[q, 0]]), reach = [0, 0], ties: [Id, Id][] = [];
+    // To the right, then the left, then further out. Somebody of this family who moved in here brings whoever else they married along, on the same side.
+    const seat = (a: Id, side: number | null) => {
+      const mates: Id[] = [];
+      for (const u of s.unions) if (u.endHow !== "annulled" && (u.a === a || u.b === a)) mates.push(u.a === a ? u.b : u.a);
+      for (const c of childrenOf(s, a)) { const o = c.father === a ? c.mother : c.father; if (o !== null && !seen.has(c.id)) mates.push(o); }
+      for (const m of mates) if (!seen.has(m)) {
+        const to = side ?? (reach[0] <= reach[1] ? 0 : 1);
+        seen.add(m); seats.set(m, (to ? -1 : 1) * ++reach[to]); ties.push([a, m]);
+        if (blood.has(m)) seat(m, to);
+      }
+    };
+    seat(q, null);
+    const kids = [...new Set([...seats.keys()].filter((m) => blood.has(m)).flatMap((m) => childrenOf(s, m)))].filter((c) => !seen.has(c.id));
     for (const c of kids) seen.add(c.id);
     const block: Block = { at: [], from: [], to: [] }, xs = [...seats.values()].map((i) => i * wide);
-    for (const [m, i] of seats) {
-      block.at.push({ id: m, x: i * wide, row });
-      if (i) pair(q, m, q, kids.some((c) => c.father === m || c.mother === m), Math.abs(i) > 1);
-    }
+    for (const [m, i] of seats) block.at.push({ id: m, x: i * wide, row });
+    for (const [a, m] of ties) pair(a, m, a, kids.some((c) => (c.father === m && c.mother === a) || (c.father === a && c.mother === m)), Math.abs(seats.get(m)! - seats.get(a)!) > 1);
     block.from[row] = Math.min(...xs) - half(row);
     block.to[row] = Math.max(...xs) + half(row);
     if (!kids.length) return block;
-    const knot = new Map(kids.map((c) => { const o = c.father === q ? c.mother : c.father, i = o !== null ? seats.get(o) : undefined; return [c.id, i === undefined ? 0 : knotX(0, i * wide, 0)]; }));
+    const knot = new Map(kids.map((c) => { const at = [c.father, c.mother].flatMap((x) => (x !== null && seats.has(x) ? [seats.get(x)! * wide] : [])).sort((a, b) => Math.abs(a) - Math.abs(b)); return [c.id, at.length > 1 ? knotX(at[0], at[1], at[0]) : at[0]]; }));
     kids.sort((a, b) => knot.get(a.id)! - knot.get(b.id)! || a.born - b.born);
     const down: Block = { at: [], from: [], to: [] }, roots: number[] = [];
     for (const c of kids) {
@@ -89,12 +95,12 @@ export function computePedigree(s: Realm, id: Id): Pedigree {
     });
     for (let i = 1; i < groups.length; i++) groups[i].level = groups[i - 1].x2 > groups[i].knot ? groups[i - 1].level - 1 : groups[i].x1 < groups[i - 1].knot ? groups[i - 1].level + 1 : 0;
     const low = Math.min(...groups.map((g) => g.level));
-    for (const g of groups) for (const c of g.ids) hung.push([c, RAIL + (row ? 0 : ROOM) + Math.min(2, g.level - low) * STEP]);
+    for (const g of groups) for (const c of g.ids) hung.push([c, RAIL + (row ? 0 : ROOM) + Math.min(2, g.level - low) * STEP, seats]);
     return block;
   };
   // Anybody they came from, or grew up with, has a place already.
   const me = P(s, id), above: Id[][] = [[id]];
-  for (let row = 1; row <= UP; row++) {
+  for (let row = 1; above[row - 1].length; row++) {
     const line: Id[] = [];
     for (const q of above[row - 1]) for (const x of [P(s, q).father, P(s, q).mother]) if (x !== null && !seen.has(x)) { seen.add(x); line.push(x); }
     above.push(line);
@@ -103,7 +109,7 @@ export function computePedigree(s: Realm, id: Id): Pedigree {
   for (const p of sibs) seen.add(p.id);
   const mine = build(id, 0);
   for (const a of mine.at) put(a.id, a.x, a.row);
-  for (const [c, rail] of hung) hang(c, rail);
+  for (const [c, rail, near] of hung) hang(c, rail, false, near);
 
   // ---- whoever they grew up with: the older ones on the left, and half brothers and sisters furthest out, on the side of the parent they share ----
   const full = (p: (typeof sibs)[number]) => p.father === me.father && p.mother === me.mother;
@@ -114,7 +120,7 @@ export function computePedigree(s: Realm, id: Id): Pedigree {
   beside(right, mine.to[0], 1);
 
   // ---- where they came from ----------------------------------------------------
-  for (let row = 1; row <= UP; row++) {
+  for (let row = 1; row < above.length; row++) {
     const sets: { ids: Id[]; want: number }[] = [], placed = new Set<Id>();
     for (const q of above[row - 1]) {
       const p = P(s, q), ids = [p.father, p.mother].filter((x): x is Id => x !== null && above[row].includes(x) && !placed.has(x));
@@ -129,5 +135,12 @@ export function computePedigree(s: Realm, id: Id): Pedigree {
     for (const q of above[row - 1]) hang(q, RAIL, [P(s, q).father, P(s, q).mother].some((x) => x !== null && spots.has(x) && !above[row].includes(x)));
   }
   for (const p of sibs) hang(p.id, full(p) ? RAIL : RAIL - STEP);
+  // Cousins marry, and whoever moved in beside the other still came from somewhere on here.
+  const joined = new Set(branches.flatMap((b) => [`${b.child}|${b.from}`, `${b.child}|${b.other}`]));
+  for (const child of spots.keys()) {
+    const p = P(s, child), lost = [p.father, p.mother].filter((q): q is Id => q !== null && spots.has(q) && !joined.has(`${child}|${q}`));
+    if (lost.length > 1) hang(child, RAIL, true);
+    else for (const from of lost) branches.push({ child, hub: from, from, other: null, crest: null, rail: RAIL, far: true });
+  }
   return { spots, crests: new Map(), branches, couples, twigs: new Map(), sizes };
 }

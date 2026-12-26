@@ -473,6 +473,13 @@ describe("somebody's own tree", () => {
       for (const b of branches) for (const q of [b.from, b.other]) if (q !== null) expect(spots.has(q) && isParent(P(r, q), P(r, b.child))).toBe(true);
       for (const c of couples) expect(spots.has(c.a) && spots.has(c.b)).toBe(true);
       for (const q of r.people) if (isParent(p, q)) expect(branches.some((b) => b.child === q.id && (b.from === p.id || b.other === p.id))).toBe(true);
+      for (const c of spots.keys()) for (const q of [P(r, c).father, P(r, c).mother]) if (q !== null && spots.has(q)) expect(branches.some((b) => b.child === c && (b.from === q || b.other === q)), `${P(r, c).name} from ${P(r, q).name} on ${p.name}'s tree`).toBe(true);
+      // All the way back, and all the way down.
+      const back = (q: number) => [P(r, q).father, P(r, q).mother], on = (q: number) => childrenOf(r, q).map((c) => c.id);
+      for (const next of [back, on]) for (let line: number[] = [p.id]; line.length;) {
+        for (const q of line) expect(spots.has(q), `${P(r, q).name} on ${p.name}'s tree`).toBe(true);
+        line = [...new Set(line.flatMap(next))].filter((q): q is number => q !== null);
+      }
       for (const s of xs) expect(Number.isFinite(s.x + s.y)).toBe(true);
       for (let i = 0; i < xs.length; i++) for (let j = 0; j < i; j++) expect(Math.abs(xs[i].x - xs[j].x) > 60 || Math.abs(xs[i].y - xs[j].y) > 100, `${p.name} in ${r.name}`).toBe(true);
     }
