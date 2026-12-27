@@ -1,5 +1,6 @@
-/** Every realm has its own lettering, which goes with its name. The game itself keeps the first. */
-const FACES = ["Archivo Black", "Alfa Slab One", "Russo One", "Yeseva One", "Titan One", "Darker Grotesque"];
+/** Every realm has its own lettering, which goes with its name. The game itself keeps the first. They all have to be heavy enough to read at the size of a name tag.
+    Alfa Slab One is in twice so that no other realm changed its lettering when a thinner face came out. */
+const FACES = ["Archivo Black", "Alfa Slab One", "Russo One", "Alfa Slab One", "Titan One", "Darker Grotesque"];
 
 /** As a font family, for a page or for a canvas. */
 export function lettering(name: string): string {

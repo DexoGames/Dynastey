@@ -2,18 +2,18 @@
 .bets { display: grid; justify-items: end; gap: 8px; }
 /* The purse, and the button that opens it. */
 .bank { display: flex; align-items: stretch; height: 46px; border: 3px solid var(--ink); background: var(--black); box-shadow: 5px 5px 0 rgba(20, 19, 15, 0.28); transition: translate 0.1s, box-shadow 0.1s; }
-.purse { display: flex; align-items: center; gap: 7px; padding: 0 14px; color: var(--gold); font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; }
-.bank > b { display: grid; place-items: center; padding: 0 24px; background: var(--gold); color: var(--gold-ink); font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; }
-/* Light catches the gold now and then. On a phone the whole cell is gold. */
-.bank { --gilt: linear-gradient(rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.08) 48%, transparent 52%, rgba(120, 70, 0, 0.16)); }
-.bank > b { position: relative; overflow: hidden; background: var(--gilt), var(--gold); }
-.bank > b::after, .bank::after { content: ""; position: absolute; inset: -30% auto -30% 0; width: 46%; translate: -170% 0; rotate: 18deg; pointer-events: none; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2) 30%, rgba(255, 255, 255, 0.7) 50%, rgba(255, 255, 255, 0.2) 70%, transparent); animation: glint 5s 1.5s ease-in-out infinite; }
+.purse { display: flex; align-items: center; gap: 7px; padding: 0 14px; color: var(--bright); font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.bank > b { display: grid; place-items: center; padding: 0 24px; color: var(--gold-ink); font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; }
+/* Flat, bright gold with a lit top edge, a dark bottom one and two hard streaks of light, which run across now and then. On a phone the whole cell is gold. */
+.bank { --bright: #ffd81f; --edges: inset 0 3px 0 #fff3a6, inset 0 -4px 0 #e09a00; }
+.bank > b { position: relative; isolation: isolate; overflow: hidden; background: var(--bright); box-shadow: var(--edges); }
+.bank > b::after, .bank::after { --streak: linear-gradient(#fff6bd, #fff6bd) no-repeat; content: ""; position: absolute; z-index: -1; inset: 3px 0 4px; transform: skewX(-24deg); pointer-events: none; background: var(--streak) 14% 0 / 15% 100%, var(--streak) 32% 0 / 5% 100%; animation: glint 5s 1.5s ease-in-out infinite; }
 .bank::after, .bank.pressed > b::after, .bank:disabled > b::after { display: none; }
-@keyframes glint { 0%, 80% { translate: -170% 0; } 100% { translate: 390% 0; } }
+@keyframes glint { 0%, 78% { translate: 0; } 90% { translate: 115% 0; } 90.01% { translate: -60% 0; } 100% { translate: 0; } }
 .bank:hover:not(:disabled) { translate: -1px -1px; box-shadow: 6px 6px 0 rgba(20, 19, 15, 0.28); }
-.bank:hover:not(:disabled) > b { background: var(--gilt), #ffd34d; }
+.bank:hover:not(:disabled) { --bright: #ffe34d; }
 .bank.pressed { translate: 3px 3px; box-shadow: 2px 2px 0 rgba(20, 19, 15, 0.28); }
-.bank.pressed > b { background: var(--bone); color: var(--ink); }
+.bank.pressed > b { background: var(--bone); color: var(--ink); box-shadow: none; }
 .bank:disabled { filter: grayscale(0.8); opacity: 0.7; cursor: default; }
 
 .ask { position: relative; width: 264px; padding: 8px; background: var(--black); color: var(--bone); border: 2px solid var(--ink); box-shadow: 4px 4px 0 rgba(20, 19, 15, 0.28); animation: in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
@@ -124,15 +124,15 @@
 @keyframes rise { from { opacity: 0; transform: translateY(40px); } }
 
 @media (max-width: 900px) {
-    .bank { flex-direction: column-reverse; justify-content: center; align-items: center; gap: 3px; width: 100%; height: 100%; border: 0; box-shadow: none; position: relative; overflow: hidden; background: var(--gilt), var(--gold); color: var(--gold-ink); }
+    .bank { flex-direction: column-reverse; justify-content: center; align-items: center; gap: 3px; width: 100%; height: 100%; border: 0; box-shadow: var(--edges); position: relative; isolation: isolate; overflow: hidden; background: var(--bright); color: var(--gold-ink); }
     .bank:not(.pressed, :disabled)::after { display: block; }
     .bank > b::after { display: none; }
-    .bank > b, .bank:hover:not(:disabled) > b { background: none; }
+    .bank > b, .bank.pressed > b { background: none; box-shadow: none; }
     .bank > b { padding: 0; font-size: 1.15rem; line-height: 1; }
     .purse { padding: 0; gap: 4px; color: inherit; font-size: 0.72rem; line-height: 1; }
     .purse svg { width: 11px; height: 11px; }
-    .bank.pressed, .bank:hover:not(:disabled) { translate: none; box-shadow: none; }
-    .bank.pressed { background: var(--bone); }
+    .bank.pressed, .bank:hover:not(:disabled) { translate: none; box-shadow: var(--edges); }
+    .bank.pressed:not(:disabled) { background: var(--bone); box-shadow: none; }
     .results { top: 10px; }
     .result { gap: 12px; padding-right: 14px; }
     .result p b { font-size: 1.2rem; }
