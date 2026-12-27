@@ -84,7 +84,7 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 - `paper.ts`: claims somebody made up. A forgery works as well as the real thing until it is held up to the light, and whoever finds out and says nothing has a string on whoever is wearing the crown. The one being crowned may not know.
 - `hearts.ts`: love that goes one way, or to somebody who is looking at somebody else.
 - `intrigue.ts`: sibling rivalry, favourites, rumours, kingmakers and peace talks that may not be meant.
-- `names.ts`: short names, one tongue per house. Children are called after the dead of their family, and most of all after its kings and queens, so numerals build up.
+- `names.ts`: short names in six tongues. A house starts with one, and takes on others as people marry in, or when two houses join. Children are called after the dead of their family, and most of all after its kings and queens, so numerals build up.
 - `relevance.ts`: who the story is about. People who stop mattering are drawn small, then retire to the country with their household. They still age and die there, and are sent for if the crown or their house comes down to them.
 - `blood.ts`: who somebody's parents are, and who knows it. A mother in trouble picks whatever suits her (name him, stay silent, marry fast, give the child away). Looks, odd kindness and gossip make people suspect, and what they do about it depends on who they are.
 - `biography.ts`: turns a life into a few short sentences, using only what has been shown: where they came from, up to six turning points, who they could not let go of, how it ended and what came of it.
@@ -98,7 +98,7 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 - `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes, as stained glass (men are square cards and women are arched, and the sun behind them moves with their age), `chart.ts` draws the map, `clearing.ts` finds the part of the screen that no panel is covering, for the camera to put people in (anything that opens over the tree carries `data-over`).
 - `src/Root.tsx`: the start page, the saved realms and the realm being played, and which of them the address points to. The realm stays where it is while a page is open over it.
 - `src/player.ts`: holds back results and reveals them one beat at a time. Pace lives in `beat()`.
-- `src/lettering.ts`: which of six display fonts (all under the SIL Open Font License) a realm is lettered in, going by its name.
+- `src/lettering.ts`: which of five display fonts (all under the SIL Open Font License) a realm is lettered in, going by its name.
 - `src/shelf.ts`: saved realms, in IndexedDB. A save is the whole realm plus how much of it you have been told, taken every few seconds and whenever you leave.
 - `src/account`: the dexo.games account. `sync.ts` keeps the shelf in step with it: the browser always has the realm being played, and the account catches up every three minutes and whenever the page is left. If two copies differ, the one that has got further wins. The account decides which realms make way for new ones, because it hears about favourites from every device. The `dexo-account` files are built by the Accounts project, which also has the database (`realms`), so don't edit them here. To try it without the real one, see "Trying it locally" in the Accounts README.
 - `src/ui`: everything around the tree.

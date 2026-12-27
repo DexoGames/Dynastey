@@ -230,11 +230,13 @@ export function addPerson(s: Realm, o: NewPerson): Person {
   for (const k of kings) for (let i = 0; i < (ours.includes(k) ? 9 : 1); i++) forebears.push(k.name);
   // The nearer the throne, the less they feel like trying something new.
   const royal = [father, mother].some((q) => q !== null && (q === s.monarch || [P(s, q).father, P(s, q).mother].some((a) => a !== null && s.reigns.some((r) => r.who === a))));
+  // The other side of the family, which has names of its own.
+  const inlaw = [mother, father].map((q) => (q === null ? null : P(s, q).house)).find((h) => h !== null && h !== house.id) ?? null;
   const genes = fp && mp ? mixGenes(s, fp.genes, mp.genes)
     : fp || mp ? mixGenes(s, (fp ?? mp)!.genes, freshGenes(s))
     : o.like ? likeGenes(s, o.like) : freshGenes(s);
   const p: Person = {
-    id: s.people.length, name: personName(s, sex, house.tongue, forebears, ours.length ? (royal ? 0.8 : 0.6) : 0.42), sex,
+    id: s.people.length, name: personName(s, sex, house.id, inlaw, forebears, ours.length ? (royal ? 0.8 : 0.6) : 0.42), sex,
     born: s.t - Math.round((o.age ?? 0) * 12), died: null, house: house.id, birthHouse: house.id,
     father, mother, trueFather: o.trueFather ?? null, trueMother: o.trueMother ?? null, bastard: o.bastard ?? false, disinherited: false,
     standing: "free", union: null, genes, drives: {} as Person["drives"], nature: {} as Person["nature"], will: clamp(0.1 + rnd(s) * 0.85), taught: [], grown: null,

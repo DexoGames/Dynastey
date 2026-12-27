@@ -100,7 +100,7 @@ export function moments(s: Realm, id: Id, n = 9): Moment[] {
     const key = e.how || e.type === "coronation" ? `one${e.id}` : e.type, old = best.get(key);
     if (!old || e.heat > old.heat) best.set(key, e);
   }
-  const all = [...best.values()], own = all.filter((e) => e.how && e.who[0] === id || e.type === "coronation" && e.who[0] === id);
+  const all = [...best.values()], own = all.filter((e) => e.who[0] === id && (e.how || e.type === "coronation" || e.type === "founding"));
   const rest = all.filter((e) => !own.includes(e)).sort((a, b) => b.heat - a.heat || a.id - b.id), out = [...own];
   const span = Math.max(12, (p.died ?? s.t) - p.born);
   for (const e of rest) if (out.length < n && out.every((x) => Math.abs(x.t - e.t) > span * 0.055)) out.push(e);

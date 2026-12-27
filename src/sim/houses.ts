@@ -2,6 +2,7 @@ import { addBond, addHouse, adult, ageOf, alive, childrenOf, DRIVES, emit, H, he
 import { clamp } from "./rng";
 import { likeness } from "./shields";
 import { say } from "./acts";
+import { tongueOf } from "./names";
 import { holdings, inheritLand, r$, seatOf, splitLand, take } from "./land";
 import { dub, inheritFeuds, otherSide } from "./lords";
 import type { Happening, Id, Person, Realm, Region } from "./types";
@@ -165,9 +166,11 @@ export function toSettle(s: Realm, head: Person, line: Id[]): Person | null {
 /** Somebody walks out and puts up a banner of their own. */
 export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person | null = null, gift: Region | null = null, war = false) {
   const old = x.house;
-  const h = addHouse(s, { power: H(s, old).power * (over ? 0.6 : 0.5), parent: old, tongue: H(s, old).tongue });
+  const h = addHouse(s, { power: H(s, old).power * (over ? 0.6 : 0.5), parent: old, tongue: tongueOf(x.name) ?? H(s, old).tongue });
   likeness(s, h, H(s, old));
   h.head = h.founder = x.id;
+  // Written down at once, in case they are in a monastery by the end of the month.
+  h.heads.push({ who: x.id, t: s.t });
   if (!over && !gift) h.free = H(s, old).free;
   // Half what they were raised in, half who they are.
   for (const k of DRIVES) h.ways[k] = (H(s, old).ways[k] + x.drives[k]) / 2;
@@ -178,8 +181,8 @@ export function cadet(s: Realm, x: Person, cause: Id | null = null, over: Person
   if (over) H(s, old).power = clamp(H(s, old).power * 0.72, 4, 100);
   const e = emit(s, "cadet", {
     who: over ? [x, over] : [x], houses: [h, old], causes: [cause], heat: over ? 5.8 : 5, title: over ? `${H(s, old).name} splits in two` : `House ${h.name}`,
-    text: over && war ? say(s, ["{0} will not fight {1} under the same flag. {h1} splits in two, and {0}'s half is called {h0}.", "Half of {h1} is with {1}. The other half is with {0}, and calls itself {h0}.", "{0} takes down the flag of {h1} before fighting {1}. The new one says {h0}."])
-      : over && passedOver(x, over) ? say(s, ["{0} is older than {1}, and got nothing. {0} leaves {h1} with half the men, and founds {h0}.", "{1} was given everything, and {0} was born first. Half of {h1} follows {0} out, and calls itself {h0}.", "{0} will not bow to somebody younger. {h1} splits in two, and {0} leads {h0}."])
+    text: over && war ? say(s, ["{0} will not fight {1} under the same flag. {h1} splits, and {0}'s half is called {h0}.", "Half of {h1} is with {1}. The other half is with {0}, and calls itself {h0}.", "{0} takes down the flag of {h1} before fighting {1}. The new one says {h0}."])
+      : over && passedOver(x, over) ? say(s, ["{0} is older than {1}, and got nothing. {0} leaves {h1} with half the men, and founds {h0}.", "{1} was given everything, and {0} was born first. Half of {h1} follows {0} out, as {h0}.", "{0} will not bow to somebody younger. {h1} splits in two, and {0} leads {h0}."])
       : over ? say(s, ["{0} falls out with {1}, and leaves with half the men. The new house is {h0}.", "{0} and {1} split {h1} in two. {0}'s half is called {h0}."])
       : gift ? say(s, [`{0} settles in ${r$(gift)}, and founds {h0}.`, `{0} has a family, and now ${r$(gift)} to keep them in. The new house is {h0}.`, `${r$(gift)} goes to {0}, who was never going to inherit {h1}. The new house is {h0}.`])
       : say(s, ["{0} founds a new house: {h0}."]),

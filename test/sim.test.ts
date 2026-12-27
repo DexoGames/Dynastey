@@ -13,7 +13,7 @@ import { amounts, bet, hear, lapse, pays } from "../src/sim/bets";
 import { believes, callHome, fare, give, hand, hearers, lies, tell, words } from "../src/sim/meddle";
 import { battles, believed, tally } from "../src/sim/odds";
 import { deed } from "../src/sim/biography";
-import { outdated, REALMS, realmName } from "../src/sim/names";
+import { habit, outdated, REALMS, realmName } from "../src/sim/names";
 import { cover, crowded, named, retitle, type Cover } from "../src/shelf";
 import { movers } from "../src/sim/influence";
 import { kin, moments, records, stories } from "../src/sim/legend";
@@ -214,6 +214,25 @@ describe("names", () => {
     }
     expect(numbered / crowned).toBeGreaterThan(0.12);
     expect(numbered / crowned).toBeLessThan(0.55);
+  });
+  it("start out different in every house, and mix when families do", () => {
+    const most = (r: Realm, h: number) => { const m = habit(r, h); return m.indexOf(Math.max(...m)); };
+    let mixed = 0, houses = 0, apart = 0, joined = 0;
+    for (let i = 0; i < 8; i++) {
+      const r = createRealm(900 + i * 77), first = livingHouses(r);
+      expect(new Set(first.map((h) => most(r, h.id))).size).toBe(first.length);
+      let seen = 0;
+      while (r.t < 2400) {
+        step(r);
+        for (; seen < r.log.length; seen++) { const e = r.log[seen]; if (e.type === "unite" && H(r, e.houses[0]).name.endsWith(`-${H(r, e.houses[1]).base}`)) { joined++; const m = habit(r, e.houses[0]); expect(m[H(r, e.houses[1]).tongue], r.log[seen].text).toBeGreaterThan(0); } }
+      }
+      const now = livingHouses(r);
+      for (const h of now) { houses++; if (habit(r, h.id).filter((x) => x > 0.15).length > 1) mixed++; }
+      apart += new Set(now.map((h) => most(r, h.id))).size;
+    }
+    expect(joined).toBeGreaterThan(0);
+    expect(mixed / houses).toBeGreaterThan(0.5);
+    expect(apart / 8).toBeGreaterThan(2.5);
   });
 });
 
