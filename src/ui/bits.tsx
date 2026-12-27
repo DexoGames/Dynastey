@@ -123,17 +123,10 @@ export function Prose({ realm, text, onPick, onHouse, dark = true }: { realm: Re
   );
 }
 
-/** Lights up whoever a panel is about, on the tree behind it, for as long as it is open. Goes on the panel, so the camera knows what it hides. */
+/** Lights up whoever a panel is about, on the tree behind it, for as long as it is open. */
 export function usePoint(stage: Stage | null, ids: Id[]) {
-  const panel = useRef<HTMLElement>(null), who = ids.join();
+  const who = ids.join();
   // One panel can take over from another, so the old one has to let go before the new one takes hold.
   useLayoutEffect(() => () => stage?.point([]), [stage]);
-  useLayoutEffect(() => {
-    const el = panel.current;
-    if (!stage || !el || !who) return;
-    // Hanging down the side, or standing at the bottom.
-    const side = el.offsetLeft > stage.w / 2;
-    stage.point(who.split(",").map(Number), side ? 84 : stage.h - el.offsetTop + 24, side ? stage.w - el.offsetLeft : 0);
-  }, [stage, who]);
-  return panel;
+  useLayoutEffect(() => { if (stage && who) stage.point(who.split(",").map(Number)); }, [stage, who]);
 }

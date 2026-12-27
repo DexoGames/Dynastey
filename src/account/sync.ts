@@ -1,4 +1,4 @@
-import { cover, covers, discard, fetchGame, heeded, mark, note, onStore, others, readFor, receive, retitle, type Cover, type Game } from "../shelf";
+import { cover, covers, discard, fetchGame, heeded, mark, note, onStore, others, readFor, receive, retitle, young, type Cover, type Game } from "../shelf";
 import type { Player } from "../player";
 import { follow as keepScore } from "./stats";
 import { loadAccount } from "./useAccount";
@@ -13,7 +13,7 @@ import { unzip, zip } from "./zip";
  */
 const EVERY = 3 * 60e3;
 /** What the database takes for one realm. Only somebody who goes on for a thousand years gets there. */
-const MOST = 800000;
+const MOST = 800000, MOST_COVER = 60000;
 
 interface Row { id: number; month: number; played: number; gone: boolean; fav: boolean; aged: boolean; cover: string | null }
 
@@ -74,9 +74,13 @@ const catchUp = () => { if (me) void inTurn(sync).catch(() => {}); }; // offline
 async function send(id: number, has?: number): Promise<boolean> {
   const who = me, c = (await covers())?.find((x) => x.id === id);
   if (!who || !account || !c || c.away || c.realm.t <= (has ?? c.up ?? -1)) return false;
+  // The account makes room for whatever it is sent, so it only hears about realms that have got somewhere.
+  if (young(c) && !c.fav) return false;
   const g = await fetchGame(id);
   if (!g) return false;
-  const [small, whole] = await Promise.all([zip(cover(g).realm), zip(g)]);
+  const front = cover(g).realm, [full, whole] = await Promise.all([zip(front), zip(g)]);
+  // The map is the first thing to go if there is no room for it.
+  const small = full.length > MOST_COVER ? await zip({ ...front, regions: undefined }) : full;
   if (whole.length > MOST || who !== me) return false;
   const fresh = id === player?.id && (has ?? c.up ?? -1) < 0;
   sent.set(id, Date.now());

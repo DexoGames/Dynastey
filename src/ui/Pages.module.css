@@ -17,6 +17,12 @@
 .about b { display: flex; align-items: center; gap: 8px; padding-right: 74px; font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; line-height: 1.15; overflow-wrap: anywhere; }
 .about b span { display: flex; color: var(--bone-dim); }
 .before { display: flex; gap: 4px; min-height: 28px; margin-top: 7px; }
+.open > :first-child { grid-area: 1 / 1; }
+.open > .about { grid-area: 1 / 2; }
+.open > .map { grid-area: 1 / 2; place-self: end; width: 140px; height: 78px; margin: 0 0 -14px; pointer-events: none; }
+.big .open > .map { width: 210px; height: 124px; margin-right: 6px; }
+/* Fewer of the old rulers where the land needs the room. */
+.spine:not(.big) .open:has(.map) .before > :nth-last-child(n + 4) { display: none; }
 .reigns { grid-column: 1 / -1; display: flex; gap: 2px; height: 12px; margin: 16px 0 0 -16px; background: var(--black); }
 .reigns i, .reigns u { flex-basis: 0; }
 .reigns u { background: #3a362f; }
@@ -80,6 +86,7 @@
     .home .big .open > :first-child { zoom: 0.72; }
     .home .big .reigns { margin-top: 10px; height: 12px; }
     .home .big .about b { font-size: 1.3rem; }
+    .home .big .open > .map { width: 170px; height: 92px; margin-bottom: -8px; }
     .start button { min-height: 54px; }
     .court { padding-top: 14px; }
     .court > span { zoom: 0.8; }
@@ -103,6 +110,10 @@
     .left { align-items: stretch; gap: 16px; padding: 16px 18px 24px; }
     .title { font-size: 2.1rem; }
     .big .about b { font-size: 1.3rem; }
+    .open > .map { width: 122px; }
+    .big .open > .map { width: 128px; height: 84px; margin-right: 0; }
+    .before > :nth-last-child(n + 4) { display: none; }
+    .big .open:has(.map) .before > :nth-last-child(n + 3) { display: none; }
     .yours { gap: 24px; }
     .start { gap: 10px; }
     .start button { min-height: 58px; }

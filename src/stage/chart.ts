@@ -23,6 +23,8 @@ export interface Look {
   wash: Map<Id, { from: Id | null; x: number; y: number; k: number }>;
   /** Looking back, when nobody remembers where the trouble was. */
   past?: boolean;
+  /** Only the land and the crown, on whatever it is drawn over. */
+  bare?: boolean;
 }
 
 const hash = (a: number, b: number, c = 0) => { const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return x - Math.floor(x); };
@@ -119,12 +121,12 @@ export const seat = (s: Realm, land: (Id | null)[], h: Id): Region | null =>
 
 export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
   const { w, h, z } = m, free = new Set(o.lords.filter((l) => l.to === null).map((l) => l.house)), sworn = (id: Id | null) => (id === null ? -2 : free.has(id) ? -10 - id : o.crowns.find((t) => t.houses.includes(id))?.king ?? -1);
-  c.fillStyle = CREAM;
-  c.fillRect(0, 0, w, h);
+  if (!o.bare) { c.fillStyle = CREAM; c.fillRect(0, 0, w, h); }
   c.lineJoin = c.lineCap = "round";
   // Water, engraved: the coast again and again, fainter as it goes.
   const coast = m.edges.filter((e) => e.b === null);
-  for (const [lw, col] of [[z * 4.6, "#d9d2c4"], [z * 4.6 - 2, CREAM], [z * 2.7, "#c4bcac"], [z * 2.7 - 2, CREAM]] as [number, string][]) { c.lineWidth = lw; c.strokeStyle = col; for (const e of coast) c.stroke(e.path); }
+  if (o.bare) { c.lineWidth = z * 4.4; c.strokeStyle = "#34312c"; for (const e of coast) c.stroke(e.path); }
+  else for (const [lw, col] of [[z * 4.6, "#d9d2c4"], [z * 4.6 - 2, CREAM], [z * 2.7, "#c4bcac"], [z * 2.7 - 2, CREAM]] as [number, string][]) { c.lineWidth = lw; c.strokeStyle = col; for (const e of coast) c.stroke(e.path); }
   s.regions.forEach((r, i) => {
     const own = o.land[i], wash = o.wash.get(i), dim = o.house !== null && own !== o.house;
     c.save();
@@ -134,7 +136,7 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
     if (wash) { c.fillStyle = fill(s, own); c.beginPath(); c.arc(wash.x, wash.y, wash.k * z * 34, 0, 7); c.fill(); }
     c.strokeStyle = own === null ? "rgba(20,19,15,.34)" : alpha(HOUSE_COLOURS[H(s, own).color].dark, 0.72);
     c.lineWidth = Math.max(1, z * 0.32);
-    for (const q of m.marks[i]) mark(c, r.kind, q, z * 1.25);
+    if (!o.bare) for (const q of m.marks[i]) mark(c, r.kind, q, z * 1.25);
     // Trouble shows as hatching, closer to black the closer it is to boiling over.
     if (own !== null && !o.past && r.unrest > 0.42) {
       c.strokeStyle = alpha(INK, Math.min(0.6, (r.unrest - 0.38) * 2.2));
@@ -165,7 +167,7 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
   c.strokeStyle = INK;
   for (const e of coast) c.stroke(e.path);
 
-  const size = Math.max(w < 220 ? 14 : 19, z * 5.6), wearing = new Map<Id, true>([...(o.holder !== null ? [P(s, o.holder).house] : []), ...o.crowns.map((t) => P(s, t.king).house)].map((x) => [x, true]));
+  const size = Math.max(o.bare ? 15 : w < 220 ? 14 : 19, z * 5.6), wearing = new Map<Id, true>([...(o.holder !== null ? [P(s, o.holder).house] : []), ...o.crowns.map((t) => P(s, t.king).house)].map((x) => [x, true]));
   for (const id of new Set(o.land)) {
     if (id === null) continue;
     const r = seat(s, o.land, id);
@@ -173,6 +175,7 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
     const [x, y0] = m.at[r.id], y = Math.max(y0, wearing.has(id) ? size * 1.15 : size * 0.6);
     const l = o.lords.find((q) => q.house === id && (o.names || q.to === null));
     c.globalAlpha = o.house !== null && o.house !== id ? 0.4 : 1;
+    if (o.bare) { if (wearing.has(id)) { c.save(); c.translate(x, y + size * 0.3); drawCrown(c, size * 1.3, HOUSE_COLOURS[H(s, id).color].main); c.restore(); } continue; }
     shield(c, s, id, x, y + (wearing.has(id) ? size * 0.22 : 0), size);
     if (l && !wearing.has(id)) { c.save(); c.translate(x, y - size * 0.52); drawCoronet(c, size * 0.86, l.rank, HOUSE_COLOURS[H(s, id).color].main); c.restore(); }
     if (wearing.has(id)) { c.save(); c.translate(x, y - size * 0.34); drawCrown(c, size * 0.92, HOUSE_COLOURS[H(s, id).color].main); c.restore(); }

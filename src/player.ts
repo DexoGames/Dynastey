@@ -19,8 +19,8 @@ import type { Stage } from "./stage/stage";
 export const SPEEDS = [1, 3, 8] as const;
 export { LIMIT, SPAN };
 const MONTH = 0.15;
-/** Years before a realm is worth keeping, and seconds between one save and the next. */
-const KEEP = 10, EVERY = 5;
+/** Seconds between one save and the next. */
+const EVERY = 5;
 
 /** How long a beat deserves, in seconds at normal speed. */
 export function beat(e: Happening): number {
@@ -41,6 +41,34 @@ const NAMING = new Set<Happening["type"]>(["cadet", "unite", "inherit", "owned",
 
 /** A question going round the court, for as long as it is worth asking. `who` is everybody it could be, and `now` is whoever has taken over from them since. */
 export interface Asking { q: Question; who: Id[]; now: Id[]; t: number; hushed?: boolean }
+
+/** The questions going round once a piece of news is out, and whoever last fell with a crown on. */
+function heed(r: Realm, asking: Asking[], e: Happening, fallen: Id | null) {
+  const war = (q: Question) => q.kind === "war" && e.causes.includes(q.cause);
+  if (e.type === "war") asking.push({ q: { kind: "war", cause: e.id }, who: [...e.who], now: [...e.who], t: e.t });
+  else if (e.type === "warend" && e.side && !e.side.won) for (const a of asking) { const i = a.q.kind === "war" ? a.who.indexOf(e.side.id) : -1; if (i >= 0) { a.who.splice(i, 1); a.now.splice(i, 1); } }
+  else if (e.type === "warend" || e.type === "secede") asking = asking.filter((a) => !war(a.q));
+  // An heir takes over the crown and the war that came with it. A child takes over a lost cause.
+  else if (e.type === "rebel" || e.type === "coronation") for (const a of asking) if (a.q.kind === "war" && !a.now.includes(e.who[0])) a.now = a.now.map((x) => (P(r, x).died === e.t && (e.type === "coronation" ? x === fallen : x === e.who[1]) ? e.who[0] : x));
+  if (e.how && P(r, e.who[0]).crowned !== null) fallen = e.who[0];
+  if (e.type === "coronation" || e.type === "founding") { asking = asking.filter((a) => a.q.kind !== "reign"); asking.push({ q: { kind: "reign", king: e.who[0], until: till(e.t) }, who: [e.who[0]], now: [e.who[0]], t: e.t }); }
+  else if (e.how) asking = asking.filter((a) => !(a.q.kind === "reign" && a.q.king === e.who[0]));
+  return { asking, fallen };
+}
+/** Without the ones that ended without a word. So can one side of a war. */
+function current(s: Realm, asking: Asking[]): Asking[] {
+  asking = asking.filter((a) => (a.q.kind === "war" ? s.threads.some((t) => t.kind === "war" && t.cause === (a.q as { cause: Id }).cause) : a.q.kind === "reign" && a.q.king === s.monarch));
+  for (const a of asking) {
+    const w = a.q.kind === "war" ? threadsOf(s, "war").find((t) => t.cause === (a.q as { cause: Id }).cause) : undefined;
+    if (!w) continue;
+    const on = a.who.map((id) => w.sides.some((x) => x.first === id));
+    a.who = a.who.filter((_, i) => on[i]);
+    a.now = a.now.filter((_, i) => on[i]);
+  }
+  return asking;
+}
+/** How much of a piece of news is the audience's own doing. */
+const fault = (blame: Map<Id, number>, e: Happening) => (e.type === "raven" || e.type === "coin" ? 1 : Math.max(0, ...e.causes.map((c) => blame.get(c) ?? 0)) * (e.type === "saga" ? 1 : 0.78));
 
 export class Player {
   realm!: Realm;
@@ -67,7 +95,7 @@ export class Player {
   /** On its way to somebody, and not there yet. */
   private sending = 0;
   private heard = new Set<Id>();
-  private wishes: (() => void)[] = [];
+  private wishes: ((r: Realm) => void)[] = [];
   private held = false;
   private queue: Happening[] = [];
   private left = 0;
@@ -96,13 +124,14 @@ export class Player {
   get purse() { return this.hand.purse - this.sending; }
 
   /** Send a raven, or a purse. If there is still something to be said, it waits until that has been said. */
-  send(to: Id, w: Word) { this.wish(() => tell(this.realm, to, w)); }
-  give(who: Id, gold: number) { this.sending += gold; this.wish(() => { this.sending -= gold; give(this.realm, who, gold); }); }
-  callHome() { if (callHome(this.realm)) this.changed(); }
+  send(to: Id, w: Word) { this.wish((r) => tell(r, to, w)); }
+  give(who: Id, gold: number) { this.sending += gold; this.wish((r) => give(r, who, gold)); }
+  callHome() { if (callHome(this.realm)) { this.savedT = -1; this.changed(); } }
 
   // ---- bets. They change nothing in the realm, so they never have to wait.
   bet(q: Question, pick: Id | null, gold: number, pays: number) {
     if (this.purse < gold || !bet(this.realm, q, pick, gold, pays)) return;
+    this.savedT = -1;
     this.tag();
     const id = pick !== null ? this.face(q, pick) : q.kind === "reign" ? q.king : null;
     if (id !== null) this.stage?.coins(id, true);
@@ -135,17 +164,9 @@ export class Player {
   private fallen: Id | null = null;
   /** What this piece of news does to the questions going round. */
   private wonder(e: Happening) {
-    const war = (q: Question) => q.kind === "war" && e.causes.includes(q.cause);
-    if (e.type === "war") this.asking.push({ q: { kind: "war", cause: e.id }, who: [...e.who], now: [...e.who], t: e.t });
-    else if (e.type === "warend" && e.side && !e.side.won) for (const a of this.asking) { const i = a.q.kind === "war" ? a.who.indexOf(e.side.id) : -1; if (i >= 0) { a.who.splice(i, 1); a.now.splice(i, 1); } }
-    else if (e.type === "warend" || e.type === "secede") this.asking = this.asking.filter((a) => !war(a.q));
-    // An heir takes over the crown and the war that came with it. A child takes over a lost cause.
-    else if (e.type === "rebel" || e.type === "coronation") for (const a of this.asking) if (a.q.kind === "war" && !a.now.includes(e.who[0])) a.now = a.now.map((x) => (P(this.realm, x).died === e.t && (e.type === "coronation" ? x === this.fallen : x === e.who[1]) ? e.who[0] : x));
-    if (e.how && P(this.realm, e.who[0]).crowned !== null) this.fallen = e.who[0];
+    ({ asking: this.asking, fallen: this.fallen } = heed(this.realm, this.asking, e, this.fallen));
     if (e.type === "battle" || e.type === "betray" || e.how && this.warOf(e.who[0])) { this.bookie.doubt("war"); this.loud = true; }
     if (e.how && e.who[0] === this.stage?.crown.holder) { this.bookie.doubt("crown"); this.loud = true; }
-    if (e.type === "coronation" || e.type === "founding") { this.asking = this.asking.filter((a) => a.q.kind !== "reign"); this.asking.push({ q: { kind: "reign", king: e.who[0], until: till(e.t) }, who: [e.who[0]], now: [e.who[0]], t: e.t }); }
-    else if (e.how) this.asking = this.asking.filter((a) => !(a.q.kind === "reign" && a.q.king === e.who[0]));
   }
   private cash(xs: Settled[]) {
     if (!xs.length) return;
@@ -159,10 +180,11 @@ export class Player {
   /** What to call somebody, going by what has been announced. */
   name = (id: Id) => (this.stage ? this.stage.title(P(this.realm, id)) : called(P(this.realm, id)));
   private tag() { if (this.stage) this.stage.stakes = new Map(this.hand.bets.map((b) => [b.pick !== null ? this.face(b.on, b.pick) : (b.on.kind === "reign" ? b.on.king : -1), { gold: b.gold, against: b.pick === null }])); }
-  private wish(f: () => void) { this.wishes.push(f); if (!this.queue.length) this.grant(); this.changed(); }
+  private wish(f: (r: Realm) => void) { this.savedT = -1; this.wishes.push(f); if (!this.queue.length) this.grant(); this.changed(); }
   private grant() {
     const from = this.realm.log.length;
-    for (const f of this.wishes.splice(0)) f();
+    for (const f of this.wishes.splice(0)) f(this.realm);
+    this.sending = 0;
     this.stageUp(this.realm.log.slice(from));
   }
   /** What somebody is trying to bet on. The odds come once the news has been told, so the telling has to finish even though time has stopped. */
@@ -231,6 +253,7 @@ export class Player {
     hand(this.realm);
     this.id = Date.now();
     this.savedT = -1;
+    this.savedAt = -Infinity;
     this.queue = [...this.realm.log];
     this.told = [];
     this.heard.clear();
@@ -241,7 +264,7 @@ export class Player {
   private recall(g: Game) {
     this.id = g.id;
     this.savedT = g.realm.t;
-    // Games are only saved once everything that has happened has been said.
+    // Whatever had not been said yet when it was saved is already in the record.
     this.told = g.realm.log.filter((e) => !e.quiet);
     this.heard = new Set(this.told.map((e) => e.id));
     this.blame = new Map(g.blame);
@@ -252,14 +275,29 @@ export class Player {
     this.bookie.ask(g.realm);
   }
 
-  // ---- saving. It happens by itself, whenever there is nothing left to say.
+  // ---- saving. It happens by itself every few seconds, and whenever they go somewhere else.
   save() {
-    if (this.binned || this.queue.length || this.now || this.wishes.length || this.realm.t < KEEP * 12) return;
+    if (this.binned) return;
     this.savedAt = performance.now();
     this.savedT = this.realm.t;
-    const id = this.id;
     // Copied now, because the realm will have moved on by the time the browser gets round to it.
-    void store({ id, realm: fork(this.realm), blame: [...this.blame], asking: structuredClone(this.asking) }).then((ok) => { if (id === this.id && this.unsaved === ok) { this.unsaved = !ok; this.changed(); } });
+    const id = this.id, realm = fork(this.realm), blame = new Map(this.blame);
+    let asking = structuredClone(this.asking);
+    if (this.queue.length || this.now || this.wishes.length) {
+      // They are leaving in the middle of the news. In the copy, all of it has been said and every letter has arrived.
+      const from = realm.log.length;
+      for (const f of this.wishes) f(realm);
+      let fallen = this.fallen;
+      for (const e of [...this.queue, ...realm.log.slice(from).filter((x) => !x.quiet)]) {
+        hear(realm, e);
+        ({ asking, fallen } = heed(realm, asking, e, fallen));
+        const b = fault(blame, e);
+        if (b > 0.25) blame.set(e.id, b);
+      }
+      lapse(realm);
+      asking = current(realm, asking);
+    }
+    void store({ id, realm, blame: [...blame], asking }).then((ok) => { if (id === this.id && this.unsaved === ok) { this.unsaved = !ok; this.changed(); } });
   }
   /** Leaving the page is the last chance. */
   private away = () => { if (document.hidden && this.realm.t !== this.savedT) this.save(); };
@@ -328,7 +366,7 @@ export class Player {
     this.cash(hear(s, e));
     this.wonder(e);
     this.tag();
-    const b = e.type === "raven" || e.type === "coin" ? 1 : Math.max(0, ...e.causes.map((c) => this.blame.get(c) ?? 0)) * (e.type === "saga" ? 1 : 0.78);
+    const b = fault(this.blame, e);
     if (b > 0.25) this.blame.set(e.id, b);
     if (e.heat >= 5) this.loud = true;
     if (e.type === "birth" || e.type === "lovechild") st.unborn.delete(e.who[0]);
@@ -362,16 +400,7 @@ export class Player {
     if (s.monarch !== null && st.crown.mode !== "fly") { st.crown.mode = "on"; st.crown.holder = s.monarch; }
     st.sync();
     this.cash(lapse(s));
-    // Anything that ended without a word.
-    this.asking = this.asking.filter((a) => (a.q.kind === "war" ? s.threads.some((t) => t.kind === "war" && t.cause === (a.q as { cause: Id }).cause) : a.q.kind === "reign" && a.q.king === s.monarch));
-    // So can one side of a war.
-    for (const a of this.asking) {
-      const w = a.q.kind === "war" ? threadsOf(s, "war").find((t) => t.cause === (a.q as { cause: Id }).cause) : undefined;
-      if (!w) continue;
-      const on = a.who.map((id) => w.sides.some((x) => x.first === id));
-      a.who = a.who.filter((_, i) => on[i]);
-      a.now = a.now.filter((_, i) => on[i]);
-    }
+    this.asking = current(s, this.asking);
     if (this.loud) this.bookie.askWar(s);
     if (this.bookie.stale(s, this.loud)) { this.bookie.ask(s); this.loud = false; }
   }

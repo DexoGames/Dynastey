@@ -1,3 +1,5 @@
+import { lettering } from "../lettering";
+import { clearing, type Box } from "./clearing";
 import { hash, clamp } from "../sim/rng";
 import { ageOf, alive, called, H, headOf, livingHouses, P, threadsOf } from "../sim/realm";
 import { lineOfSuccession } from "../sim/succession";
@@ -27,10 +29,9 @@ interface Crest extends Pt { id: Id; tx: number; ty: number; vx: number; vy: num
 const FACE = 66;
 /** Sizes a finished face is kept at, so it is never shrunk by much. */
 const LOOKS = [48, 64, 90, 128, 180, 256, 360, 512];
-const DISPLAY = '"Archivo Black", "Arial Black", sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, monospace';
 
-export interface StageEvents { pick: (id: Id | null) => void; house: (id: Id | null) => void; free: (manual: boolean) => void; /** How far down everybody's tree they are, in months, while that is open. */ year: (t: number | null) => void }
+export interface StageEvents { /** Somebody has been clicked, or nobody has. Says whether that has been dealt with already. */ tap: (id: Id | null) => boolean; pick: (id: Id | null) => void; house: (id: Id | null) => void; free: (manual: boolean) => void; /** How far down everybody's tree they are, in months, while that is open. */ year: (t: number | null) => void }
 
 export class Stage {
   c: C;
@@ -86,7 +87,7 @@ export class Stage {
   /** The parents of whoever is being pointed at, as far as anybody has been told, and the colour of the line to them. */
   private parents = new Map<Id, string>();
   /** Whoever is being written about, or bet on. The rest of the tree steps back, and the camera finds them, unless the viewer would rather look elsewhere. */
-  private topic: { ids: Id[]; covered: number; aside: number; lead: boolean; back: { x: number; y: number; z: number } | null; on: boolean; k: number } = { ids: [], covered: 0, aside: 0, lead: false, back: null, on: false, k: 0 };
+  private topic: { ids: Id[]; lead: boolean; back: { x: number; y: number; z: number } | null; on: boolean; k: number } = { ids: [], lead: false, back: null, on: false, k: 0 };
   /** On somebody's own tree, how whoever is being pointed at comes to be on it. The rest steps back the same way. */
   private kin: { line: Line | null; eye: Id | null; of: Layout | null; k: number } = { line: null, eye: null, of: null, k: 0 };
   /** Looking back once it is over: everybody there ever was, or one person's own tree. */
@@ -101,6 +102,8 @@ export class Stage {
   month = 0;
   /** How much of the bottom a caption card is covering right now. */
   covered = 0;
+  /** There are no caption cards, so nothing has to keep clear of them. */
+  wordless = false;
   /** Somebody's file is open down the left side. */
   docked = false;
   /** The record has moved on, but the audience has not caught up yet. */
@@ -151,8 +154,14 @@ export class Stage {
     this.inset = small ? { top: 86, bottom: 92, left: 14, right: 14 } : { top: 138, bottom: 104, left: 40, right: 40 };
   }
 
+  /** What this realm is lettered in. */
+  face = lettering("");
   load(r: Realm) {
     this.realm = r;
+    this.face = lettering(r.name);
+    // Anything lettered before it arrives has to be painted again.
+    const font = `20px ${this.face}`;
+    if (document.fonts && !document.fonts.check(font)) void document.fonts.load(font).then(() => { if (this.realm === r) { this.sprites.clear(); this.bannerSprites.clear(); } }, () => {});
     for (const v of [...this.sprites.values(), ...this.bannerSprites.values(), ...this.stamps.values(), ...[...this.looks.values()].map((x) => x.v)]) v.width = 0;
     for (const m of [this.nodes, this.crests, this.grown, this.before, this.tied, this.frayed, this.sides, this.sprites, this.power, this.bannerSprites, this.looks, this.stamps]) m.clear();
     this.unborn.clear();
@@ -324,11 +333,40 @@ export class Stage {
   private fit(pts: Pt[], maxZ: number, minZ: number, pad: number, on?: Pt, /** Stand them at the bottom, with everybody who came before above, instead of in the middle. */ low = false) {
     const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad;
     const y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad * 1.15;
-    const i = { ...this.inset, top: this.bare ? 56 : this.inset.top, bottom: this.bare ? 14 : this.topic.on ? this.topic.covered : this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left, right: this.inset.right + (this.topic.on ? this.topic.aside : 0) }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
+    const i = { ...this.inset, top: this.bare ? 56 : this.inset.top, bottom: this.bare ? 14 : this.wordless ? 44 : this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left, right: this.inset.right }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
     const z = clamp(Math.min(vw / (x2 - x1), vh / (y2 - y1)), minZ, maxZ);
     const mid = (a: number, b: number, room: number, want?: number) => { const over = Math.max(0, (b - a - room / z) / 2), m = (a + b) / 2; return want === undefined ? m : clamp(want, m - over, m + over); };
     return { x: mid(x1, x2, vw, on?.x) - (i.left - i.right) / 2 / z, y: (low ? y2 - vh / z / 2 : mid(y1, y2, vh, on?.y)) - (i.top - i.bottom) / 2 / z, z };
   }
+  /** Whatever is open over the tree, as last measured, and the banners. */
+  private over: Box[] = [];
+  private measured = -1;
+  private hidden(): Box[] {
+    if (this.now - this.measured > 0.15 || this.now < this.measured) {
+      this.measured = this.now;
+      const at = this.canvas.getBoundingClientRect(), gap = 8;
+      this.over = [...document.querySelectorAll("[data-over]")].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => ({ x1: r.left - at.left - gap, y1: r.top - at.top - gap, x2: r.right - at.left + gap, y2: r.bottom - at.top + gap }));
+    }
+    return this.bare || !this.hang.x ? this.over : [...this.over, { x1: 0, y1: 0, x2: this.hang.x, y2: this.hang.y + 8 }];
+  }
+  /** These people, in the largest part of the tree that nothing is covering. If they are too far apart for that, only the last of them. */
+  private aim(pts: Pt[], maxZ: number, minZ: number, pad: number, /** How much of the bottom belongs to a caption. */ low = 0): Pt & { z: number } {
+    const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad, y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad;
+    const over = low ? [...this.hidden(), { x1: 0, y1: this.h - low, x2: this.w, y2: this.h }] : this.hidden(), r = clearing(this.w, this.h, over, x2 - x1, y2 - y1, maxZ), last = pts[pts.length - 1];
+    const most = Math.min((r.x2 - r.x1) / (x2 - x1), (r.y2 - r.y1) / (y2 - y1)), z = clamp(most, minZ, maxZ);
+    if (most < minZ && pts.length > 1) return this.aim(pts.slice(1), maxZ, minZ, pad, low);
+    const mid = (a: number, b: number, room: number, want: number) => { const spare = Math.max(0, (b - a - room / z) / 2), m = (a + b) / 2; return clamp(want, m - spare, m + spare); };
+    return { x: mid(x1, x2, r.x2 - r.x1, last.x) - ((r.x1 + r.x2) / 2 - this.w / 2) / z, y: mid(y1, y2, r.y2 - r.y1, last.y) - ((r.y1 + r.y2) / 2 - this.h / 2) / z, z };
+  }
+  /** Moves over if something is in front of them. */
+  private uncover(id: Id) {
+    const p = this.layout!.spots.get(id), c = this.camTo;
+    if (!p) return;
+    const x = (p.x - c.x) * c.z + this.w / 2, y = (p.y - c.y) * c.z + this.h / 2, r = 56 * c.z;
+    if (x < r || x > this.w - r || y < r || y > this.h - r || this.hidden().some((o) => x + r > o.x1 && x - r < o.x2 && y + r > o.y1 && y - r * 1.3 < o.y2)) this.camTo = this.aim([p], c.z, Math.min(c.z, 0.5), 75);
+  }
+  /** Somebody they have just gone to look at, until whatever that opened has settled. */
+  private seek: { id: Id; until: number } | null = null;
   overview() {
     const s = this.realm;
     if (!s || !this.layout) return;
@@ -358,10 +396,11 @@ export class Stage {
   }
   follow() {
     this.manual = false;
+    this.seek = null;
     this.on.free(false);
   }
-  /** Light up these people while there is a panel open about them. `covered` is how much of the bottom it hides, and `aside` how much of the right. Nobody at all puts everything back. */
-  point(ids: Id[], covered = 0, aside = 0) {
+  /** Light up these people while there is a panel open about them. The camera finds them wherever the panel leaves room. Nobody at all puts everything back. */
+  point(ids: Id[]) {
     const t = this.topic;
     if (!ids.length) {
       if (t.on && t.lead && this.manual && t.back) this.camTo = t.back;
@@ -369,11 +408,13 @@ export class Stage {
       return;
     }
     if (!t.on) t.back = { ...this.camTo };
-    Object.assign(t, { ids, covered, aside, lead: true, on: true });
+    Object.assign(t, { ids, lead: true, on: true });
+    this.measured = -1;
     if (ids.some((id) => !this.layout?.spots.has(id) || this.small.has(id))) this.sync();
   }
   private take() {
     this.topic.lead = false;
+    this.seek = null;
     if (!this.manual) { this.manual = true; this.on.free(true); }
     this.shot = null;
     this.camTo = { ...this.cam };
@@ -384,6 +425,7 @@ export class Stage {
     this.take();
     const p = id !== undefined ? this.layout?.spots.get(id) : undefined;
     this.camTo = { x: p?.x ?? this.cam.x, y: p?.y ?? yearY(t), z: Math.max(0.7, this.cam.z) };
+    if (p) this.seek = { id: id!, until: this.now + 1.2 };
   }
   private toWorld(x: number, y: number): Pt {
     return { x: (x - this.w / 2) / this.cam.z + this.cam.x, y: (y - this.h / 2) / this.cam.z + this.cam.y };
@@ -431,11 +473,20 @@ export class Stage {
     if (!had || this.dragged || e.type === "pointercancel") return;
     const b = this.hitBanner(p);
     if (b !== null) { this.house = this.house === b ? null : b; this.on.house(this.house); return; }
-    const id = this.hitNode(p);
-    this.selected = id;
+    // The tree can move when somebody is picked, so a quick second click is on whoever the first one was on.
+    const last = this.tapped, now = performance.now(), twice = !!last && now - last.t < 400 && Math.hypot(p.x - last.x, p.y - last.y) < 10;
+    if (twice && last.shut) return;
+    const id = twice ? last.id : this.hitNode(p), over = this.on.tap(id);
+    // Picking the same person again puts them back.
+    const to = id === this.selected ? null : id;
+    this.tapped = { id, x: p.x, y: p.y, t: now, shut: over || to === null };
+    if (over) return;
+    this.selected = to;
     this.house = null;
-    this.on.pick(id);
+    if (to !== null && this.manual) this.seek = { id: to, until: this.now + 1.2 };
+    this.on.pick(to);
   };
+  private tapped: { id: Id | null; x: number; y: number; t: number; shut: boolean } | null = null;
   private leave = () => { this.hover = null; };
   private wheel = (e: WheelEvent) => {
     e.preventDefault();
@@ -512,13 +563,13 @@ export class Stage {
     about.k += ((about.on ? 1 : 0) - about.k) * (1 - Math.exp(-dt * 7));
     if (about.lead) {
       const pts = about.ids.map((i) => this.layout!.spots.get(i)).filter((p): p is Pt => !!p);
-      if (pts.length) this.camTo = this.fit(pts, 1.1, 0.3, 95);
+      if (pts.length) this.camTo = this.aim(pts, 1.1, 0.4, 95);
     } else if (!this.manual) {
       if (this.shot && this.now < this.shot.until) {
         const pts = this.shot.ids.map((i) => this.layout!.spots.get(i) ?? this.nodes.get(i)).filter((p): p is Pt => !!p);
-        if (pts.length) this.camTo = this.fit(pts, this.shot.z, 0.5, 150);
-      } else { this.shot = null; this.overview(); }
-    }
+        if (pts.length) this.camTo = this.docked ? this.aim(pts, this.shot.z, 0.5, 120, this.wordless ? 0 : this.inset.bottom + this.covered) : this.fit(pts, this.shot.z, 0.5, 150);
+      } else { this.shot = null; this.overview(); if (this.docked && this.selected !== null) this.uncover(this.selected); }
+    } else if (this.seek && this.now < this.seek.until) this.uncover(this.seek.id);
     const k = 1 - Math.exp(-dt * (this.shot || about.lead ? 2.6 : 1.7));
     this.cam.x += (this.camTo.x - this.cam.x) * k;
     this.cam.y += (this.camTo.y - this.cam.y) * k;
@@ -739,14 +790,16 @@ export class Stage {
     const nowY = yOf(yearY(this.month));
     // Decades, huge and faint, as if printed on the sheet.
     const size = clamp(150 * z, 54, 130);
-    c.font = `${size}px ${DISPLAY}`;
+    // On a phone there is no room for that, so each one is a small label on its own line.
+    const small = this.wordless;
+    c.font = `${small ? 12 : size}px ${this.face}`;
     c.textBaseline = "top";
     const decade = PX_YEAR * 10 * z, every = [10, 20, 50].find((n) => decade * n / 10 >= size * 0.95) ?? 100;
     const first = Math.floor((((0 - this.h / 2) / z + this.cam.y) / PX_YEAR) / every) * every;
     for (let y = first; yOf(y * PX_YEAR) < Math.min(this.h, nowY); y += every) {
       const py = yOf(y * PX_YEAR);
-      c.fillStyle = alpha(faint, 0.06);
-      c.fillText(String(s.startYear + y), 14, py + 4);
+      c.fillStyle = alpha(faint, small ? 0.45 : 0.06);
+      c.fillText(String(s.startYear + y), small ? 6 : 14, py + (small ? 5 : 4));
       c.fillStyle = alpha(faint, 0.22);
       c.fillRect(0, Math.round(py), this.w, 1.5);
     }
@@ -993,10 +1046,10 @@ export class Stage {
   }
 
   private tag(c: C, text: string, x: number, y: number, bg: string, fg: string, size: number, max: number, extra = "") {
-    c.font = `${size}px ${DISPLAY}`;
+    c.font = `${size}px ${this.face}`;
     c.textBaseline = "middle";
     let w = c.measureText(text).width;
-    if (w > max) { size *= max / w; c.font = `${size}px ${DISPLAY}`; w = max; }
+    if (w > max) { size *= max / w; c.font = `${size}px ${this.face}`; w = max; }
     const small = extra ? size * 0.88 : 0;
     let ew = 0;
     if (extra) { c.save(); c.font = `700 ${small}px ${MONO}`; ew = c.measureText(extra).width + 5; c.restore(); }
@@ -1240,7 +1293,7 @@ export class Stage {
       const z = rank === 0 ? 25 : 20;
       c.fillStyle = INK; c.fillRect(-z / 2 - 2, -z / 2 - 2, z + 4, z + 4);
       c.fillStyle = rank === 0 ? GOLD : CREAM; c.fillRect(-z / 2, -z / 2, z, z);
-      c.fillStyle = INK; c.font = `${z * 0.72}px ${DISPLAY}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(rank + 1), 0, 1.5);
+      c.fillStyle = INK; c.font = `${z * 0.72}px ${this.face}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(String(rank + 1), 0, 1.5);
       c.restore();
     }
     let y = r - 6;

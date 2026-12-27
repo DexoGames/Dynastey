@@ -35,7 +35,7 @@ It always opens on the start page: a new realm to begin, the one you left, your 
 | Esc | close a person |
 | ← → | next monarch or house, on the end screen |
 
-On a phone the tree has the screen, and the map, the story, the heirs, your coins and the raven wait along the bottom.
+On a phone the tree has the screen, and the map, the story, your coins, your bets and the raven wait along the bottom. The news is only in the story there.
 
 Drag and scroll to explore, click a person for their story so far, click a banner to see what a house is like, click **Follow** to keep them in shot, click a mark in the chronicle to see what led to it, click the strip along the bottom to visit a reign.
 
@@ -43,14 +43,14 @@ When the 250 years are up, you can keep watching until 500. The end screen says 
 
 ## Your realms
 
-Realms save themselves once ten years have passed, and carry on where you left them when you open them again. **L** (or the books in the corner) opens the page with all of them. The last 3 stay by themselves, and a new one takes the place of the oldest. Star a realm to keep it for good, up to 10. They are stored in your browser. Sign in with the account shared by every dexo.games site and they follow you to other devices too, with your betting record, which friends can see next to theirs.
+Realms save themselves, and carry on where you left them when you open them again. **L** (or the books in the corner) opens the page with all of them. The last 3 stay by themselves, and a new one takes the place of the oldest once it is ten years old. Star a realm to keep it for good, up to 10. They are stored in your browser. Sign in with the account shared by every dexo.games site and they follow you to other devices too, with your betting record, which friends can see next to theirs.
 
 ## Your hand in it
 
 You are nobody in particular, with a purse and one raven. Everything in `meddle.ts` goes through the same rules the characters live by, so nothing you do is guaranteed.
 
 - **Ravens.** Tell one person one thing you have seen. Swap the face on the letter and it becomes a lie. Whether they believe it depends on who they love, and what they do about it depends on who they are. Then the bird is away for 16 months.
-- **Bets** (`bets.ts`). The **Bet** button by your purse opens everything there is to bet on, and wars and coronations have one of their own. Three questions: who wins this war, will this monarch still rule in ten years, and who is crowned next. A bet always says what it pays and always pays it. Betting never changes the story. It pays out on news, as you hear it, and it stays on a side even if somebody's heir takes over the fight.
+- **Bets** (`bets.ts`). The **Bet** button by your purse opens everything there is to bet on, and wars and coronations have one of their own. Three questions: who wins this war, will this monarch still rule in ten years, and who is crowned next. A bet always says what it pays and always pays it. Bets that are still going wait in the bottom corner, with their chances now against their chances then. Betting never changes the story. It pays out on news, as you hear it, and it stays on a side even if somebody's heir takes over the fight.
 - **Sending money.** Makes somebody stronger, and nothing comes back. So you can bet on somebody and then help them, or lie about whoever is in their way. Being generous can get people talking.
 - **Calling the raven home** early costs a coin for every month it had left.
 - **Odds** (`odds.ts`, run in `bookie.worker.ts`) are the simulation itself, played forward many times from what is common knowledge: no hidden plots, forgeries or fathers. If you have been paying attention, you know better.
@@ -95,10 +95,11 @@ None of these is a scripted plot. They are rules that anyone can end up caught i
 ## Where things are
 
 - `src/sim`: the realm. No DOM, plain JSON state with its own random stream, so `fork(realm)` runs a possible future without touching the real one. The odds are made with it.
-- `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes, as stained glass (men are square cards and women are arched, and the sun behind them moves with their age), `chart.ts` draws the map.
+- `src/stage`: the canvas tree. `layout.ts` keeps parents side by side and hangs children from their own couple, `acting.ts` choreographs each kind of event, `portrait.ts` draws faces from genes, as stained glass (men are square cards and women are arched, and the sun behind them moves with their age), `chart.ts` draws the map, `clearing.ts` finds the part of the screen that no panel is covering, for the camera to put people in (anything that opens over the tree carries `data-over`).
 - `src/Root.tsx`: the start page, the saved realms and the realm being played, and which of them the address points to. The realm stays where it is while a page is open over it.
 - `src/player.ts`: holds back results and reveals them one beat at a time. Pace lives in `beat()`.
-- `src/shelf.ts`: saved realms, in IndexedDB. A save is the whole realm plus how much of it you have been told, taken when a month has finished playing out.
+- `src/lettering.ts`: which of six display fonts (all under the SIL Open Font License) a realm is lettered in, going by its name.
+- `src/shelf.ts`: saved realms, in IndexedDB. A save is the whole realm plus how much of it you have been told, taken every few seconds and whenever you leave.
 - `src/account`: the dexo.games account. `sync.ts` keeps the shelf in step with it: the browser always has the realm being played, and the account catches up every three minutes and whenever the page is left. If two copies differ, the one that has got further wins. The account decides which realms make way for new ones, because it hears about favourites from every device. The `dexo-account` files are built by the Accounts project, which also has the database (`realms`), so don't edit them here. To try it without the real one, see "Trying it locally" in the Accounts README.
 - `src/ui`: everything around the tree.
 - `/lab.html` (dev only): contact sheet of portraits, crests and icons.

@@ -18,7 +18,7 @@ export function perform(st: Stage, e: Happening, secs: number) {
   const speech = (p: Pt, text: string, bg = CREAM, fg = INK) => fx.act(Math.max(1, secs * 0.8), (c, k, age) => {
     const z = Math.min(1, age / 0.14) * (k > 0.88 ? (1 - k) / 0.12 : 1);
     c.translate(p.x + 34, p.y - 48); c.scale(z, z); c.rotate(Math.sin(age * 30) * 0.03 * Math.exp(-age * 3));
-    c.font = '17px "Archivo Black", sans-serif'; const w = c.measureText(text).width + 20;
+    c.font = `17px ${st.face}`; const w = c.measureText(text).width + 20;
     c.beginPath(); c.moveTo(0, -32); c.lineTo(w, -32); c.lineTo(w, 0); c.lineTo(22, 0); c.lineTo(2, 15); c.lineTo(9, 0); c.lineTo(0, 0); c.closePath();
     c.lineWidth = 6; c.strokeStyle = INK; c.lineJoin = "miter"; c.stroke(); c.fillStyle = bg; c.fill(); c.fillStyle = fg; c.textBaseline = "middle"; c.fillText(text, 10, -15);
   });

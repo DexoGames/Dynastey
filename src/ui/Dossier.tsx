@@ -41,7 +41,7 @@ export function Dossier({ player, id, following, onFollow, onPick, onSee, onSlip
   const suitors = dead ? [] : r.bonds.filter((b) => b.b === id && b.kind === "love" && b.str > 0.3 && b.a !== sp?.id && P(r, b.a).died === null && told(b.a) && !row("love").some((t) => t.b === b.a)).sort((a, b) => b.str - a.str).slice(0, 5);
   const lord = dead ? undefined : player.lords.find((l) => l.who === id);
   return (
-    <section className={s.dossier} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={player.name(id)}>
+    <section data-over className={s.dossier} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={player.name(id)}>
       <header>
         <Portrait realm={r} id={id} size={92} crown={r.monarch === id || st?.rivals.has(id)} rank={lord?.rank} />
         <div>
@@ -91,7 +91,7 @@ export function HouseCard({ player, id, onPick, onClose }: { player: Player; id:
   const lord = player.lords.find((l) => l.house === id), land = r.regions.filter((x) => player.land[x.id] === id), foes = h.fallen === null ? feuds(r).filter((f) => f.houses.includes(id) && !st?.hiddenThreads.has(f.id)) : [];
   const seats = r.reigns.filter((x) => x.house === id).length;
   return (
-    <section className={cx(s.dossier, s.house)} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={h.name}>
+    <section data-over className={cx(s.dossier, s.house)} style={{ "--c": c.main, "--cd": c.dark, "--cl": c.light } as CSSProperties} aria-label={h.name}>
       <header>
         <Shield house={h} size={62} />
         <div>

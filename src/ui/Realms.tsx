@@ -3,10 +3,12 @@ import { AccountButtons, SignInPrompt } from "../account/AccountButtons";
 import { LINES, mine, onStats } from "../account/stats";
 import { cloud, favour, remove } from "../account/sync";
 import { newSeed, SPAN, type Player } from "../player";
-import { covers, FAVOURITES, RECENT, type Cover } from "../shelf";
+import { chartOld, covers, FAVOURITES, RECENT, type Cover } from "../shelf";
 import { called, H, P, yearOf } from "../sim/realm";
 import type { Realm } from "../sim/types";
+import { lettered } from "../lettering";
 import { colourOf, cx, houseColour, Icon, Portrait } from "./bits";
+import { Country } from "./Country";
 import s from "./Pages.module.css";
 
 /** Has nowhere to go: the account has no room for it. */
@@ -15,7 +17,7 @@ const stuck = (c: Cover) => cloud.full && !c.away && c.up === undefined;
 /** What is on the shelf, and every change to it. */
 export function useShelf() {
   const [list, setList] = useState<Cover[] | null | undefined>(undefined);
-  const look = useCallback(async () => setList(await covers()), []);
+  const look = useCallback(async () => { const all = await covers(); setList(all); if (all && await chartOld(all)) setList(await covers()); }, []);
   useEffect(() => { void look(); return cloud.subscribe(() => void look()); }, [look]);
   return [list, look] as const;
 }
@@ -44,14 +46,15 @@ function Reigns({ realm: r }: { realm: Realm }) {
 export function Spine({ cover: c, note, busy, big, onOpen, children }: { cover: Cover; /** Something went wrong with it. */ note?: string; busy?: boolean; big?: boolean; onOpen: () => void; children?: ReactNode }) {
   const r = c.realm, heads = [...new Set(r.reigns.map((x) => x.who))], last = heads.pop()!, king = P(r, last);
   return (
-    <div className={cx(s.spine, big && s.big, busy && s.busy)} style={{ "--c": colourOf(r, last).main } as CSSProperties}>
+    <div className={cx(s.spine, big && s.big, busy && s.busy)} style={{ "--c": colourOf(r, last).main, ...lettered(r.name) } as CSSProperties}>
       <button className={s.open} onClick={onOpen}>
         <Portrait realm={r} id={last} size={big ? 104 : 84} crown expr="calm" label={called(king)} />
         <span className={s.about}>
           <b>{r.name}{stuck(c) && <span title="Only in this browser"><Icon name="lone" size={15} /></span>}</b>
           <span>{note ?? `${r.startYear}-${yearOf(r)}`}</span>
-          <span className={s.before}>{heads.slice(-6).map((id) => <Portrait key={id} realm={r} id={id} size={28} expr="calm" />)}</span>
+          <span className={s.before}>{heads.slice(big ? -5 : -4).map((id) => <Portrait key={id} realm={r} id={id} size={28} expr="calm" />)}</span>
         </span>
+        {r.regions && <Country realm={r} className={s.map} />}
         <Reigns realm={r} />
       </button>
       {children}
@@ -123,7 +126,7 @@ export function Realms({ player, onOpen, onNew, onBack, onHome, onGone }: { play
         <h1>Saved realms</h1>
         {stats.bets > 0 && <dl className={s.stats} aria-label="Your betting">{LINES.map((x) => <div key={x.label}><dt>{x.label}</dt><dd>{x.of(stats)}</dd></div>)}</dl>}
         {(list === null || player?.unsaved) && <p>This browser is not letting the game save.</p>}
-        {list?.length === 0 && !player?.unsaved && <p>None yet. A realm is saved once it is 10 years old.</p>}
+        {list?.length === 0 && !player?.unsaved && <p>None yet.</p>}
         {list?.some(stuck) && <p>Your account is full. Marked realms are only in this browser.</p>}
         {group("Latest", RECENT, rest)}
         {group("Favourites", FAVOURITES, favs)}

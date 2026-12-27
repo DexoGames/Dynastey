@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import type { Player } from "../player";
 import type { Id } from "../sim/types";
-import { BetButton } from "./Bets";
+import { Backed, BetButton, Riding } from "./Bets";
 import { cx, Icon } from "./bits";
-import { Race, Raven } from "./Hand";
+import { Raven } from "./Hand";
 import s from "./Dock.module.css";
 
 /** What can be slid up over the tree on a phone. */
-export type Sheet = "map" | "story" | "heirs";
+export type Sheet = "map" | "story" | "bets";
 const Fold = () => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l6-3v17l-6 3zM9.500 2l5 3v17l-5-3zM16 5l6-3v17l-6 3z" fill="currentColor" /></svg>;
 const Tree = () => <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 1h8v7h-3v3h7v5h2v7h-7v-7h3v-3H6v3h3v7H2v-7h2v-5h7V8H8z" fill="currentColor" /></svg>;
 
@@ -23,12 +23,12 @@ export function Dock({ player, sheet, onSheet, betting, onBet, writing, onWrite,
         <button className={s.tab} onClick={onNew}><svg width="22" height="22" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1v10M1 6h10" stroke="currentColor" strokeWidth="2.4" /></svg>New</button>
       </> : <>
         <BetButton player={player} on={betting} onBet={onBet} />
-        {tab("heirs", "Heirs", <Icon name="crown" size={22} />)}
+        {tab("bets", "My bets", player.hand.bets.length ? <Backed player={player} size={26} /> : <Icon name="coin" size={22} />)}
         <Raven player={player} onWrite={onWrite} writing={writing} />
       </>}
     </section>
   );
 }
 
-/** Everybody who might be next, to put money on. */
-export const Heirs = ({ player, onBet }: { player: Player; onBet: (id: Id) => void }) => <section className={s.heirs} aria-label="Next in line"><h2>Who is crowned next?</h2><Race player={player} onBet={onBet} size={52} /></section>;
+/** Everything they have money on. */
+export const Mine = ({ player, onPick }: { player: Player; onPick: (id: Id) => void }) => <section className={s.mine} aria-label="Your bets"><h2>My bets</h2><Riding player={player} onPick={onPick} tall /></section>;

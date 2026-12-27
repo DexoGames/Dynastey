@@ -14,7 +14,7 @@ import { believes, callHome, fare, give, hand, hearers, lies, tell, words } from
 import { battles, believed, tally } from "../src/sim/odds";
 import { deed } from "../src/sim/biography";
 import { outdated, REALMS, realmName } from "../src/sim/names";
-import { cover, named, retitle } from "../src/shelf";
+import { cover, crowded, named, retitle, type Cover } from "../src/shelf";
 import { movers } from "../src/sim/influence";
 import { kin, moments, records, stories } from "../src/sim/legend";
 import { feuds, isFree } from "../src/sim/lords";
@@ -22,6 +22,7 @@ import { lineOfSuccession } from "../src/sim/succession";
 import { kill } from "../src/sim/acts";
 import { Player } from "../src/player";
 import { sees, strings } from "../src/sim/sway";
+import { clearing } from "../src/stage/clearing";
 import { computeLayout, SPOUSE, weigh } from "../src/stage/layout";
 import { computePedigree, lineBetween, tie } from "../src/stage/pedigree";
 import { HOUSE_COLOURS } from "../src/stage/palette";
@@ -866,6 +867,23 @@ describe("what realms are called", () => {
     for (let i = 0; i < REALMS.length * 100; i++) { const x = realmName(1 + i * 6131); n[x] = (n[x] ?? 0) + 1; }
     expect(Object.keys(n).length).toBe(REALMS.length);
     expect(Math.max(...Object.values(n))).toBeLessThan(180);
+  });
+
+  it("finds the part of the screen that nothing is covering", () => {
+    const banners = { x1: 0, y1: 0, x2: 340, y2: 130 }, corner = { x1: 750, y1: 0, x2: 933, y2: 70 }, letter = { x1: 56, y1: 210, x2: 877, y2: 600 };
+    // Between the banners and the corner, above a tall letter.
+    expect(clearing(933, 600, [banners, corner, letter], 200, 200, 1.1)).toEqual({ x1: 340, y1: 0, x2: 750, y2: 210 });
+    expect(clearing(933, 600, [{ x1: 550, y1: 0, x2: 933, y2: 600 }], 200, 200, 1)).toEqual({ x1: 0, y1: 0, x2: 550, y2: 600 });
+    expect(clearing(100, 100, [{ x1: -9, y1: -9, x2: 200, y2: 200 }], 10, 10, 1)).toEqual({ x1: 0, y1: 0, x2: 100, y2: 100 });
+  });
+
+  it("never lets a realm that has only just started push out one that has got somewhere", () => {
+    const c = (id: number, years: number, fav = false) => ({ id, at: id, fav, realm: { t: years * 12 } }) as Cover, gone = (all: Cover[], g: Cover) => crowded([...all, g], g).map((x) => x.id);
+    const old = [c(1, 90), c(2, 250), c(3, 40), c(4, 120, true)];
+    expect(gone(old, c(9, 0))).toEqual([]);
+    expect(gone([...old, c(8, 3)], c(9, 0))).toEqual([8]);
+    expect(gone([...old, c(8, 3)], c(9, 10))).toEqual([1, 8]);
+    expect(gone([c(1, 90), c(8, 3)], c(9, 0))).toEqual([]);
   });
 
   it("gives old saves new names, never the same one twice, and changes nothing else", () => {

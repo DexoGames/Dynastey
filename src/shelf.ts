@@ -11,7 +11,7 @@ export interface Game { id: number; realm: Realm; blame: [Id, number][]; asking:
 export interface Cover {
   id: number;
   at: number;
-  /** Only the monarchs and their houses are in it. */
+  /** Only the monarchs and their houses are in it, and the map as it is now. Older ones have no map until the realm is opened. */
   realm: Realm;
   /** Whose account it belongs to, if it was played by somebody signed in. */
   owner?: string;
@@ -26,6 +26,9 @@ export interface Cover {
 }
 /** How many realms stay without being asked to, and how many favourites there can be. The database counts too. */
 export const RECENT = 3, FAVOURITES = 10;
+/** Years before a realm can take the place of another one. Until then it is on the shelf as well as the rest. */
+const GROWN = 10;
+export const young = (c: { realm: { t: number } }) => c.realm.t < GROWN * 12;
 
 const latest = (a: Cover, b: Cover) => b.at - a.at;
 const wait = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -69,12 +72,18 @@ const theirs = (c: Cover) => !c.owner || c.owner === who || (who === null && !c.
 export function cover({ id, realm: r }: Game, at = Date.now()): Cover {
   const people: Realm["people"] = [], houses: Realm["houses"] = [];
   for (const x of r.reigns) { const p = r.people[x.who]; people[p.id] = p; houses[p.house] = r.houses[p.house]; }
-  return { id, at, realm: { seed: r.seed, t: r.t, name: r.name, startYear: r.startYear, reigns: r.reigns, people, houses } as Realm };
+  // Whoever else has land only has to be recognised on the map.
+  for (const { holder: h } of r.regions) if (h !== null && !houses[h]) houses[h] = { ...r.houses[h], land: [], heads: [] };
+  const regions = r.regions.map((x) => ({ ...x, near: [], wild: 0 }));
+  return { id, at, realm: { seed: r.seed, t: r.t, name: r.name, startYear: r.startYear, reigns: r.reigns, people, houses, regions, capital: r.capital } as unknown as Realm };
 }
 
 let kept: (id: number) => void = () => {};
 /** Calls back whenever a realm has been put on the shelf. */
 export const onStore = (f: (id: number) => void) => { kept = f; };
+
+/** Which realms have to go to make room for this one. */
+export const crowded = (all: Cover[], g: { id: number; realm: { t: number } }) => all.filter((c) => !c.fav && c.id !== g.id).sort((a, b) => +young(a) - +young(b) || latest(a, b)).slice(RECENT - 1).filter((c) => !young(g) || young(c));
 
 /** Whether it worked. A browser can refuse, in private windows or when it is full, and the game goes on without. */
 export async function store(g: Game): Promise<boolean> {
@@ -83,11 +92,11 @@ export async function store(g: Game): Promise<boolean> {
       if (old && old.realm.t > g.realm.t) return; // another tab or device has taken it further
       covers.put({ ...cover(g), owner: old?.owner ?? who ?? undefined, up: old?.up, fav: old?.fav, owed: old?.owed });
       games.put(g);
-      if (old) return;
-      // A new one takes the place of the oldest. What is in the account is for the account to clear out: it knows about every device.
+      // A new one takes the place of the oldest once it has got somewhere, and of anything that has only just started. What is in the account is for the account to clear out: it knows about every device.
+      if (old && (!young(old) || young(g))) return;
       const all = covers.getAll();
       all.onsuccess = () => {
-        for (const c of (all.result as Cover[]).filter((x) => theirs(x) && !x.fav && x.id !== g.id).sort(latest).slice(RECENT - 1))
+        for (const c of crowded((all.result as Cover[]).filter(theirs), g))
           if (who === null || c.up === undefined) { covers.delete(c.id); games.delete(c.id); }
       };
     });
@@ -132,6 +141,17 @@ export async function fetchGame(id: number): Promise<Game | null> {
 export function retitle(g: Game, c?: Cover): Game {
   if (outdated(g.realm.name)) rechristen(g.realm, c && !outdated(c.realm.name) ? c.realm.name : realmName(g.realm.seed));
   return g;
+}
+/** Draws the map for covers from before they had one. Whether there were any. */
+export async function chartOld(all: Cover[]): Promise<boolean> {
+  let some = false;
+  for (const c of all) {
+    if (c.away || c.realm.regions) continue;
+    const g = await fetchGame(c.id);
+    if (!g?.realm.regions) continue;
+    try { await change(c.id, (old, covers) => { if (old && !old.realm.regions && old.realm.t === g.realm.t) covers.put({ ...old, realm: cover(g).realm }); }); some = true; } catch { /* it does without */ }
+  }
+  return some;
 }
 /** Whether a realm on this shelf is in somebody else's account. */
 export async function others(id: number): Promise<boolean> {

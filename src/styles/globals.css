@@ -22,7 +22,9 @@
     --bone-dim: #9b9588;
     --line-on-black: rgba(236, 230, 219, 0.12);
 
-    --font-display: "Archivo Black", "Arial Black", system-ui, sans-serif;
+    /* The game's own lettering. Inside a realm, --font-display is the realm's: see lettering.ts. */
+    --font-brand: "Archivo Black", "Arial Black", system-ui, sans-serif;
+    --font-display: var(--font-brand);
     --font-mono: "JetBrains Mono", ui-monospace, "Courier New", monospace;
 
     --nav-h: 56px;
@@ -60,6 +62,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @font-face { font-family: "Archivo Black"; src: url("/fonts/archivo-black-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Alfa Slab One"; src: url("/fonts/alfa-slab-one-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Russo One"; src: url("/fonts/russo-one-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Yeseva One"; src: url("/fonts/yeseva-one-400.woff2") format("woff2"); font-weight: 400; font-display: swap; size-adjust: 106%; }
+@font-face { font-family: "Titan One"; src: url("/fonts/titan-one-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Darker Grotesque"; src: url("/fonts/darker-grotesque-900.woff2") format("woff2"); font-weight: 400; font-display: swap; size-adjust: 122%; }
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-500.woff2") format("woff2"); font-weight: 500; font-display: swap; }
 @font-face { font-family: "JetBrains Mono"; src: url("/fonts/jetbrains-mono-700.woff2") format("woff2"); font-weight: 700; font-display: swap; }
