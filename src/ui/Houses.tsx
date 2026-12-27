@@ -1,10 +1,11 @@
-import { useMemo, useState, type CSSProperties, type PointerEvent } from "react";
+import { useContext, useMemo, useState, type CSSProperties, type PointerEvent } from "react";
 import { annals, crownsOf, endOf, headsOf, landAt, landFrom } from "../sim/annals";
 import { manner } from "../sim/nature";
 import { called, H, P, yearOf } from "../sim/realm";
 import type { Id, Realm } from "../sim/types";
 import { Crest, houseColour, Icon, Portrait, Prose, Shield, useTitle } from "./bits";
 import { Line, span, type Go } from "./Line";
+import { When } from "./when";
 import e from "./Epilogue.module.css";
 import s from "./Houses.module.css";
 
@@ -27,13 +28,13 @@ function Land({ realm: r, id, from, to, top }: { realm: Realm; id: Id; from: num
 export function Families({ realm: r, go }: { realm: Realm; go: Go }) {
   const name = useTitle(r);
   const top = useMemo(() => Math.max(1, ...r.houses.flatMap((h) => h.land)), [r]);
-  const [at, setAt] = useState<{ id: Id; t: number } | null>(null);
+  const [at, setAt] = useState<{ id: Id; t: number } | null>(null), { peek } = useContext(When);
   const pos = (t: number) => `${(t / r.t) * 100}%`;
   const ticks = Array.from({ length: Math.floor(r.t / 600) + 1 }, (_, i) => i * 600);
-  const point = (id: Id) => (q: PointerEvent<HTMLElement>) => { const b = q.currentTarget.getBoundingClientRect(); setAt({ id, t: Math.max(0, Math.min(r.t, ((q.clientX - b.left) / b.width) * r.t)) }); };
+  const point = (id: Id) => (q: PointerEvent<HTMLElement>) => { const b = q.currentTarget.getBoundingClientRect(); const t = Math.max(0, Math.min(r.t, ((q.clientX - b.left) / b.width) * r.t)); setAt({ id, t }); peek(Math.floor(t / 12) * 12); };
   const lead = at && headsOf(r, at.id).find((x) => at.t >= x.from && at.t < x.to), here = at !== null && at.t >= H(r, at.id).founded && at.t <= endOf(r, at.id);
   return (
-    <div className={s.families} onPointerLeave={() => setAt(null)}>
+    <div className={s.families} onPointerLeave={() => { setAt(null); peek(null); }}>
       <div className={s.years} aria-hidden="true">{ticks.map((t) => <span key={t} style={{ left: pos(t) }}>{yearOf(r, t)}</span>)}</div>
       <ul>
         {r.houses.map((h) => {
@@ -62,7 +63,7 @@ export function Families({ realm: r, go }: { realm: Realm; go: Go }) {
 
 /** One house, from one end to the other. */
 export function House({ realm: r, id, go, onClose }: { realm: Realm; id: Id; go: Go; onClose: () => void }) {
-  const name = useTitle(r);
+  const name = useTitle(r), { peek } = useContext(When);
   const h = H(r, id), a = useMemo(() => annals(r, id), [r, id]), end = endOf(r, id), top = Math.max(1, ...h.land), peak = h.land.indexOf(top);
   const first = Math.max(0, a.marks.findIndex((m) => m.type === "coronation" && m.houses[0] === id));
   const ruled = new Set(a.crowns.map((x) => x.who)), at = landFrom(r, id) + peak * 12, k = (at - h.founded) / Math.max(12, end - h.founded);
@@ -89,7 +90,7 @@ export function House({ realm: r, id, go, onClose }: { realm: Realm; id: Id; go:
         </div>}
       </Line>}
       <ol className={s.led} aria-label="Everybody who led it" style={{ "--row": Math.ceil(a.heads.length / Math.ceil(a.heads.length / 12)) } as CSSProperties}>
-        {a.heads.map((x) => <li key={x.from}><Portrait realm={r} id={x.who} size={52} expr="calm" crown={ruled.has(x.who)} label={called(P(r, x.who))} onPick={go.who} /><b>{name(x.who)}</b><span>{span(yearOf(r, x.from), yearOf(r, x.to))}</span></li>)}
+        {a.heads.map((x) => <li key={x.from} onMouseEnter={() => peek(x.from)} onMouseLeave={() => peek(null)}><Portrait realm={r} id={x.who} size={52} expr="calm" crown={ruled.has(x.who)} label={called(P(r, x.who))} onPick={go.who} /><b>{name(x.who)}</b><span>{span(yearOf(r, x.from), yearOf(r, x.to))}</span></li>)}
       </ol>
     </article>
   );

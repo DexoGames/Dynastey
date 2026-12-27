@@ -63,10 +63,9 @@
 @keyframes flick { to { transform: scaleY(1.1) skewX(3deg); } }
 
 @media (max-width: 900px) {
-    .side { border-left: 0; border-top: 2px solid var(--accent); }
-    .side { display: block; overflow-y: auto; }
-    .open { padding: 8px 12px; gap: 6px; border-bottom: 0; background: none; }
-    .log { display: block; padding: 10px 12px 24px; overflow: visible; }
+    .side { display: block; border: 0; }
+    .open { padding: 12px 54px 8px 14px; gap: 6px; border-bottom: 0; background: none; }
+    .log { display: block; padding: 12px 14px 20px; overflow: visible; }
     .entry { margin-bottom: 11px; }
 }
 
@@ -97,7 +96,7 @@
 .hate { flex: 1; display: grid; place-items: center; color: var(--bone); background: linear-gradient(90deg, var(--c) 50%, var(--c2) 50%) 0 50% / 100% calc(2px + 7px * var(--k)) no-repeat; }
 .hate svg { background: var(--black-soft); padding: 0 5px; box-sizing: content-box; }
 @media (max-width: 900px) {
-    .powers { padding: 20px 12px 6px; gap: 14px 0; border-bottom: 0; background: none; }
+    .powers { padding: 22px 14px 14px; gap: 14px 0; border-bottom: 0; background: none; }
     .powers > span { flex-wrap: wrap; row-gap: 14px; }
     .hate svg { background: var(--black); }
 }

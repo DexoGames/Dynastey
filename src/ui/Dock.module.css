@@ -1,0 +1,7 @@
+.dock { position: relative; z-index: 47; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--black); border-top: 2px solid var(--accent); padding-bottom: env(safe-area-inset-bottom); }
+.tab { display: grid; place-content: center; justify-items: center; gap: 4px; min-width: 0; color: var(--bone-dim); font-size: 0.66rem; font-weight: 700; line-height: 1; }
+.tab.on { background: var(--bone); color: var(--ink); }
+.heirs { display: grid; gap: 30px; padding: 18px 16px 18px; }
+.heirs h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; line-height: 1.2; padding-right: 30px; }
+.heirs ol { justify-content: space-between; padding: 0; }
+.heirs p { font-size: 0.8rem; color: var(--bone-dim); }

@@ -7,39 +7,47 @@ import { ICONS } from "../stage/icons";
 import { colourOf, cx, Icon, Portrait } from "./bits";
 import s from "./Hand.module.css";
 
-/** The other end of the timeline: who might be next, and what the audience has to say about it. */
-export function Hand({ player, onBet, onWrite, writing }: { player: Player; onBet: (id: Id) => void; onWrite: () => void; writing: boolean }) {
+/** Everybody who might be next, standing on their chances. */
+export function Race({ player, onBet, size = 36 }: { player: Player; onBet: (id: Id) => void; size?: number }) {
   const r = player.realm, h = player.hand, odds = player.bookie.odds, st = player.stage;
   const seen = (id: Id) => !st?.unborn.has(id) && (P(r, id).died === null || st?.undead.has(id)) && id !== st?.crown.holder;
   const mine = new Map(h.bets.filter((x) => x.on.kind === "next").map((x) => [x.pick, x]));
   const run = [...new Set([...Object.keys(odds).map(Number), ...[...mine.keys()].filter((id) => id !== null)])].filter((id) => id < r.people.length && seen(id)).sort((a, b) => (odds[b] ?? 0) - (odds[a] ?? 0));
   const show = [...run.filter((id, i) => i < 5 || mine.has(id))].sort((a, b) => Number(mine.has(b)) - Number(mine.has(a)) || run.indexOf(a) - run.indexOf(b)).slice(0, 5).sort((a, b) => run.indexOf(a) - run.indexOf(b));
-  const home = player.ready, news = home && player.known().length > 0, cost = home ? 0 : fare(r), call = cost > 0 && player.purse >= cost;
   return (
-    <section className={s.hand} aria-label="Next in line">
-      <ol className={s.race}>
-        {show.map((id) => {
-          const p = odds[id] ?? 0, x = mine.get(id);
-          return (
-            <li key={id} style={{ "--c": colourOf(r, id).main, "--p": p } as CSSProperties}>
-              <Portrait realm={r} id={id} size={36} onPick={onBet} label={`Bet on ${player.name(id)} to be crowned next`} />
-              <span className={s.step}>{Math.round(p * 100)}%</span>
-              {x && <span className={s.stake} title={`${x.gold} coins on ${player.name(id)}`}>{x.gold}</span>}
-            </li>
-          );
-        })}
-      </ol>
-      <p className={s.purse} title="Your coins"><Icon name="coin" size={16} /><b>{player.purse}</b></p>
-      <button className={cx(s.roost, writing && s.on)} onClick={home ? onWrite : () => player.callHome()} disabled={!home && !call} aria-label={home ? "Write a letter" : call ? `Call the raven home for ${cost} coins` : "The raven is away"} title={home ? "Write a letter (R)" : call ? `Call the raven home for ${cost} coins` : "The raven is away"}>
-        <Roost home={home} news={news && !writing} left={home ? 0 : Math.max(0, Math.min(1, (h.back - r.t) / AWAY))} />
-        {call && <span className={s.fare}><Icon name="coin" size={11} />{cost}</span>}
-      </button>
-    </section>
+    <ol className={s.race}>
+      {show.map((id) => {
+        const p = odds[id] ?? 0, x = mine.get(id);
+        return (
+          <li key={id} style={{ "--c": colourOf(r, id).main, "--p": p, width: size } as CSSProperties}>
+            <Portrait realm={r} id={id} size={size} onPick={onBet} label={`Bet on ${player.name(id)} to be crowned next`} />
+            <span className={s.step}>{Math.round(p * 100)}%</span>
+            {x && <span className={s.stake} title={`${x.gold} coins on ${player.name(id)}`}>{x.gold}</span>}
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
+/** The one bird, and how long until it is back. */
+export function Raven({ player, onWrite, writing }: { player: Player; onWrite: () => void; writing: boolean }) {
+  const r = player.realm, h = player.hand, home = player.ready, news = home && player.known().length > 0, cost = home ? 0 : fare(r), call = cost > 0 && player.purse >= cost;
+  return (
+    <button className={cx(s.roost, writing && s.on)} onClick={home ? onWrite : () => player.callHome()} disabled={!home && !call} aria-label={home ? "Write a letter" : call ? `Call the raven home for ${cost} coins` : "The raven is away"} title={home ? "Write a letter (R)" : call ? `Call the raven home for ${cost} coins` : "The raven is away"}>
+      <Roost home={home} news={news && !writing} left={home ? 0 : Math.max(0, Math.min(1, (h.back - r.t) / AWAY))} />
+      {call && <span className={s.fare}><Icon name="coin" size={11} />{cost}</span>}
+    </button>
+  );
+}
+
+/** The other end of the timeline: who might be next, and the bird. */
+export const Hand = ({ player, onBet, onWrite, writing }: { player: Player; onBet: (id: Id) => void; onWrite: () => void; writing: boolean }) => (
+  <section className={s.hand} aria-label="Next in line"><Race player={player} onBet={onBet} /><Raven player={player} onWrite={onWrite} writing={writing} /></section>
+);
+
 /** On the perch with a letter, or a speck on its way back. */
-function Roost({ home, news, left }: { home: boolean; news: boolean; left: number }) {
+export function Roost({ home, news, left }: { home: boolean; news: boolean; left: number }) {
   return (
     <svg viewBox="0 0 64 60" aria-hidden="true">
       <path d="M0 47h64M50 47v13M14 47v13" stroke="#14130f" strokeWidth="4" fill="none" />

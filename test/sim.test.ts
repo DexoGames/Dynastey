@@ -6,6 +6,7 @@ import { addUp } from "../src/account/stats";
 import { unzip, zip } from "../src/account/zip";
 import { biography } from "../src/sim/biography";
 import { annals } from "../src/sim/annals";
+import { atlas, ruledBy, sheetAt } from "../src/sim/atlas";
 import { appraise } from "../src/sim/aims";
 import { Bookie } from "../src/bookie";
 import { amounts, bet, hear, lapse, pays } from "../src/sim/bets";
@@ -797,7 +798,7 @@ describe("betting in the middle of the news", () => {
     const { p, run, done } = seat((x) => x.now?.type === "battle");
     const q = war(p)!, who = p.runners(q)[0], t = p.realm.t;
     expect(p.bookie.chance(q, who)).toBeNull();
-    p.hold(true, q);
+    p.hold(true, [q]);
     run(60);
     expect(p.over(q) || p.bookie.chance(q, who) !== null).toBe(true);
     expect(p.realm.t).toBe(t);
@@ -903,5 +904,28 @@ describe("influential people", () => {
     expect(new Set(all.map((x) => x.split(" [")[0])).size).toBeGreaterThan(6);
     // Early history has longer to matter, and must not crowd out everything after it.
     for (const [a, b] of [[0, 1000], [1000, 2000], [2000, 3000]]) expect(when.filter((t) => t >= a && t < b).length / when.length).toBeGreaterThan(0.12);
+  });
+
+  it("works out old maps from what happened", () => {
+    for (const seed of [3, 11, 42]) {
+      const r = createRealm(seed), was: { t: number; land: (number | null)[]; king: number | null; rivals: string; free: number[] }[] = [];
+      while (r.t < 1800) { step(r); was.push({ t: r.t, land: r.regions.map((x) => x.holder), king: r.monarch, rivals: schisms(r).map((x) => x.king).sort().join(), free: r.houses.filter((h) => r.regions.some((x) => x.holder === h.id) && isFree(r, h.id)).map((h) => h.id) }); }
+      const all = atlas(r);
+      let land = 0, kings = 0, rivals = 0, free = 0;
+      for (const w of was) {
+        const a = sheetAt(all, w.t);
+        land += Number(a.land.join() !== w.land.join());
+        kings += Number(ruledBy(r, all, w.t).holder !== w.king);
+        rivals += Number(a.crowns.map((c) => c.king).sort().join() !== w.rivals);
+        free += Number([...a.free].sort((x, y) => x - y).join() !== w.free.join());
+      }
+      // A house with nobody left to lead it loses its land without a word, and that is only written down once a year.
+      expect(land).toBeLessThan(25);
+      expect(kings).toBe(0);
+      expect(rivals).toBeLessThan(5);
+      expect(free).toBeLessThan(90);
+      // The last one is the one they were left with.
+      expect(all[all.length - 1].land).toEqual(r.regions.map((x) => x.holder));
+    }
   });
 });

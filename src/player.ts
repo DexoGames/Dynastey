@@ -113,7 +113,13 @@ export class Player {
     const w = this.warOf(id);
     if (w) return w.q;
     const king = this.stage?.crown.holder ?? this.realm.monarch;
-    return king !== id ? { kind: "next" } : betOn(this.realm, { kind: "reign", king: id, until: 0 })?.on ?? this.asking.find((a) => a.q.kind === "reign" && a.q.king === id && this.realm.t - a.t < 12)?.q ?? { kind: "reign", king: id, until: till(this.realm.t) };
+    return king !== id ? { kind: "next" } : this.reign(id);
+  }
+  private reign(id: Id): Question { return betOn(this.realm, { kind: "reign", king: id, until: 0 })?.on ?? this.asking.find((a) => a.q.kind === "reign" && a.q.king === id && this.realm.t - a.t < 30)?.q ?? { kind: "reign", king: id, until: till(this.realm.t) }; }
+  /** Everything there is to bet on today. */
+  questions(): Question[] {
+    const king = this.stage ? this.stage.crown.holder : this.realm.monarch, wars = this.asking.filter((a) => a.q.kind === "war" && a.who.length > 1).map((a) => a.q);
+    return [...wars.reverse(), { kind: "next" }, ...(king !== null && !this.gone(king) ? [this.reign(king)] : [])];
   }
   private warOf(id: Id) { return this.asking.find((a) => a.q.kind === "war" && a.now.includes(id)); }
   /** Whoever stands for one side of a question today, and which side somebody stands for. */
@@ -160,8 +166,8 @@ export class Player {
     this.stageUp(this.realm.log.slice(from));
   }
   /** What somebody is trying to bet on. The odds come once the news has been told, so the telling has to finish even though time has stopped. */
-  private wants: Question | null = null;
-  private owed() { const q = this.wants; return !!q && (!!this.now || this.queue.length > 0) && this.bookie.chance(q, q.kind === "war" ? this.runners(q)[0] ?? null : q.kind === "reign" ? q.king : null) === null; }
+  private wants: Question[] = [];
+  private owed() { return (!!this.now || this.queue.length > 0) && this.wants.some((q) => !this.over(q) && this.bookie.chance(q, q.kind === "war" ? this.runners(q)[0] ?? null : q.kind === "reign" ? q.king : null) === null); }
   /** Nothing left to bet on: the war has ended, or the reign has. */
   over(q: Question): boolean {
     if (q.kind === "next") return false;
@@ -171,8 +177,8 @@ export class Player {
   stands(q: Question, pick: Id): boolean { return q.kind === "war" ? this.runners(q).includes(pick) : !this.gone(pick) && (q.kind === "reign" || pick !== (this.stage?.crown.holder ?? this.realm.monarch)); }
   private gone(id: Id) { return P(this.realm, id).died !== null && !this.stage?.undead.has(id); }
   /** Stop for a moment, without forgetting whether it was stopped already. */
-  hold(on: boolean, q: Question | null = null) {
-    this.wants = on ? q : null;
+  hold(on: boolean, about: Question[] = []) {
+    this.wants = on ? about : [];
     if (on && !this.paused) { this.paused = this.held = true; this.changed(); }
     else if (!on && this.held) { this.paused = this.held = false; this.last = performance.now(); this.changed(); }
   }
@@ -193,7 +199,7 @@ export class Player {
   private changed() { this.version++; for (const f of this.subs) f(); }
 
   start() { this.last = performance.now(); this.raf = requestAnimationFrame(this.tick); document.addEventListener("visibilitychange", this.away); }
-  stop() { cancelAnimationFrame(this.raf); document.removeEventListener("visibilitychange", this.away); }
+  stop() { cancelAnimationFrame(this.raf); document.removeEventListener("visibilitychange", this.away); this.bookie.close(); }
   attach(stage: Stage) { this.stage = stage; stage.load(this.realm); this.recrown(); }
 
   reseed(seed: number) { this.begin(createRealm(seed), null); }
@@ -207,7 +213,7 @@ export class Player {
     this.wishes = [];
     this.settled = [];
     this.sending = 0;
-    this.wants = null;
+    this.wants = [];
     this.bookie.reset();
     this.now = null;
     this.month = 0;
@@ -253,7 +259,7 @@ export class Player {
     this.savedT = this.realm.t;
     const id = this.id;
     // Copied now, because the realm will have moved on by the time the browser gets round to it.
-    void store(structuredClone({ id, realm: this.realm, blame: [...this.blame], asking: this.asking })).then((ok) => { if (id === this.id && this.unsaved === ok) { this.unsaved = !ok; this.changed(); } });
+    void store({ id, realm: fork(this.realm), blame: [...this.blame], asking: structuredClone(this.asking) }).then((ok) => { if (id === this.id && this.unsaved === ok) { this.unsaved = !ok; this.changed(); } });
   }
   /** Leaving the page is the last chance. */
   private away = () => { if (document.hidden && this.realm.t !== this.savedT) this.save(); };
@@ -373,7 +379,7 @@ export class Player {
 }
 /** A game saved by an older version might be missing something. Better to find out before it is on the table. */
 export function playable(g: Game): boolean { try { step(fork(g.realm)); return true; } catch { return false; } }
-export const seedFromHash = () => { const n = parseInt(location.hash.slice(1), 36); return Number.isFinite(n) && n > 0 ? n % 2147483647 : 0; };
+export const seedFromHash = () => { if (location.hash === "#realms") return 0; const n = parseInt(location.hash.slice(1), 36); return Number.isFinite(n) && n > 0 ? n % 2147483647 : 0; };
 /** Somewhere they have not just been, and do not have on the shelf. */
 export function newSeed() {
   const been = new Set([...shelved, ...lately()]);

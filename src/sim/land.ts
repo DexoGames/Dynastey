@@ -117,7 +117,11 @@ export function settleIn(s: Realm, shares: [Id, number][]) {
 
 export const r$ = (r: Region) => `[r${r.id}|${r.name}]`;
 export const holdings = (s: Realm, h: Id) => s.regions.filter((r) => r.holder === h);
-export const seatOf = (s: Realm, h: Id): Region | null => holdings(s, h).sort((a, b) => Number(b.id === s.capital) - Number(a.id === s.capital) || Number(b.heart === h) - Number(a.heart === h) || a.since - b.since || b.wealth - a.wealth)[0] ?? null;
+export function seatOf(s: Realm, h: Id): Region | null {
+  let a: Region | null = null;
+  for (const b of s.regions) if (b.holder === h && (!a || (Number(b.id === s.capital) - Number(a.id === s.capital) || Number(b.heart === h) - Number(a.heart === h) || a.since - b.since || b.wealth - a.wealth) > 0)) a = b;
+  return a;
+}
 /** How far it is from each region to the others. Holders change, but the map never does. */
 const roads = new WeakMap<Region, number[]>();
 export function hops(s: Realm, a: Region, b: Region): number {
@@ -223,6 +227,8 @@ export function raiseCrown(s: Realm, p: Person, houses: Id[], e: Happening) {
   for (const t of schisms(s)) t.houses = t.houses.filter((h) => !houses.includes(h));
   for (const h of [p.house, ...houses]) H(s, h).free = null;
   addThread(s, { kind: "schism", king: p.id, houses: [...new Set([p.house, ...houses])], cause: e.id });
+  const others = houses.filter((h) => h !== p.house);
+  if (others.length) e.sworn = others;
 }
 export function endSchism(s: Realm, t: Schism) {
   delete P(s, t.king).rival;

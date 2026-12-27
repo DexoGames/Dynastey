@@ -21,6 +21,8 @@ export interface Look {
   hover: Id | null;
   names: boolean;
   wash: Map<Id, { from: Id | null; x: number; y: number; k: number }>;
+  /** Looking back, when nobody remembers where the trouble was. */
+  past?: boolean;
 }
 
 const hash = (a: number, b: number, c = 0) => { const x = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return x - Math.floor(x); };
@@ -134,7 +136,7 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
     c.lineWidth = Math.max(1, z * 0.32);
     for (const q of m.marks[i]) mark(c, r.kind, q, z * 1.25);
     // Trouble shows as hatching, closer to black the closer it is to boiling over.
-    if (own !== null && r.unrest > 0.42) {
+    if (own !== null && !o.past && r.unrest > 0.42) {
       c.strokeStyle = alpha(INK, Math.min(0.6, (r.unrest - 0.38) * 2.2));
       c.lineWidth = Math.max(1.1, z * 0.42);
       c.beginPath();

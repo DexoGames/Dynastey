@@ -49,15 +49,23 @@ export async function start() {
     heard();
   });
 }
-/** Follows a player. `resume` opens a realm that has got further somewhere else. */
+let begun = false;
+/** Starts keeping the shelf in step, whether or not anybody is playing yet. */
+export function begin() {
+  if (begun) return;
+  begun = true;
+  // The one being watched goes up now and then. Anything else has just been put away.
+  onStore((id) => { if (document.hidden || !player || player.done || id !== player.id || Date.now() - (sent.get(id) ?? 0) > EVERY) leave(id); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); else if (player) leave(player.id); });
+  void start();
+  keepScore();
+}
+/** Follows a player, until it is told to stop. `resume` opens a realm that has got further somewhere else. */
 export function follow(p: Player, resume: (id: number) => void) {
   player = p;
   open = resume;
-  // The one being watched goes up now and then. Anything else has just been put away.
-  onStore((id) => { if (document.hidden || p.done || id !== p.id || Date.now() - (sent.get(id) ?? 0) > EVERY) leave(id); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) leave(p.id); else catchUp(); });
-  void start();
-  keepScore();
+  begin();
+  return () => { if (player === p) { player = null; open = () => {}; } };
 }
 const leave = (id: number) => { if (me) void inTurn(async () => { if (await send(id)) await sync(); }).catch(() => {}); };
 const catchUp = () => { if (me) void inTurn(sync).catch(() => {}); }; // offline: tried again next time

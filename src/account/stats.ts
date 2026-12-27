@@ -6,7 +6,8 @@ export interface Result { won: number; big: number; right: number; wrong: number
 export interface Totals { realms: number; most: number; big: number; all: number; right: number; bets: number }
 
 const saves = createSaves({ app: "dynastey", docs: ["realms"] });
-export const follow = () => void saves.start();
+let following = false;
+export const follow = () => { if (!following) { following = true; void saves.start(); } };
 
 /** The realm has had its 250 years. */
 export const finish = (id: number, h: Hand) => saves.put("realms", String(id), { won: h.won ?? 0, big: h.big ?? 0, right: h.score[0], wrong: h.score[1] } satisfies Result);

@@ -7,3 +7,9 @@
 .ribbon button:hover::after, .ribbon button:focus-visible::after { opacity: 1; }
 .ribbon button:nth-last-child(-n + 4):not(:nth-child(-n + 4))::after { left: auto; right: 0; }
 @media (hover: none), (max-width: 700px) { .ribbon button::after { display: none; } }
+/* While it plays on a phone it is only how far along they are. Looking back, it is how to get around. */
+@media (max-width: 900px) {
+    .ribbon:not(.scrub) { pointer-events: none; }
+    .ribbon:not(.scrub) button { display: none; }
+    .scrub { z-index: 46; touch-action: none; }
+}

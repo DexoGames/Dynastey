@@ -2,18 +2,22 @@ import type { CSSProperties } from "react";
 import { DEATH_ICON, iconOf } from "../stage/icons";
 import { H, P, called, threadsOf, yearOf } from "../sim/realm";
 import { words } from "../sim/meddle";
-import type { Happening, Id, Realm, Word } from "../sim/types";
-import { isScene } from "../player";
+import type { Happening, Id, Question, Realm, Word } from "../sim/types";
+import { betOn } from "../sim/bets";
+import { isScene, type Player } from "../player";
 import { colourOf, cx, houseColour, Icon, Portrait, Prose, Shield, Worn, useTitle } from "./bits";
 import s from "./Scene.module.css";
 
-interface Props { realm: Realm; holder: Id | null; event: Happening | null; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean; onWrite?: (w: Word) => void }
+interface Props { player: Player; realm: Realm; holder: Id | null; event: Happening | null; onPick: (id: Id) => void; onSkip: () => void; beside?: boolean; onWrite?: (w: Word) => void; onBet?: (q: Question) => void }
 
 /** Small beats get a subtitle. Large ones get a title card cut for the occasion. */
-export function Scene({ realm, holder, event: e, onPick, onSkip, beside, onWrite }: Props) {
+export function Scene({ player, realm, holder, event: e, onPick, onSkip, beside, onWrite, onBet }: Props) {
   if (!e) return null;
   const w = onWrite && e.secret ? words(realm).find((x) => x.event === e.id) : undefined;
   const quill = w && <button className={s.quill} onClick={(q) => { q.stopPropagation(); onWrite!(w); }} aria-label="Tell somebody" title="Tell somebody"><Icon name="raven" size={24} /></button>;
+  // A war or a new reign is a question, and this is the moment to answer it.
+  const q = onBet && player.purse > 0 ? player.asking.find((a) => a.t === e.t && (a.q.kind === "war" ? e.type === "war" && a.q.cause === e.id : a.q.kind === "reign" && e.type === "coronation" && a.q.king === e.who[0]))?.q : undefined;
+  const wager = q && !betOn(realm, q) && <button className={s.wager} onClick={(x) => { x.stopPropagation(); onBet!(q); }}><b>Bet</b></button>;
   if (!isScene(e)) {
     const icon = iconOf(e);
     return (
@@ -26,7 +30,7 @@ export function Scene({ realm, holder, event: e, onPick, onSkip, beside, onWrite
       </div>
     );
   }
-  return <div className={cx(s.dock, beside && s.beside)} key={e.id} onClick={onSkip}><Card realm={realm} holder={holder} e={e} onPick={onPick} />{quill}</div>;
+  return <div className={cx(s.dock, beside && s.beside)} key={e.id} onClick={onSkip}><Card realm={realm} holder={holder} e={e} onPick={onPick} />{quill}{wager}</div>;
 }
 
 const COLD: Partial<Record<Happening["type"], string>> = {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { best as bestBut } from "../account/stats";
 import { LIMIT, type Player } from "../player";
 import { biography, deed } from "../sim/biography";
@@ -11,6 +11,7 @@ import { colourOf, Crest, cx, Icon, Portrait, Prose, Shield, useTitle } from "./
 import { Families, House } from "./Houses";
 import { iconOf } from "../stage/icons";
 import { Line, span, type Go } from "./Line";
+import { When } from "./when";
 import s from "./Epilogue.module.css";
 
 /** From when to when, or only since when if they are still about. */
@@ -18,8 +19,8 @@ const lived = (r: Realm, id: Id) => { const p = P(r, id); return p.died === null
 
 /** The curtain: every head that wore it, and the stories nobody planned. */
 export type Page = { who: Id } | { house: Id } | null;
-export function Epilogue({ player, open, setOpen, away, onTree, onNew }: { player: Player; /** The person or the house being read about. */ open: Page; setOpen: (to: Page) => void; /** They are looking at the tree behind it. */ away: boolean; onTree: (who: Id | null) => void; onNew: () => void }) {
-  const r = player.realm, name = useTitle(r), box = useRef<HTMLElement>(null);
+export const Epilogue = memo(function Epilogue({ player, open, setOpen, away, onTree, onNew }: { player: Player; /** The person or the house being read about. */ open: Page; setOpen: (to: Page) => void; /** They are looking at the tree behind it. */ away: boolean; onTree: (who: Id | null) => void; onNew: () => void }) {
+  const r = player.realm, name = useTitle(r), box = useRef<HTMLElement>(null), { peek } = useContext(When);
   const who = open && "who" in open ? open.who : null, house = open && "house" in open ? open.house : null;
   const feats = useMemo(() => records(r), [r, r.t]), best = useMemo(() => stories(r, null, 6), [r, r.t]), moved = useMemo(() => movers(r), [r, r.t]);
   // What the audience did to them all.
@@ -28,7 +29,7 @@ export function Epilogue({ player, open, setOpen, away, onTree, onNew }: { playe
   const heads = r.reigns.filter((x, i) => r.reigns.findIndex((y) => y.who === x.who) === i);
   // Coming back to the front, find the same place again.
   const place = useRef(0);
-  const turn = (to: typeof open) => { if (open === null) place.current = box.current?.scrollTop ?? 0; setOpen(to); };
+  const turn = (to: typeof open) => { peek(null); if (open === null) place.current = box.current?.scrollTop ?? 0; setOpen(to); };
   const go: Go = { who: (id) => turn({ who: id }), house: (id) => turn({ house: id }) };
   useLayoutEffect(() => { box.current?.scrollTo({ top: open === null ? place.current : 0 }); }, [open]);
   useEffect(() => {
@@ -43,10 +44,10 @@ export function Epilogue({ player, open, setOpen, away, onTree, onNew }: { playe
   });
   return (
     <section className={cx(s.end, open !== null && s.reading, away && s.away)} aria-label="Epilogue" aria-hidden={away} ref={box}>
-      {open === null && <h2>{r.name}, {r.startYear}-{yearOf(r)}</h2>}
+      {open === null && <h2>{r.name}, <span>{r.startYear}-{yearOf(r)}</span></h2>}
       {house !== null ? <ol className={s.heads}>{r.houses.map((h) => <li key={h.id} className={cx(house === h.id && s.here)}><Crest realm={r} id={h.id} size={34} onHouse={(id) => (id === house ? setOpen(null) : go.house(id))} /></li>)}</ol> : <ol className={s.heads}>
         {(open === null ? r.reigns : heads).map((x, i) => (
-          <li key={i} className={cx(who === x.who && s.here)}><Portrait realm={r} id={x.who} size={open === null ? 64 : 40} crown expr="calm" onPick={(id) => (id === who ? setOpen(null) : go.who(id))} />{open === null && <><b style={{ color: colourOf(r, x.who).light }}>{name(x.who)}</b><span>{x.epithet ?? ""}</span></>}</li>
+          <li key={i} className={cx(who === x.who && s.here)} onMouseEnter={() => peek(x.start)} onMouseLeave={() => peek(null)}><Portrait realm={r} id={x.who} size={open === null ? 64 : 40} crown expr="calm" onPick={(id) => (id === who ? setOpen(null) : go.who(id))} />{open === null && <><b style={{ color: colourOf(r, x.who).light }}>{name(x.who)}</b><span>{x.epithet ?? ""}</span></>}</li>
         ))}
       </ol>}
       {who !== null ? <Life key={who} realm={r} id={who} go={go} onTree={() => onTree(who)} onClose={() => setOpen(null)} /> : house !== null ? <House key={house} realm={r} id={house} go={go} onClose={() => setOpen(null)} /> : <>
@@ -67,7 +68,7 @@ export function Epilogue({ player, open, setOpen, away, onTree, onNew }: { playe
       <div className={s.go}><button className={s.main} onClick={onNew}>New realm</button>{open === null && <button onClick={() => onTree(null)}>Family tree</button>}{r.t < LIMIT && <button onClick={() => player.goOn()}>Keep watching</button>}</div>
     </section>
   );
-}
+});
 
 function Feats({ realm: r, feats, go }: { realm: Realm; feats: Feat[]; go: Go }) {
   const name = useTitle(r);
@@ -87,7 +88,7 @@ function Feats({ realm: r, feats, go }: { realm: Realm; feats: Feat[]; go: Go })
 
 /** The people who never wore it, and changed things anyway. */
 function Movers({ realm: r, list, go }: { realm: Realm; list: Mover[]; go: Go }) {
-  const name = useTitle(r), full = (text: string) => text.replace(/\[p(\d+)\|[^\]]*\]/g, (_, id) => `[p${id}|${name(Number(id))}]`);
+  const name = useTitle(r), { peek } = useContext(When), full = (text: string) => text.replace(/\[p(\d+)\|[^\]]*\]/g, (_, id) => `[p${id}|${name(Number(id))}]`);
   return (
     <section className={s.movers}>
       <h3>Influential people</h3>
@@ -97,7 +98,7 @@ function Movers({ realm: r, list, go }: { realm: Realm; list: Mover[]; go: Go })
             <Portrait realm={r} id={who} size={64} expr="calm" onPick={go.who} />
             <div>
               <p><button onClick={() => go.who(who)} style={{ color: colourOf(r, who).light }}>{name(who)}</button><i>{lived(r, who)}</i></p>
-              {deeds.map((e) => <span key={e.id}><Icon name={iconOf(e)} size={14} /><em><Prose realm={r} text={full(deed(r, e, who)!)} onPick={go.who} onHouse={go.house} /></em></span>)}
+              {deeds.map((e) => <span key={e.id} onMouseEnter={() => peek(e.t)} onMouseLeave={() => peek(null)}><Icon name={iconOf(e)} size={14} /><em><Prose realm={r} text={full(deed(r, e, who)!)} onPick={go.who} onHouse={go.house} /></em></span>)}
             </div>
           </li>
         ))}
@@ -124,9 +125,10 @@ function Shelf({ realm: r, list, go }: { realm: Realm; list: Story[]; go: Go }) 
 }
 
 function Beats({ realm: r, beats, go }: { realm: Realm; beats: Happening[]; go: Go }) {
+  const { peek } = useContext(When);
   return (
     <ol className={s.beats}>
-      {beats.map((e, i) => <li key={e.id}><i>{i === 0 || yearOf(r, beats[i - 1].t) !== yearOf(r, e.t) ? yearOf(r, e.t) : ""}</i><span><Icon name={iconOf(e)} size={13} /></span><p><Prose realm={r} text={e.text} onPick={go.who} onHouse={go.house} /></p></li>)}
+      {beats.map((e, i) => <li key={e.id} onMouseEnter={() => peek(e.t)} onMouseLeave={() => peek(null)}><i>{i === 0 || yearOf(r, beats[i - 1].t) !== yearOf(r, e.t) ? yearOf(r, e.t) : ""}</i><span><Icon name={iconOf(e)} size={13} /></span><p><Prose realm={r} text={e.text} onPick={go.who} onHouse={go.house} /></p></li>)}
     </ol>
   );
 }

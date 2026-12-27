@@ -1,0 +1,118 @@
+/* The front door and the shelf. Whole pages, not something laid over a realm. */
+.page { position: fixed; inset: 0; z-index: 50; overflow: hidden auto; background: var(--black); animation: in 0.25s ease-out both; }
+.page button { transition: background 0.15s, color 0.15s; }
+.account:not([hidden]) { display: flex; }
+.account button { min-height: 36px; padding: 0 8px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: inherit; }
+.account button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.account button[data-in="yes"] { text-transform: none; letter-spacing: 0; }
+.plain { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 16px; border: 2px solid var(--bone); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.plain:hover { background: var(--bone); color: var(--ink); }
+
+/* ---- a realm on the shelf ---- */
+.spine { position: relative; height: 100%; background: var(--black-soft-2); box-shadow: 6px 6px 0 var(--c); transition: translate 0.15s, box-shadow 0.15s; }
+.spine:hover { translate: -2px -2px; box-shadow: 8px 8px 0 var(--c); }
+.busy { opacity: 0.5; pointer-events: none; }
+.open { width: 100%; height: 100%; display: grid; grid-template: 1fr auto / auto minmax(0, 1fr); gap: 0 16px; padding: 18px 0 0 16px; text-align: left; }
+.about { display: grid; align-content: start; gap: 3px; padding-right: 14px; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.about b { display: flex; align-items: center; gap: 8px; padding-right: 74px; font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; line-height: 1.15; overflow-wrap: anywhere; }
+.about b span { display: flex; color: var(--bone-dim); }
+.before { display: flex; gap: 4px; min-height: 28px; margin-top: 7px; }
+.reigns { grid-column: 1 / -1; display: flex; gap: 2px; height: 12px; margin: 16px 0 0 -16px; background: var(--black); }
+.reigns i, .reigns u { flex-basis: 0; }
+.reigns u { background: #3a362f; }
+.big .about b { padding-right: 0; font-size: 1.7rem; }
+.big .reigns { height: 16px; }
+.keep { position: absolute; right: 6px; top: 8px; display: flex; }
+.keep button { min-width: 36px; height: 36px; display: grid; place-items: center; color: var(--bone-dim); }
+.keep button:hover { color: #ff6b6b; }
+/* Only an outline until it is one. */
+.star svg { overflow: visible; }
+.star path { fill: none; stroke: var(--bone-dim); stroke-width: 2; }
+.star:hover path { stroke: var(--gold); }
+.star.on path { fill: var(--gold); stroke: var(--gold); }
+/* Grows over the star, so nothing moves under the pointer. */
+.keep .sure, .keep .sure:hover { width: 72px; margin-left: -36px; background: var(--blood); color: #fff; font-size: 0.78rem; font-weight: 700; }
+
+/* ---- the shelf ---- */
+.top { position: sticky; top: 0; z-index: 2; height: var(--nav-h); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px 0 24px; background: var(--black); border-bottom: 2px solid var(--gold); }
+.brand { font-family: var(--font-display); font-size: 1.15rem; letter-spacing: 0.02em; }
+.brand span, .title span { color: var(--gold); }
+.tools { display: flex; align-items: center; gap: 10px; }
+.top .plain { min-height: 36px; font-size: 0.72rem; }
+.cta { height: 36px; padding: 0 16px; background: var(--gold); color: var(--gold-ink); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+.cta:hover, .main:hover { background: #ffd34d; }
+.inner { width: min(1180px, 100%); margin: 0 auto; display: grid; gap: 36px; padding: 44px 28px 48px; }
+.inner h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1; }
+.inner > p { color: var(--bone-dim); font-size: 0.86rem; }
+.inner > button { justify-self: center; }
+.group { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 16px; }
+.group h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; }
+.group > p { color: var(--bone-dim); font-size: 0.78rem; }
+.group ul { grid-column: 1 / -1; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 24px; }
+.stats { display: flex; flex-wrap: wrap; gap: 18px 44px; padding: 18px 0; border: solid var(--line-on-black); border-width: 2px 0; }
+.stats div { display: flex; flex-direction: column-reverse; gap: 3px; }
+.stats dt { color: var(--bone-dim); font-size: 0.74rem; }
+.stats dd { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+/* ---- the front door ---- */
+.home { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.1fr); }
+.home > :last-child { grid-column: 1 / -1; }
+.left { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: clamp(16px, 3.6vh, 34px); min-height: 0; padding: clamp(14px, 3vh, 36px) clamp(24px, 4vw, 64px); }
+.title { font-family: var(--font-display); font-weight: 400; font-size: clamp(2.6rem, min(6.6vw, 11vh), 6.4rem); line-height: 0.95; letter-spacing: -0.01em; }
+.yours { width: min(560px, 100%); display: grid; gap: 12px; }
+.yours h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; }
+.offer { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; min-height: 0; padding: 26px clamp(20px, 3vw, 44px) 26px; background: var(--cream); color: var(--ink); }
+.corner { position: absolute; right: clamp(12px, 2vw, 32px); top: 22px; display: flex; }
+.offer h2 { display: flex; align-items: center; gap: 14px; font-family: var(--font-display); font-weight: 400; font-size: clamp(1.8rem, 3.4vw, 3rem); line-height: 1; padding-right: 110px; }
+.offer h2 span { font-size: 0.5em; color: var(--ink-dim); }
+.offer > canvas { width: 100%; height: 100%; min-height: 0; }
+.court { display: flex; align-items: flex-end; gap: 12px; padding-top: 24px; }
+.start { width: min(560px, 100%); display: flex; gap: 14px; }
+.start button { min-height: 66px; }
+.main { flex: 1.5; background: var(--gold); color: var(--gold-ink); font-family: var(--font-display); font-size: 1.3rem; box-shadow: 6px 6px 0 #8a6408; }
+.books { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; border: 2px solid var(--bone); font-size: 0.9rem; font-weight: 700; white-space: nowrap; }
+.books:hover { background: var(--bone); color: var(--ink); }
+.swap { display: inline-grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; border: 2px solid var(--ink); }
+.swap:hover { background: var(--ink); color: var(--bone); }
+/* However short the window is, the whole front door fits in it. */
+@media (min-width: 901px) and (max-height: 820px) {
+    .home .big .open { padding-top: 12px; }
+    .home .big .open > :first-child { zoom: 0.72; }
+    .home .big .reigns { margin-top: 10px; height: 12px; }
+    .home .big .about b { font-size: 1.3rem; }
+    .start button { min-height: 54px; }
+    .court { padding-top: 14px; }
+    .court > span { zoom: 0.8; }
+}
+@keyframes in { from { opacity: 0; } }
+
+@media (max-width: 900px) {
+    .top { padding: 0 10px; gap: 8px; }
+    .brand { font-size: 0.98rem; }
+    .tools { gap: 6px; }
+    .top .plain { padding: 0 10px; }
+    .cta { padding: 0 10px; }
+    .account button { padding: 0 5px; }
+    .account button span { display: none; }
+    .inner { gap: 28px; padding: 26px 16px 32px; }
+    .group ul { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .stats { gap: 14px 28px; }
+    .stats dd { font-size: 1.25rem; }
+    .home { display: flex; flex-direction: column; }
+    .home > * { flex-shrink: 0; }
+    .left { align-items: stretch; gap: 16px; padding: 16px 18px 24px; }
+    .title { font-size: 2.1rem; }
+    .big .about b { font-size: 1.3rem; }
+    .yours { gap: 24px; }
+    .start { gap: 10px; }
+    .start button { min-height: 58px; }
+    .main { font-size: 1.05rem; box-shadow: 4px 4px 0 #8a6408; }
+    .books { font-size: 0.78rem; gap: 7px; }
+    .offer { position: static; grid-template-rows: auto; gap: 10px; padding: 16px 18px 18px; }
+    .offer > canvas { height: auto; aspect-ratio: 100 / 60; }
+    .offer h2 { padding: 0; font-size: 1.5rem; }
+    .court { justify-content: flex-start; gap: 8px; padding-top: 14px; }
+    .court > span { zoom: 0.72; }
+    .court > span:nth-of-type(n + 5) { display: none; }
+    .corner { right: 10px; top: 14px; color: var(--bone); }
+}

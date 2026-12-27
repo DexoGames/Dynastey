@@ -289,6 +289,8 @@ export interface Happening {
   at?: number;
   /** Somebody's parents have just changed. This is who they were until now. */
   was?: { child: Id; father: Id | null; mother: Id | null };
+  /** Houses that kneel to the crown that was raised here, besides its own. */
+  sworn?: Id[];
   /** Which side of a war this settles, by whoever started that side, and whether it won. */
   side?: { id: Id; won: boolean };
 }

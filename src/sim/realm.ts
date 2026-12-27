@@ -133,7 +133,7 @@ export const houseRel = (s: Realm, a: Id, b: Id) => (a === b ? 1 : s.rel[relKey(
 export function shiftRel(s: Realm, a: Id, b: Id, d: number) {
   if (a !== b) s.rel[relKey(a, b)] = clamp(houseRel(s, a, b) + d, -1, 1);
 }
-export const bond = (s: Realm, a: Id, b: Id, kind: Bond["kind"]) => s.bonds.find((x) => x.a === a && x.b === b && x.kind === kind);
+export function bond(s: Realm, a: Id, b: Id, kind: Bond["kind"]): Bond | undefined { for (const x of s.bonds) if (x.a === a && x.b === b && x.kind === kind) return x; return undefined; }
 export function addBond(s: Realm, a: Id, b: Id, kind: Bond["kind"], str: number, cause: Id) {
   if (a === b) return;
   const x = bond(s, a, b, kind);

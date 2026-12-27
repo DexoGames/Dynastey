@@ -129,7 +129,7 @@ function resent(s: Realm, q: Person, k: Person, cause: Id) {
 export function whisperers(s: Realm, add: Add) {
   const k = s.monarch !== null ? P(s, s.monarch) : null;
   if (!k || threadsOf(s, "war").length) return;
-  const lately = (type: string, months: number, a?: Id) => s.log.slice(-260).some((e) => e.type === type && (a === undefined || e.who[0] === a) && s.t - e.t < months);
+  const lately = (type: string, months: number, a?: Id) => { for (let i = s.log.length - 1, end = Math.max(0, s.log.length - 260); i >= end && s.t - s.log[i].t < months; i--) if (s.log[i].type === type && (a === undefined || s.log[i].who[0] === a)) return true; return false; };
   for (const a of s.aims) {
     const q = P(s, a.who);
     if (a.kind !== "sway" || a.about !== k.id || q.standing !== "free" || !adult(s, q)) continue;

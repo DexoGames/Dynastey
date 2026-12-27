@@ -26,7 +26,9 @@ function nearest(s: Realm, from: Id, ok: (p: Person) => boolean): Person | null 
   let level = [from];
   for (let i = 0; i < 5 && level.length; i++) {
     for (const id of level) { const x = down(id); if (x) return x; }
-    level = [...new Set(level.flatMap((id) => [P(s, id).father, P(s, id).mother]).filter((x): x is Id => x !== null))];
+    const up: Id[] = [];
+    for (const id of level) for (const q of [P(s, id).father, P(s, id).mother]) if (q !== null && !up.includes(q)) up.push(q);
+    level = up;
     for (const id of level) if (!seen.has(id)) { seen.add(id); if (ok(P(s, id))) return P(s, id); }
   }
   return null;

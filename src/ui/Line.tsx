@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { iconOf } from "../stage/icons";
 import { yearOf } from "../sim/realm";
 import type { Happening, Id, Realm } from "../sim/types";
 import { cx, Icon, Prose } from "./bits";
+import { When } from "./when";
 import s from "./Epilogue.module.css";
 
 export const span = (a: number, b: number) => (a === b ? `${a}` : `${a}-${b}`);
@@ -20,6 +21,8 @@ function spread(at: number[], gap: number, width: number): number[] {
 /** The turning points of something, from one end of it to the other. Gold is time on the throne. */
 export function Line({ realm: r, from, to, marks, crowns, first, go, children }: { realm: Realm; from: number; to: number; marks: { e: Happening; under: string; label: string }[]; crowns: { from: number; to: number }[]; first: number; go: Go; children?: ReactNode }) {
   const [at, setAt] = useState(first), now = marks[at], long = Math.max(12, to - from);
+  const { stay } = useContext(When), then = now?.e.t ?? null;
+  useEffect(() => { stay(then); return () => stay(null); }, [stay, then]);
   const track = useRef<HTMLDivElement>(null), [wide, setWide] = useState(900);
   useLayoutEffect(() => {
     const fit = () => { if (track.current) setWide(track.current.clientWidth); };

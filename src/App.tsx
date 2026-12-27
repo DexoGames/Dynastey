@@ -1,46 +1,58 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { newSeed, playable, seedFromHash, SPEEDS, type Player } from "./player";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { newSeed, playable, SPEEDS, type Player } from "./player";
 import { bring, follow as keepUp } from "./account/sync";
+import type { Page as Elsewhere } from "./Root";
+import type { Game } from "./shelf";
+import { atlas, ruledBy } from "./sim/atlas";
 import { Stage } from "./stage/stage";
 import { HOUSE_COLOURS } from "./stage/palette";
 import { called, H, P } from "./sim/realm";
 import type { Happening, Id, Person, Word } from "./sim/types";
 import { cx, Titles, Unsaid, Worn } from "./ui/bits";
-import { Bets, Slip, type Slipped } from "./ui/Bets";
-import { Booth } from "./ui/Booth";
+import { BetButton, Bets, Results, Slip, type Slipped } from "./ui/Bets";
 import { Dossier, HouseCard } from "./ui/Dossier";
 import { Desk } from "./ui/Desk";
+import { Dock, Heirs, type Sheet } from "./ui/Dock";
 import { Epilogue, type Page } from "./ui/Epilogue";
 import { Hand } from "./ui/Hand";
-import { Library } from "./ui/Library";
 import { Map } from "./ui/Map";
 import { Nav } from "./ui/Nav";
 import { Ribbon } from "./ui/Ribbon";
 import { Scene } from "./ui/Scene";
+import { usePhone } from "./ui/phone";
 import { Side } from "./ui/Side";
+import { When } from "./ui/when";
 import s from "./App.module.css";
 
-export function App({ player }: { player: Player }) {
+/** Puts another realm on the table: a new one, or one from the shelf. */
+export interface Table { load: (x: number | Game) => void }
+
+export const App = forwardRef<Table, { player: Player; /** Another page is open over it. */ away: boolean; onPage: (to: Elsewhere) => void }>(function App({ player, away, onPage }, table) {
   useSyncExternalStore(player.subscribe, player.snapshot);
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<Id | null>(null);
   const [house, setHouse] = useState<Id | null>(null);
   const [big, setBig] = useState(false);
   const [free, setFree] = useState(false);
-  const [booth, setBooth] = useState(false);
   const [tail, setTail] = useState<Id | null>(null);
   /** The letter being written, starting from whatever was clicked on. */
   const [desk, setDesk] = useState<Word | true | null>(null);
   /** The bet or gift being made. */
   const [slip, setSlip] = useState<Slipped | null>(null);
-  const [library, setLibrary] = useState(false);
   /** Where they have got to in the review, and whose tree they are looking at instead. Nobody in particular means everybody's. */
   const [page, setPage] = useState<Page>(null);
   const [tree, setTree] = useState<{ who: Id | null } | null>(null);
-  const stage = player.stage;
+  /** The month being looked at in the review: what is open, where the pointer is, and how far down the family tree they are. */
+  const [stay, setStay] = useState<number | null>(null);
+  const [peek, setPeek] = useState<number | null>(null);
+  const [deep, setDeep] = useState<number | null>(null);
+  /** What has been slid up over the tree, on a phone. */
+  const phone = usePhone(), [sheet, setSheet] = useState<Sheet | null>(null);
+  const stage = player.stage, gone = useRef(away);
+  gone.current = away;
 
   useEffect(() => {
-    const st = new Stage(canvas.current!, { pick: (id) => { setPicked(id); setHouse(null); }, house: (h) => { setHouse(h); setPicked(null); }, free: setFree });
+    const st = new Stage(canvas.current!, { pick: (id) => { setPicked(id); setHouse(null); }, house: (h) => { setHouse(h); setPicked(null); }, free: setFree, year: setDeep });
     const fit = () => st.resize(box.current!.clientWidth, box.current!.clientHeight);
     fit();
     const ro = new ResizeObserver(fit);
@@ -57,21 +69,28 @@ export function App({ player }: { player: Player }) {
     setTail(null);
     setDesk(null);
     setSlip(null);
-    setLibrary(false);
+    setSheet(null);
+    setStay(null);
+    setPeek(null);
+    setDeep(null);
     setPage(null);
     setTree(null);
     if (player.stage) player.stage.tail = null;
-    history.replaceState(null, "", `#${seed.toString(36)}`);
+    if (!gone.current) history.replaceState(null, "", `#${seed.toString(36)}`);
   }, [player]);
-  const fresh = useCallback((seed = newSeed()) => { clear(seed); player.reseed(seed); }, [player, clear]);
-  const shelf = useCallback((on: boolean) => { setLibrary(on); setDesk(null); setSlip(null); player.hold(on); }, [player]);
+  const load = useCallback((x: number | Game) => {
+    clear(typeof x === "number" ? x : x.realm.seed);
+    if (typeof x === "number") player.reseed(x); else player.resume(x);
+    // Nothing happens until somebody is looking.
+    if (gone.current) player.hold(true);
+  }, [player, clear]);
+  useImperativeHandle(table, () => ({ load }), [load]);
+  const fresh = useCallback(() => load(newSeed()), [load]);
+  useEffect(() => { if (away) { setDesk(null); setSlip(null); } player.hold(away); }, [player, away]);
   const resume = useCallback(async (id: number) => {
     const g = await bring(id);
-    if (!g || !playable(g)) return false;
-    clear(g.realm.seed);
-    player.resume(g);
-    return true;
-  }, [player, clear]);
+    if (g && playable(g)) load(g);
+  }, [load]);
   useEffect(() => keepUp(player, (id) => void resume(id)), [player, resume]);
   const pick = useCallback((id: Id | null) => {
     setPicked(id);
@@ -90,9 +109,9 @@ export function App({ player }: { player: Player }) {
     pick(id);
     player.stage?.find(id);
   }, [player, pick, leaf]);
-  const see = useCallback((e: Happening) => { const w = e.who.find((id) => player.stage?.layout?.spots.has(id)); player.stage?.gotoMonth(e.t, w); }, [player]);
+  const see = useCallback((e: Happening) => { setStay((t) => (t === e.t ? null : e.t)); const w = e.who.find((id) => player.stage?.layout?.spots.has(id)); player.stage?.gotoMonth(e.t, w); }, [player]);
   const write = useCallback((w: Word | true | null) => { setDesk(w); setSlip(null); player.hold(w !== null); }, [player]);
-  const stake = useCallback((x: Slipped | null) => { setSlip(x); setDesk(null); player.hold(x !== null, x && "q" in x ? x.q : null); }, [player]);
+  const stake = useCallback((x: Slipped | null) => { setSlip(x); setDesk(null); player.hold(x !== null, !x || "to" in x ? [] : "q" in x ? [x.q] : player.questions()); }, [player]);
   // The war can end, or the king can die, while somebody is still making up their mind.
   const lost = !!slip && "q" in slip && player.over(slip.q);
   useEffect(() => { if (lost) stake(null); }, [lost, stake]);
@@ -103,63 +122,86 @@ export function App({ player }: { player: Player }) {
 
   const slipped = useRef(slip);
   slipped.current = slip;
+  /** Opens everything there is to bet on, or puts it away again. */
+  const wager = useCallback(() => stake(slipped.current ? null : { all: true }), [stake]);
+  // Anything that opens over the tree takes the place of whatever was there.
+  useEffect(() => { if (slip || desk || picked !== null || house !== null || page) setSheet(null); }, [slip, desk, picked, house, page]);
   const treed = useRef(tree), chosen = useRef(false);
   treed.current = tree;
   chosen.current = picked !== null || house !== null || big;
   useEffect(() => {
-    if (!location.hash) history.replaceState(null, "", `#${player.realm.seed.toString(36)}`);
-    const onHash = () => { const n = seedFromHash(); if (n && n !== player.realm.seed) fresh(n); };
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+      if (gone.current || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
       if (e.key === " " && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); player.toggle(); }
       else if (e.key >= "1" && e.key <= String(SPEEDS.length)) player.setSpeed(SPEEDS[+e.key - 1]);
-      else if (e.key === "Escape") { if (slipped.current) stake(null); else if (treed.current && !chosen.current) leaf(null); else { pick(null); setBig(false); write(null); } }
+      else if (e.key === "Escape") { setSheet(null); if (slipped.current) stake(null); else if (treed.current && !chosen.current) leaf(null); else { pick(null); setBig(false); write(null); } }
       else if (e.key.toLowerCase() === "m") setBig((b) => !b);
       else if (e.key.toLowerCase() === "r") { if (player.ready) write(true); }
-      else if (e.key.toLowerCase() === "b") stake(slipped.current ? null : { q: player.asking.find((a) => a.q.kind === "war")?.q ?? { kind: "next" } });
-      else if (e.key.toLowerCase() === "d") setBooth((b) => !b);
-      else if (e.key.toLowerCase() === "l") shelf(true);
+      else if (e.key.toLowerCase() === "b") { if (!player.done) wager(); }
+      else if (e.key.toLowerCase() === "l") onPage("realms");
     };
-    addEventListener("hashchange", onHash);
     addEventListener("keydown", onKey);
-    return () => { removeEventListener("hashchange", onHash); removeEventListener("keydown", onKey); };
-  }, [player, fresh, pick, write, stake, shelf, leaf]);
+    return () => removeEventListener("keydown", onKey);
+  }, [player, pick, write, stake, wager, onPage, leaf]);
 
   useEffect(() => { if (stage) stage.docked = picked !== null || house !== null; }, [stage, picked, house]);
 
-  const covered = library || player.done && !tree;
+  const covered = away || player.done && !tree;
   useEffect(() => stage?.hide(covered), [stage, covered]);
 
-  const r = player.realm, holder = stage?.crown.holder ?? r.monarch;
+  const r = player.realm, done = player.done;
+  // A realm saved long ago might be missing something. Then the map only knows how it ended.
+  const sheets = useMemo(() => { try { return done ? atlas(r) : null; } catch { return null; } }, [done, r]);
+  const when = done ? peek ?? (tree?.who === null ? deep : null) ?? stay : null;
+  const then = useMemo(() => (sheets && when !== null ? { t: when, rule: ruledBy(r, sheets, when) } : null), [sheets, r, when]);
+  // Whatever was being pointed at has gone with its page.
+  useEffect(() => setPeek(null), [page]);
+  const past = useMemo(() => ({ stay: setStay, peek: setPeek }), []);
+  /** While looking back, everybody on the map or beside it has a page to read. */
+  const reading = done && !tree;
+  const who = useCallback((id: Id) => setPage({ who: id }), []), family = useCallback((id: Id) => setPage({ house: id }), []);
+  const branch = useCallback((id: Id | null) => { setPeek(null); setDeep(null); leaf({ who: id }); }, [leaf]);
+
+  const holder = stage?.crown.holder ?? r.monarch;
   const col = holder !== null ? HOUSE_COLOURS[H(r, P(r, holder).house).color] : null;
   const titles = useCallback((p: Person) => (stage ? stage.title(p) : called(p)), [stage]);
   const accent = col ? { "--accent": col.main, "--accent-light": col.light } as CSSProperties : undefined;
 
   return (
-    <Unsaid.Provider value={stage?.undead ?? null}><Worn.Provider value={stage?.worn ?? null}><Titles.Provider value={titles}><div className={s.app} style={accent}>
-      <Nav player={player} onNew={() => fresh()} director={booth} onDirector={() => setBooth(!booth)} library={library} onLibrary={() => shelf(!library)} />
+    <Unsaid.Provider value={stage?.undead ?? null}><Worn.Provider value={stage?.worn ?? null}><Titles.Provider value={titles}><When.Provider value={past}><div className={cx(s.app, away && s.away, player.done && s.done)} style={accent}>
+      <Nav player={player} away={away} phone={phone} onNew={fresh} onHome={() => onPage("home")} onRealms={() => onPage("realms")} />
       <main className={s.stage} ref={box}>
         <canvas ref={canvas} aria-label={`The family tree of ${r.name}`} />
-        {booth && <Booth player={player} />}
-        <div className={cx(s.corner, booth && s.aside, (picked !== null || house !== null) && s.under, tree && s.past)}>
+        <Results player={player} />
+        <div className={cx(s.corner, (picked !== null || house !== null) && s.under, tree && s.past)}>
+          {!phone && !player.done && <BetButton player={player} on={slip !== null && !("to" in slip)} onBet={wager} />}
           {tree && <button className={s.back} onClick={() => leaf(null)}>Back to the review</button>}
           {!tree && (free || tail !== null) && <button className={s.back} onClick={() => follow(null)}>Back to the present</button>}
-          {!slip && !desk && !player.done && <Bets player={player} onSlip={stake} onPick={show} />}
+          {!slip && !desk && !sheet && !player.done && <Bets player={player} onSlip={stake} onPick={show} />}
         </div>
         {picked !== null && picked < r.people.length
           && <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onSlip={stake} onClose={() => pick(null)} onTree={tree ? () => leaf({ who: picked }) : undefined} onLife={tree ? () => { setPage({ who: picked }); leaf(null); } : undefined} />}
         {picked === null && house !== null && house < r.houses.length && <HouseCard player={player} id={house} onPick={show} onClose={() => pick(null)} />}
         {desk && <Desk key={desk === true ? "new" : JSON.stringify(desk)} player={player} start={desk === true ? null : desk} onClose={() => write(null)} />}
         {slip && <Slip key={JSON.stringify(slip)} player={player} on={slip} onClose={() => stake(null)} />}
-        <Scene onWrite={player.ready && !desk && !slip ? write : undefined} beside={picked !== null || house !== null} realm={r} holder={holder} event={desk || slip ? null : player.now} onPick={show} onSkip={() => player.skip()} />
-        {big && <Map player={player} house={house} onHouse={lordOf} big onBig={() => setBig(false)} />}
-        {player.done && <Epilogue key={player.id} player={player} open={page} setOpen={setPage} away={tree !== null} onTree={(who) => leaf({ who })} onNew={() => fresh()} />}
-        {library && <Library player={player} onOpen={resume} onNew={() => fresh()} onClose={() => shelf(false)} />}
+        <Scene onWrite={player.ready && !desk && !slip ? write : undefined} beside={picked !== null || house !== null} onBet={desk || slip ? undefined : (q) => stake({ q })} player={player} realm={r} holder={holder} event={desk || slip ? null : player.now} onPick={show} onSkip={() => player.skip()} />
+        {big && <Map player={player} then={then} house={house} onHouse={reading ? family : lordOf} big onBig={() => setBig(false)} />}
+        {player.done && <Epilogue key={player.id} player={player} open={page} setOpen={setPage} away={tree !== null} onTree={branch} onNew={fresh} />}
       </main>
-      <Side player={player} onPick={show} onSee={see} onWrite={write} map={<Map player={player} house={house} onHouse={lordOf} onBig={() => setBig(!big)} />} />
-      <Ribbon player={player} onGo={(t, id) => stage?.gotoMonth(t, id)} />
-      <Hand player={player} onBet={(id) => stake({ q: { kind: "next" }, pick: id })} onWrite={() => write(desk ? null : true)} writing={desk !== null} />
+      {!phone && <Side player={player} then={then} onPick={reading ? who : show} onSee={see} onWrite={write} map={<Map player={player} then={then} house={house} onHouse={reading ? family : lordOf} onBig={() => setBig(!big)} />} />}
+      {phone && sheet && (
+        <div className={s.sheet}>
+          {sheet === "heirs"
+            ? <Heirs player={player} onBet={(id) => stake({ q: { kind: "next" }, pick: id })} />
+            : <Side player={player} only={sheet} then={then} onPick={reading ? who : show} onSee={(e) => { see(e); if (!reading) setSheet(null); }} onWrite={write} map={<Map player={player} then={then} house={house} onHouse={reading ? family : lordOf} onBig={() => {}} />} />}
+          <button className={s.shut} onClick={() => setSheet(null)} aria-label="Close"><svg width="13" height="13" viewBox="0 0 12 12"><path d="M1 1l10 10M11 1L1 11" stroke="currentColor" strokeWidth="2.4" /></svg></button>
+        </div>
+      )}
+      {(!phone || !done || sheet === "map") && <Ribbon player={player} at={when} onGo={(t, id) => (phone ? undefined : reading ? who(id) : stage?.gotoMonth(t, id))} />}
+      {phone
+        ? <Dock player={player} sheet={sheet} onSheet={(to) => { setSheet(to); if (to) { stake(null); write(null); pick(null); } }} betting={slip !== null && !("to" in slip)} onBet={wager} writing={desk !== null} onWrite={() => write(desk ? null : true)} tree={tree !== null} onTree={() => (tree ? leaf(null) : branch(null))} onNew={fresh} />
+        : <Hand player={player} onBet={(id) => stake({ q: { kind: "next" }, pick: id })} onWrite={() => write(desk ? null : true)} writing={desk !== null} />}
       <p className="sr" aria-live="polite">{player.now && player.now.heat > 6 ? player.now.text.replace(/\[[phr]\d+\|([^\]]+)\]/g, "$1") : ""}</p>
-    </div></Titles.Provider></Worn.Provider></Unsaid.Provider>
+    </div></When.Provider></Titles.Provider></Worn.Provider></Unsaid.Provider>
   );
-}
+});

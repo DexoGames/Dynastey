@@ -1,4 +1,4 @@
-import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
+import { createContext, Fragment, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ICONS, type IconName } from "../stage/icons";
 import { card, drawCoronet, drawFace, drawCrown, hourOf, restOf, type Expr } from "../stage/portrait";
 import { drawArms, shieldPath, shine } from "../stage/heraldry";
@@ -23,6 +23,22 @@ export const useTitle = (r: Realm) => { const f = useContext(Titles); return (id
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
   return <svg className={s.icon} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[name]} fill="currentColor" /></svg>;
+}
+
+/** A number that runs to where it is going. */
+export function Count({ to, from = to, wait = 0 }: { to: number; from?: number; wait?: number }) {
+  const [n, setN] = useState(from), at = useRef(from);
+  useEffect(() => {
+    const a = at.current, start = performance.now() + wait;
+    if (a === to) return;
+    let raf = requestAnimationFrame(function go(t) {
+      const k = Math.max(0, Math.min(1, (t - start) / 700));
+      setN((at.current = Math.round(a + (to - a) * (1 - (1 - k) ** 3))));
+      if (k < 1) raf = requestAnimationFrame(go);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [to, wait]);
+  return <>{n.toLocaleString("en-GB")}</>;
 }
 
 function useCanvas(size: number, h: number, key: string, draw: (c: CanvasRenderingContext2D) => void) {
@@ -114,7 +130,10 @@ export function usePoint(stage: Stage | null, ids: Id[]) {
   useLayoutEffect(() => () => stage?.point([]), [stage]);
   useLayoutEffect(() => {
     const el = panel.current;
-    if (stage && el && who) stage.point(who.split(",").map(Number), stage.h - el.offsetTop + 24);
+    if (!stage || !el || !who) return;
+    // Hanging down the side, or standing at the bottom.
+    const side = el.offsetLeft > stage.w / 2;
+    stage.point(who.split(",").map(Number), side ? 84 : stage.h - el.offsetTop + 24, side ? stage.w - el.offsetLeft : 0);
   }, [stage, who]);
   return panel;
 }

@@ -127,4 +127,9 @@
 /* What the audience has just seen, it can pass on. */
 .quill { flex-shrink: 0; align-self: stretch; min-width: 50px; min-height: 42px; display: grid; place-items: center; background: var(--love); color: var(--ink); }
 .quill:hover { background: var(--bone); }
-.card + .quill { margin-left: -3px; border: 3px solid var(--ink); border-left: 0; box-shadow: 8px 8px 0 rgba(20, 19, 15, 0.3); animation: fade 0.3s 0.35s both; }
+/* The same gold as the button in the corner, on the end of the card. */
+.wager { flex-shrink: 0; display: grid; place-items: center; width: 84px; margin-left: -3px; border: 3px solid var(--ink); background: var(--gold); color: var(--gold-ink); box-shadow: 8px 8px 0 rgba(20, 19, 15, 0.3); animation: thud 0.4s 0.7s cubic-bezier(0.5, 0, 0.2, 1.4) both; }
+.wager b { font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; line-height: 1; }
+.wager:hover { background: #ffd34d; }
+/* On a phone the button is right underneath. */
+@media (max-width: 900px) { .wager { display: none; } }

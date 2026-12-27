@@ -1,14 +1,16 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { SPAN, type Player } from "../player";
 import { called, H, P, yearOf } from "../sim/realm";
 import { roman } from "../sim/names";
 import type { Id } from "../sim/types";
 import { HOUSE_COLOURS, CREAM, mix } from "../stage/palette";
+import { cx } from "./bits";
+import { When } from "./when";
 import s from "./Ribbon.module.css";
 
 /** Two and a half centuries on one strip: whose cloth, and how loud it was. */
-export function Ribbon({ player, onGo }: { player: Player; onGo: (t: number, id: Id) => void }) {
-  const r = player.realm, ref = useRef<HTMLCanvasElement>(null);
+export function Ribbon({ player, at, onGo }: { player: Player; /** The month being looked back at. */ at: number | null; onGo: (t: number, id: Id) => void }) {
+  const r = player.realm, ref = useRef<HTMLCanvasElement>(null), { peek } = useContext(When), drawn = useRef<{ realm: unknown; key: string }>({ realm: null, key: "" });
   const wide = ref.current?.clientWidth ?? innerWidth, need = (letters: number) => 12 + letters * 7.4;
   const span = Math.max(SPAN, r.t), shown = player.now?.t ?? r.t;
   const reigns = r.reigns.filter((x) => x.start < shown || x.start === 0 || player.stage?.crown.holder === x.who);
@@ -16,6 +18,10 @@ export function Ribbon({ player, onGo }: { player: Player; onGo: (t: number, id:
     const el = ref.current;
     if (!el) return;
     const d = Math.min(2, devicePixelRatio || 1), w = el.clientWidth, h = el.clientHeight;
+    // The bars only change with the month, the news and the crown.
+    const key = [w, h, d, span, shown, at, r.pulse.length, r.director.tension, ...reigns.map((x) => `${x.who},${x.house},${H(r, x.house).color},${x.start},${x.end}`)].join();
+    if (drawn.current.realm === r && drawn.current.key === key) return;
+    drawn.current = { realm: r, key };
     if (el.width !== Math.round(w * d) || el.height !== Math.round(h * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d); }
     const c = el.getContext("2d")!;
     c.setTransform(d, 0, 0, d, 0, 0);
@@ -35,10 +41,10 @@ export function Ribbon({ player, onGo }: { player: Player; onGo: (t: number, id:
       c.fillRect(X(a), 0, 2, h);
     }
     c.fillStyle = CREAM;
-    c.fillRect(X(shown) - 1, 0, 3, h);
+    c.fillRect(X(at ?? shown) - 1, 0, 3, h);
   });
   return (
-    <nav className={s.ribbon} aria-label="Reigns">
+    <nav className={cx(s.ribbon, player.done && s.scrub)} aria-label="Reigns" onPointerMove={player.done ? (e) => { const b = e.currentTarget.getBoundingClientRect(); peek(Math.floor(Math.max(0, Math.min(r.t, ((e.clientX - b.left) / b.width) * span)) / 12) * 12); } : undefined} onPointerLeave={player.done ? (e) => { if (e.pointerType === "mouse") peek(null); } : undefined}>
       <canvas ref={ref} aria-hidden="true" />
       {reigns.map((x) => {
         const a = x.start / span, b = Math.min(shown, x.end ?? shown) / span, p = P(r, x.who);

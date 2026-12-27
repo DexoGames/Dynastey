@@ -45,6 +45,8 @@ export class Bookie {
   }
   private sides: Record<Id, Id[]> = {};
 
+  /** How much of which realm's record the worker has already. */
+  private sent: { realm: Realm | null; n: number } = { realm: null, n: 0 };
   private post(realm: Realm, what: "crown" | "war") {
     if (!this.work) {
       this.work = new Worker(new URL("./bookie.worker.ts", import.meta.url), { type: "module" });
@@ -69,7 +71,9 @@ export class Bookie {
       };
     }
     this.busy[what] = true;
-    this.work.postMessage({ id: ++this.id[what], realm, what } satisfies Ask);
+    const { log, ...rest } = realm, from = this.sent.realm === realm ? this.sent.n : 0;
+    this.sent = { realm, n: log.length };
+    this.work.postMessage({ id: ++this.id[what], realm: rest, news: log.slice(from), from, what } satisfies Ask);
   }
 
   /** How likely it is, or nothing if nobody has worked it out yet. */
@@ -82,5 +86,7 @@ export class Bookie {
     const p = (months.filter((m) => t + m > q.until).length + 1) / (months.length + 2);
     return pick === null ? 1 - p : p;
   }
+  /** Nobody is playing any more. */
+  close() { this.work?.terminate(); this.work = null; this.sent = { realm: null, n: 0 }; this.reset(); }
   reset() { this.unsure = { crown: false, war: false }; this.busy = { crown: false, war: false }; this.id.crown++; this.id.war++; this.odds = {}; this.wars = {}; this.falls = { t: 0, months: [] }; this.old = {}; this.king = -1; this.asked = -999; }
 }

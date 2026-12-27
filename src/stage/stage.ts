@@ -30,7 +30,7 @@ const LOOKS = [48, 64, 90, 128, 180, 256, 360, 512];
 const DISPLAY = '"Archivo Black", "Arial Black", sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, monospace';
 
-export interface StageEvents { pick: (id: Id | null) => void; house: (id: Id | null) => void; free: (manual: boolean) => void }
+export interface StageEvents { pick: (id: Id | null) => void; house: (id: Id | null) => void; free: (manual: boolean) => void; /** How far down everybody's tree they are, in months, while that is open. */ year: (t: number | null) => void }
 
 export class Stage {
   c: C;
@@ -66,7 +66,7 @@ export class Stage {
   stakes = new Map<Id, { gold: number; against: boolean }>();
   /** Coins on their way from the purse to somebody, or back. */
   coins(id: Id, out: boolean) {
-    const n = 7, purse = () => { const q = this.toWorld(this.w - 40, this.h + 20); return { x: q.x, y: q.y }; }, z = Math.max(0.5, this.cam.z);
+    const n = 7, purse = () => { const q = this.w < 700 ? this.toWorld(this.w / 2, this.h + 20) : this.toWorld(this.w - 66, 66); return { x: q.x, y: q.y }; }, z = Math.max(0.5, this.cam.z);
     for (let i = 0; i < n; i++) {
       const o = { size: 20 / z, fill: GOLD, arc: (70 + i * 9) / z, spin: 6, delay: i * 0.06, hit: i === n - 1 && out ? () => this.pop(id, 4) : undefined };
       if (out) this.fx.fly("coin", purse(), () => this.pos(id), 0.65, o); else this.fx.fly("coin", { ...this.pos(id) }, purse, 0.75, o);
@@ -86,7 +86,7 @@ export class Stage {
   /** The parents of whoever is being pointed at, as far as anybody has been told, and the colour of the line to them. */
   private parents = new Map<Id, string>();
   /** Whoever is being written about, or bet on. The rest of the tree steps back, and the camera finds them, unless the viewer would rather look elsewhere. */
-  private topic: { ids: Id[]; covered: number; lead: boolean; back: { x: number; y: number; z: number } | null; on: boolean; k: number } = { ids: [], covered: 0, lead: false, back: null, on: false, k: 0 };
+  private topic: { ids: Id[]; covered: number; aside: number; lead: boolean; back: { x: number; y: number; z: number } | null; on: boolean; k: number } = { ids: [], covered: 0, aside: 0, lead: false, back: null, on: false, k: 0 };
   /** On somebody's own tree, how whoever is being pointed at comes to be on it. The rest steps back the same way. */
   private kin: { line: Line | null; eye: Id | null; of: Layout | null; k: number } = { line: null, eye: null, of: null, k: 0 };
   /** Looking back once it is over: everybody there ever was, or one person's own tree. */
@@ -148,7 +148,7 @@ export class Stage {
     // That wiped it, and it still shows through a little.
     if (this.under) this.under = this.now + 0.1;
     const small = w < 700;
-    this.inset = small ? { top: 104, bottom: 84, left: 14, right: 14 } : { top: 138, bottom: 104, left: 40, right: 40 };
+    this.inset = small ? { top: 86, bottom: 92, left: 14, right: 14 } : { top: 138, bottom: 104, left: 40, right: 40 };
   }
 
   load(r: Realm) {
@@ -200,6 +200,7 @@ export class Stage {
   /** Open the album, or close it. */
   browse(album: Stage["album"]) {
     this.album = album;
+    this.year = null;
     this.selected = this.house = this.tail = null;
     this.shot = this.attention = null;
     this.follow();
@@ -320,13 +321,13 @@ export class Stage {
   // ---- camera --------------------------------------------------------------
 
   /** Everything in view, or as much as fits with one of them in it and no room wasted past the edges. */
-  private fit(pts: Pt[], maxZ: number, minZ: number, pad: number, on?: Pt) {
+  private fit(pts: Pt[], maxZ: number, minZ: number, pad: number, on?: Pt, /** Stand them at the bottom, with everybody who came before above, instead of in the middle. */ low = false) {
     const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad;
     const y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad * 1.15;
-    const i = { ...this.inset, top: this.bare ? 56 : this.inset.top, bottom: this.bare ? 14 : this.topic.on ? this.topic.covered : this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
+    const i = { ...this.inset, top: this.bare ? 56 : this.inset.top, bottom: this.bare ? 14 : this.topic.on ? this.topic.covered : this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left, right: this.inset.right + (this.topic.on ? this.topic.aside : 0) }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
     const z = clamp(Math.min(vw / (x2 - x1), vh / (y2 - y1)), minZ, maxZ);
     const mid = (a: number, b: number, room: number, want?: number) => { const over = Math.max(0, (b - a - room / z) / 2), m = (a + b) / 2; return want === undefined ? m : clamp(want, m - over, m + over); };
-    return { x: mid(x1, x2, vw, on?.x) - (i.left - i.right) / 2 / z, y: mid(y1, y2, vh, on?.y) - (i.top - i.bottom) / 2 / z, z };
+    return { x: mid(x1, x2, vw, on?.x) - (i.left - i.right) / 2 / z, y: (low ? y2 - vh / z / 2 : mid(y1, y2, vh, on?.y)) - (i.top - i.bottom) / 2 / z, z };
   }
   overview() {
     const s = this.realm;
@@ -346,8 +347,8 @@ export class Stage {
     const pts: Pt[] = [];
     for (const [id, p] of this.layout.spots) if (alive(P(s, id)) && P(s, id).standing !== "away" || this.undead.has(id)) pts.push(p);
     if (!pts.length) return;
-    const min = this.w < 700 ? 0.3 : 0.42;
-    const f = this.fit(pts, 1.08, min, 70);
+    const min = 0.42;
+    const f = this.fit(pts, 1.08, min, 70, undefined, this.w < 700);
     const m = s.monarch ?? this.crown.holder;
     if (f.z <= min + 0.001 && m !== null && this.layout.spots.has(m)) {
       // Too many relations to fit. Lean towards the throne.
@@ -359,8 +360,8 @@ export class Stage {
     this.manual = false;
     this.on.free(false);
   }
-  /** Light up these people while there is a panel open about them. `covered` is how much of the bottom it hides. Nobody at all puts everything back. */
-  point(ids: Id[], covered = 0) {
+  /** Light up these people while there is a panel open about them. `covered` is how much of the bottom it hides, and `aside` how much of the right. Nobody at all puts everything back. */
+  point(ids: Id[], covered = 0, aside = 0) {
     const t = this.topic;
     if (!ids.length) {
       if (t.on && t.lead && this.manual && t.back) this.camTo = t.back;
@@ -368,7 +369,7 @@ export class Stage {
       return;
     }
     if (!t.on) t.back = { ...this.camTo };
-    Object.assign(t, { ids, covered, lead: true, on: true });
+    Object.assign(t, { ids, covered, aside, lead: true, on: true });
     if (ids.some((id) => !this.layout?.spots.has(id) || this.small.has(id))) this.sync();
   }
   private take() {
@@ -469,12 +470,18 @@ export class Stage {
     this.clock = ms / 1000;
     this.now += dt;
     if (!this.realm || !this.layout) return;
+    // Behind a page everything still comes to rest, and then there is nothing left to work out.
+    if (this.under && this.now > this.under + 4) return;
     this.update(dt);
     if (this.under && this.now > this.under) return;
+    const y = this.album?.who === null ? Math.round(clamp(this.cam.y / PX_YEAR, 0, this.realm.t / 12)) * 12 : null;
+    if (y !== this.year) this.on.year(this.year = y);
     this.draw();
   };
   /** A whole page has opened over the tree, so there is no use painting it once that has faded in. */
   private under = 0;
+  /** How far down everybody's tree they are looking. */
+  private year: number | null = null;
   hide(on: boolean) { this.under = on ? this.under || this.now + 1 : 0; }
 
   private update(dt: number) {
@@ -1449,11 +1456,11 @@ export class Stage {
   private banners() {
     const s = this.realm!, small = this.w < 700;
     if (this.bare) return [];
-    const w = small ? 38 : 50, gap = small ? 8 : 16;
+    const w = small ? 30 : 50, gap = small ? 7 : 16;
     const cur = this.crown.holder !== null ? P(s, this.crown.holder).house : null, also = new Set([...this.rivals].map((id) => P(s, id).house)), frees = new Set([...this.lords.values()].filter((l) => l.to === null).map((l) => l.house));
     const hs = s.houses.filter((h) => (h.fallen === null || s.people.some((p) => p.house === h.id && this.undead.has(p.id))) && s.people.some((p) => p.house === h.id && !this.unborn.has(p.id)))
       .sort((a, b) => (a.id === cur ? -1 : b.id === cur ? 1 : a.id - b.id));
-    return hs.map((h, i) => ({ h, x: (small ? 12 : 22) + i * (w + gap), w, len: (small ? 44 : 58) + (this.power.get(h.id) ?? 30) * (small ? 0.4 : 0.62), crown: h.id === cur || also.has(h.id), free: frees.has(h.id) }));
+    return hs.map((h, i) => ({ h, x: (small ? 12 : 22) + i * (w + gap), w, len: (small ? 34 : 58) + (this.power.get(h.id) ?? 30) * (small ? 0.24 : 0.62), crown: h.id === cur || also.has(h.id), free: frees.has(h.id) }));
   }
   private hitBanner(p: Pt): Id | null {
     if (!this.realm) return null;
@@ -1503,7 +1510,8 @@ export class Stage {
       outline(0, 0); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke();
       c.fillStyle = INK; c.fillRect(x - 6, 0, w + 12, 6);
       if (b.crown) { c.save(); c.translate(x + w / 2 + wave(16), 20); drawCrown(c, w * 0.42, col.main); c.restore(); }
-      b.h.name.toUpperCase().split("-").forEach((word, i) => this.tag(c, word, x + w / 2 + wave(len) * 0.6, len + 11 + i * (this.w < 700 ? 11 : 13), b.crown ? GOLD : b.free ? CREAM : INK, b.crown ? "#2a1e02" : b.free ? INK : CREAM, this.w < 700 ? 7.5 : 9, w + 10));
+      // Their shields are on the tree with their names on. Up here there is only room to say who has the crown.
+      if (this.w >= 700 || b.crown || this.house === b.h.id) b.h.name.toUpperCase().split("-").forEach((word, i) => this.tag(c, word, x + w / 2 + wave(len) * 0.6, len + 11 + i * (this.w < 700 ? 11 : 13), b.crown ? GOLD : b.free ? CREAM : INK, b.crown ? "#2a1e02" : b.free ? INK : CREAM, this.w < 700 ? 7.5 : 9, w + 10));
       c.globalAlpha = 1;
     }
   }

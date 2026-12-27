@@ -5,15 +5,22 @@
 .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 .corner { position: absolute; top: 18px; right: 18px; z-index: 11; display: grid; justify-items: end; gap: 12px; }
 .back { padding: 9px 16px; background: var(--ink); color: var(--bone); font-size: 0.76rem; font-weight: 700; box-shadow: 4px 4px 0 var(--accent); }
-.aside { right: 328px; }
 .back:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--accent); }
 
+/* Another page is open over it. It keeps its shape, so nothing has moved when they come back. */
+.away { visibility: hidden; }
+
 @media (max-width: 900px) {
-    .app { --ribbon-h: 40px; grid-template: var(--nav-h) minmax(0, 1fr) var(--ribbon-h) 62px 31dvh / minmax(0, 1fr); }
-    .app > nav { grid-row: 3; }
+    /* The tree gets everything between the year and the thumb. */
+    .app { --nav-h: 50px; grid-template: var(--nav-h) minmax(0, 1fr) auto calc(60px + env(safe-area-inset-bottom)) / minmax(0, 1fr); }
+    .app > main { grid-area: 2 / 1; }
+    .app > nav { grid-row: 3; height: 10px; }
+    .app.done > nav { height: 46px; }
     .app > section { grid-row: 4; }
-    .app > aside { grid-row: 5; }
-    .corner { top: 96px; right: 10px; gap: 8px; }
+    .corner { top: 74px; right: 10px; gap: 8px; }
     .corner.under { z-index: 9; }
     .corner.past { top: 10px; }
+    .sheet { grid-area: 2 / 1; align-self: end; position: relative; z-index: 46; max-height: 78%; overflow-y: auto; overscroll-behavior: contain; background: var(--black); border-top: 3px solid var(--accent); animation: up 0.22s ease-out both; }
+    .shut { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; display: grid; place-items: center; background: var(--ink); color: var(--bone); }
 }
+@keyframes up { from { translate: 0 40px; opacity: 0; } }

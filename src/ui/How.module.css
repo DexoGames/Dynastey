@@ -1,0 +1,50 @@
+.how { display: grid; gap: 14px; padding: 18px clamp(24px, 4vw, 64px) 22px; background: var(--black-soft); border-top: 2px solid var(--line-on-black); }
+.how h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; }
+.how ol { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px clamp(18px, 2.4vw, 40px); }
+.how li { display: grid; align-content: start; gap: 14px; }
+.how h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; margin-bottom: 5px; color: var(--gold); }
+.how p { font-size: 0.8rem; line-height: 1.5; color: var(--bone); text-wrap: pretty; }
+.picture { height: 138px; display: grid; place-items: center; background: var(--cream); color: var(--ink); overflow: hidden; }
+
+.tree { display: grid; justify-items: center; padding-top: 14px; }
+.tree > span { display: flex; align-items: center; gap: 8px; }
+.tree u { width: 16px; height: 4px; margin: 0 -8px; background: var(--ink); }
+.tree em { width: 4px; height: 16px; background: var(--ink); }
+
+.odds { display: flex; align-items: center; gap: 12px; }
+.side { display: grid; justify-items: center; width: 76px; padding-top: 8px; background: var(--c); color: #fff; font-size: 0.74rem; font-weight: 700; }
+.side i { font-style: normal; line-height: 1.7; }
+.side b { width: 100%; display: flex; justify-content: center; align-items: center; gap: 4px; padding: 3px 0; background: var(--gold); color: var(--gold-ink); }
+
+.bird { width: 100%; height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 22px; }
+.bird svg { height: 112px; width: auto; }
+.bird > span { margin-bottom: 28px; }
+
+.lives { width: 100%; padding: 14px 16px 0; }
+.lives > span { display: flex; gap: 3px; }
+.lives > span > span { flex-basis: 0; display: grid; justify-items: center; gap: 8px; }
+.lives > span > span::after { content: ""; width: 100%; height: 16px; background: var(--c); }
+
+@media (min-width: 901px) and (max-height: 820px) {
+    .how { gap: 10px; padding-block: 12px 14px; }
+    .how li { gap: 9px; }
+    .how h3 { font-size: 0.92rem; margin-bottom: 2px; }
+    .how p { font-size: 0.72rem; line-height: 1.4; }
+    .picture { height: 88px; }
+    .picture > * { zoom: 0.7; }
+}
+
+@media (max-width: 900px) {
+    .how { gap: 14px; padding: 24px 18px 34px; }
+    .how ol { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .how li { grid-template-columns: 132px minmax(0, 1fr); align-items: center; gap: 14px; }
+    .how h3 { font-size: 0.98rem; margin-bottom: 3px; }
+    .how p { font-size: 0.74rem; line-height: 1.42; }
+    .picture { height: 112px; }
+    .tree { zoom: 0.8; }
+    .odds { gap: 5px; zoom: 0.68; }
+    .bird { gap: 4px; }
+    .bird svg { height: 66px; }
+    .bird > span { zoom: 0.72; }
+    .lives { padding: 10px 8px 0; zoom: 0.85; }
+}

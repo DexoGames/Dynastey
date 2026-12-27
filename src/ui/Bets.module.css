@@ -1,60 +1,105 @@
 /* ---- the corner: what is being asked, and what is riding on it ---- */
 .bets { display: grid; justify-items: end; gap: 8px; }
-.ask { position: relative; width: 268px; padding: 12px 14px 14px; background: var(--black); border: 3px solid var(--ink); border-top-color: var(--gold); box-shadow: 5px 5px 0 rgba(20, 19, 15, 0.3); animation: in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-.ask h3 { padding-right: 22px; font-size: 0.8rem; font-weight: 700; line-height: 1.35; text-wrap: balance; }
-.pair { display: flex; align-items: stretch; gap: 8px; margin-top: 11px; }
-.side { flex: 1; min-width: 0; display: grid; justify-items: center; gap: 5px; padding: 8px 4px 6px; background: var(--black-soft-2); box-shadow: inset 0 -3px 0 var(--c); }
-.side span { display: grid; justify-items: center; font-size: 0.72rem; font-weight: 700; line-height: 1.35; }
-.pair i, .face i { font-style: normal; color: var(--gold); font-weight: 700; }
-.say { flex: 1; display: grid; place-content: center; justify-items: center; background: var(--black-soft-2); font-size: 0.8rem; font-weight: 700; line-height: 1.35; }
-.side:hover, .say:hover { background: #34312c; }
+/* The purse, and the button that opens it. */
+.bank { display: flex; align-items: stretch; height: 46px; border: 3px solid var(--ink); background: var(--black); box-shadow: 5px 5px 0 rgba(20, 19, 15, 0.28); transition: translate 0.1s, box-shadow 0.1s; }
+.purse { display: flex; align-items: center; gap: 7px; padding: 0 14px; color: var(--gold); font-weight: 700; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.bank > b { display: grid; place-items: center; padding: 0 24px; background: var(--gold); color: var(--gold-ink); font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; }
+.bank:hover:not(:disabled) { translate: -1px -1px; box-shadow: 6px 6px 0 rgba(20, 19, 15, 0.28); }
+.bank:hover:not(:disabled) > b { background: #ffd34d; }
+.bank.pressed { translate: 3px 3px; box-shadow: 2px 2px 0 rgba(20, 19, 15, 0.28); }
+.bank.pressed > b { background: var(--bone); color: var(--ink); }
+.bank:disabled { filter: grayscale(0.8); opacity: 0.7; cursor: default; }
 
-.open { display: flex; align-items: center; gap: 9px; max-width: 268px; padding: 4px 11px 4px 4px; background: var(--black); border: 2px solid var(--ink); color: var(--bone); font-size: 0.72rem; font-weight: 500; line-height: 1.3; text-align: left; box-shadow: 3px 3px 0 rgba(20, 19, 15, 0.25); }
-button.open:hover { background: var(--black-soft-2); }
-.open b { display: flex; align-items: center; gap: 4px; margin-left: auto; color: var(--gold); font-size: 0.8rem; }
-.open s { text-decoration: none; color: var(--bone-dim); }
-.done { animation: in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; font-weight: 700; }
+.ask { position: relative; width: 264px; padding: 8px; background: var(--black); color: var(--bone); border: 2px solid var(--ink); box-shadow: 4px 4px 0 rgba(20, 19, 15, 0.28); animation: in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.ask h3 { padding: 0 24px 7px 2px; font-size: 0.74rem; font-weight: 700; line-height: 1.3; }
+.ask .close { right: 2px; top: 2px; width: 26px; height: 26px; color: var(--bone-dim); }
+.sides { display: flex; gap: 6px; }
+.sides button { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 30px; padding: 0 7px 0 0; background: var(--c); color: #fff; font-size: 0.72rem; font-weight: 700; line-height: 1.15; text-align: left; }
+.sides button > span:first-child { flex-shrink: 0; margin-right: auto; }
+.sides button:hover { filter: brightness(1.12); }
+.sides i { font-style: normal; margin-left: auto; }
+.sides .nay, .sides button:not(:has(canvas)) { padding: 0 10px; }
+.nay { --c: #46413a; background: #46413a; }
+.deal { display: flex; align-items: center; gap: 5px; color: var(--gold); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.deal s { text-decoration: none; color: var(--bone-dim); }
+
+.open { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 3px 10px; width: 264px; padding: 5px 11px 5px 5px; background: var(--black); border: 2px solid var(--ink); color: var(--bone); font-size: 0.74rem; font-weight: 700; line-height: 1.3; text-align: left; box-shadow: 4px 4px 0 rgba(20, 19, 15, 0.28); }
+.open > :first-child { grid-row: span 2; }
+.open > span { text-wrap: balance; }
+.open:hover { background: var(--black-soft-2); }
+/* Its chances now, against its chances when the money went down. */
+.going { grid-column: 2 / -1; display: flex; align-items: center; gap: 9px; --t: #ff7a6b; }
+.up { --t: var(--gold); }
+.going i { position: relative; flex: 1; height: 7px; background: linear-gradient(var(--t), var(--t)) 0 0 / calc(var(--p) * 100%) 100% no-repeat #3a362f; transition: background-size 0.6s cubic-bezier(0.3, 1.2, 0.4, 1); }
+.going i::after { content: ""; position: absolute; left: calc(var(--was) * 100% - 1px); top: -3px; bottom: -3px; width: 3px; background: var(--bone); border: solid var(--black); border-width: 0 1px; box-sizing: content-box; margin-left: -1px; }
+.going em { min-width: 3.2ch; font-style: normal; font-size: 0.72rem; text-align: right; color: var(--t); font-variant-numeric: tabular-nums; }
+
+/* ---- it is over, and this is how it went ---- */
+.results { position: absolute; left: 0; right: 0; top: 18px; z-index: 15; display: grid; justify-items: center; gap: 12px; pointer-events: none; }
+.result { display: flex; align-items: center; gap: 16px; width: min(470px, calc(100% - 20px)); padding: 10px 20px 10px 10px; background: var(--black); color: var(--bone); border: 3px solid var(--ink); box-shadow: 8px 8px 0 rgba(20, 19, 15, 0.3); animation: land 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both, leave 0.35s 6.1s ease-in both; }
+.result p { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.result p b { font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; line-height: 1; }
+.result p span { font-size: 0.76rem; font-weight: 500; line-height: 1.3; text-wrap: balance; }
+.result strong { display: flex; align-items: center; gap: 8px; font-family: var(--font-display); font-weight: 400; font-size: 1.9rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .won { background: var(--gold); color: var(--gold-ink); }
-.won b { color: inherit; }
-.lost b { color: var(--bone-dim); text-decoration: line-through; }
+.won strong { animation: thump 0.35s 1.05s ease-out; }
+.lost strong { color: var(--bone-dim); text-decoration: line-through var(--blood) 4px; }
+.lost p b { color: #ff7a6b; }
 
-/* ---- the slip ---- */
-.slip { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; z-index: 16; width: min(430px, calc(100% - 36px)); display: grid; gap: 15px; padding: 18px 20px 20px; background: var(--cream); color: var(--ink); border: 3px solid var(--ink); box-shadow: 8px 8px 0 rgba(20, 19, 15, 0.3); animation: rise 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-.slip h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.12rem; line-height: 1.15; padding-right: 26px; text-wrap: balance; }
-.faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
-.face { display: grid; justify-items: center; gap: 1px; min-width: 62px; padding: 9px 7px 6px; font-size: 0.74rem; font-weight: 700; line-height: 1.3; border: 3px solid transparent; }
-.face > :first-child { margin-bottom: 5px; }
-.face i { color: var(--ink-dim); }
-button.face:hover { background: var(--cream-soft); }
-.face.on { border-color: var(--ink); background: #fff; box-shadow: 4px 4px 0 var(--c); }
-.no > :first-child { filter: grayscale(1); }
-.amounts { display: flex; gap: 8px; }
-.amounts button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 0; border: 2px solid var(--ink); font-size: 0.95rem; font-weight: 700; }
+/* ---- the slip. It hangs under the button that opens it ---- */
+.slip { position: absolute; right: 18px; top: 78px; z-index: 16; width: 332px; max-height: calc(100% - 96px); overflow-y: auto; display: grid; gap: 14px; padding: 14px; background: var(--cream); color: var(--ink); border: 3px solid var(--ink); box-shadow: 6px 6px 0 rgba(20, 19, 15, 0.3); animation: drop 0.22s cubic-bezier(0.2, 1.3, 0.4, 1) both; scrollbar-width: thin; }
+.slip h3 { font-family: var(--font-display); font-weight: 400; font-size: 0.88rem; line-height: 1.2; text-wrap: balance; }
+.q { display: grid; gap: 8px; }
+.q:first-of-type h3 { padding-right: 24px; }
+.q + .q { padding-top: 13px; border-top: 2px solid rgba(20, 19, 15, 0.14); }
+.many { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pick { min-width: 0; border: 2px solid transparent; font-size: 0.72rem; font-weight: 700; line-height: 1.2; }
+.pick i { font-style: normal; font-variant-numeric: tabular-nums; }
+.many .pick { display: grid; justify-items: center; align-content: start; gap: 2px; padding: 5px 0 4px; font-size: 0.64rem; }
+.many .pick > :first-child { margin-bottom: 3px; }
+.many i { color: var(--ink-dim); }
+.two .pick { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 10px 0 3px; background: #fff; border-color: rgba(20, 19, 15, 0.25); text-align: left; }
+.two .pick:not(:has(canvas)) { padding-left: 11px; }
+.two i { margin-left: auto; }
+.pick:hover { background: var(--cream-soft); }
+.pick.on, .pick.on:hover { background: var(--c); border-color: var(--ink); color: #fff; }
+.pick.on i { color: #fff; }
+.placed { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.74rem; font-weight: 700; line-height: 1.3; }
+.placed .deal, .placed .deal s { color: inherit; }
+.gift { display: flex; align-items: center; gap: 12px; padding-right: 20px; }
+.gift p { margin-top: 4px; font-size: 0.72rem; font-weight: 500; line-height: 1.35; }
+.amounts { display: flex; gap: 6px; }
+.amounts button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; border: 2px solid var(--ink); font-size: 0.82rem; font-weight: 700; }
 .amounts button:hover { background: var(--cream-soft); }
 .amounts [aria-pressed="true"], .amounts [aria-pressed="true"]:hover { background: var(--ink); color: var(--gold); }
-.amounts p { font-size: 0.84rem; font-weight: 500; }
-.back { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 34px; font-size: 0.84rem; font-weight: 500; line-height: 1.35; }
-.back span { text-wrap: balance; }
-.back b { display: flex; align-items: center; gap: 7px; font-family: var(--font-display); font-weight: 400; font-size: 1.55rem; }
-.go { padding: 12px 16px; background: var(--gold); color: var(--gold-ink); border: 2px solid var(--ink); font-size: 0.86rem; font-weight: 700; }
+.amounts p { font-size: 0.78rem; font-weight: 500; }
+.go { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 42px; margin-top: -6px; padding: 6px 12px; background: var(--gold); color: var(--gold-ink); border: 2px solid var(--ink); font-size: 0.8rem; font-weight: 700; line-height: 1.2; text-align: left; }
+.go b { display: flex; align-items: center; gap: 4px; margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .go:hover:not(:disabled) { background: #ffd34d; }
 .go:disabled { background: var(--cream-soft); color: var(--ink-dim); border-color: transparent; cursor: default; }
 .close { position: absolute; right: 7px; top: 7px; width: 28px; height: 28px; display: grid; place-items: center; }
 .close:hover { background: rgba(140, 130, 115, 0.25); }
 @keyframes in { from { opacity: 0; transform: translateX(40px); } }
+@keyframes land { from { opacity: 0; transform: translateY(-60px); } }
+@keyframes leave { to { opacity: 0; transform: translateY(-40px); } }
+@keyframes thump { 40% { scale: 1.18; } }
+@keyframes drop { from { opacity: 0; transform: translateY(-14px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(40px); } }
 
 @media (max-width: 900px) {
-    .ask { width: calc(100vw - 20px); max-width: 420px; display: flex; align-items: center; gap: 10px; padding: 7px 38px 7px 12px; }
-    .ask h3 { flex: 1; padding: 0; font-size: 0.74rem; }
-    .ask .close { top: 50%; right: 5px; translate: 0 -50%; }
-    .pair { margin: 0; gap: 6px; }
-    .pair > span:first-child { scale: 0.86; }
-    .say { min-width: 56px; }
-    .side { min-width: 104px; display: flex; align-items: center; gap: 6px; padding: 0 6px 3px 0; }
-    .side > :first-child { scale: 0.8; }
-    .side span { justify-items: start; text-align: left; }
-    .open { font-size: 0.68rem; max-width: 226px; }
-    .slip { bottom: 8px; width: calc(100% - 16px); max-height: calc(100% - 16px); overflow-y: auto; padding: 11px 14px 12px; gap: 8px; }
-    .faces { gap: 5px; }
+    .bank { flex-direction: column-reverse; justify-content: center; align-items: center; gap: 3px; width: 100%; height: 100%; border: 0; box-shadow: none; background: var(--gold); color: var(--gold-ink); }
+    .bank > b { padding: 0; background: none; font-size: 1.15rem; line-height: 1; }
+    .purse { padding: 0; gap: 4px; color: inherit; font-size: 0.72rem; line-height: 1; }
+    .purse svg { width: 11px; height: 11px; }
+    .bank.pressed, .bank:hover:not(:disabled) { translate: none; box-shadow: none; }
+    .bank.pressed { background: var(--bone); }
+    .open { font-size: 0.68rem; width: 250px; }
+    .results { top: 10px; }
+    .result { gap: 12px; padding-right: 14px; }
+    .result p b { font-size: 1.2rem; }
+    .result strong { font-size: 1.4rem; }
+    .slip { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: calc(100% - 16px); animation-name: rise; }
+    .sides button { min-height: 36px; }
+    .pick, .amounts button { min-height: 40px; }
 }
