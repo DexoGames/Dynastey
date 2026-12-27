@@ -333,7 +333,7 @@ export class Stage {
   private fit(pts: Pt[], maxZ: number, minZ: number, pad: number, on?: Pt, /** Stand them at the bottom, with everybody who came before above, instead of in the middle. */ low = false) {
     const x1 = Math.min(...pts.map((p) => p.x)) - pad, x2 = Math.max(...pts.map((p) => p.x)) + pad;
     const y1 = Math.min(...pts.map((p) => p.y)) - pad, y2 = Math.max(...pts.map((p) => p.y)) + pad * 1.15;
-    const i = { ...this.inset, top: this.bare ? 56 : this.inset.top, bottom: this.bare ? 14 : this.wordless ? 44 : this.inset.bottom + this.covered, left: this.docked && this.w > 700 ? 350 : this.inset.left, right: this.inset.right }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
+    const i = { ...this.inset, top: this.bare ? 56 : this.inset.top, bottom: this.bare ? 14 : this.wordless ? 44 : this.inset.bottom + this.covered, left: this.docked && (this.album || this.selected === null) && this.w > 700 ? 350 : this.inset.left, right: this.inset.right }, vw = this.w - i.left - i.right, vh = this.h - i.top - i.bottom;
     const z = clamp(Math.min(vw / (x2 - x1), vh / (y2 - y1)), minZ, maxZ);
     const mid = (a: number, b: number, room: number, want?: number) => { const over = Math.max(0, (b - a - room / z) / 2), m = (a + b) / 2; return want === undefined ? m : clamp(want, m - over, m + over); };
     return { x: mid(x1, x2, vw, on?.x) - (i.left - i.right) / 2 / z, y: (low ? y2 - vh / z / 2 : mid(y1, y2, vh, on?.y)) - (i.top - i.bottom) / 2 / z, z };
@@ -358,12 +358,18 @@ export class Stage {
     const mid = (a: number, b: number, room: number, want: number) => { const spare = Math.max(0, (b - a - room / z) / 2), m = (a + b) / 2; return clamp(want, m - spare, m + spare); };
     return { x: mid(x1, x2, r.x2 - r.x1, last.x) - ((r.x1 + r.x2) / 2 - this.w / 2) / z, y: mid(y1, y2, r.y2 - r.y1, last.y) - ((r.y1 + r.y2) / 2 - this.h / 2) / z, z };
   }
-  /** Moves over if something is in front of them. */
-  private uncover(id: Id) {
-    const p = this.layout!.spots.get(id), c = this.camTo;
-    if (!p) return;
-    const x = (p.x - c.x) * c.z + this.w / 2, y = (p.y - c.y) * c.z + this.h / 2, r = 56 * c.z;
-    if (x < r || x > this.w - r || y < r || y > this.h - r || this.hidden().some((o) => x + r > o.x1 && x - r < o.x2 && y + r > o.y1 && y - r * 1.3 < o.y2)) this.camTo = this.aim([p], c.z, Math.min(c.z, 0.5), 75);
+  /** Moves only as far as it takes to see all of them, and leaves the zoom alone unless they are too small or too far apart. If they can't all be seen at once, the last of them. */
+  private nudge(pts: Pt[]): void {
+    const c = this.camTo, over = this.hidden(), sx = (x: number) => (x - c.x) * c.z + this.w / 2, sy = (y: number) => (y - c.y) * c.z + this.h / 2, r = 56 * c.z, pad = 95;
+    const seen = (p: Pt) => { const x = sx(p.x), y = sy(p.y); return x >= r && x <= this.w - r && y >= r && y <= this.h - r && !over.some((o) => x + r > o.x1 && x - r < o.x2 && y + r > o.y1 && y - r < o.y2); };
+    // Names are drawn larger from further away, so this is still close enough to read them.
+    const near = 0.42;
+    if (c.z >= near && pts.every(seen)) return;
+    const x1 = Math.min(...pts.map((p) => p.x)), x2 = Math.max(...pts.map((p) => p.x)), y1 = Math.min(...pts.map((p) => p.y)), y2 = Math.max(...pts.map((p) => p.y)), wide = x2 - x1 + pad * 2, tall = y2 - y1 + pad * 2;
+    const want = Math.max(c.z, near), at = { x: sx((x1 + x2) / 2), y: sy((y1 + y2) / 2) }, b = clearing(this.w, this.h, over, wide, tall, want, at), most = Math.min(want, (b.x2 - b.x1) / wide, (b.y2 - b.y1) / tall);
+    if (most < 0.4 && pts.length > 1) return this.nudge(pts.slice(1));
+    const z = Math.max(most, 0.3), into = (a: number, e: number, size: number, v: number) => { const half = Math.min(size * z, e - a) / 2; return clamp(v, a + half, e - half); };
+    this.camTo = { x: (x1 + x2) / 2 - (into(b.x1, b.x2, wide, at.x) - this.w / 2) / z, y: (y1 + y2) / 2 - (into(b.y1, b.y2, tall, at.y) - this.h / 2) / z, z };
   }
   /** Somebody they have just gone to look at, until whatever that opened has settled. */
   private seek: { id: Id; until: number } | null = null;
@@ -424,8 +430,8 @@ export class Stage {
     if (this.album && this.album.who !== null && (id === undefined || !this.layout?.spots.has(id))) return;
     this.take();
     const p = id !== undefined ? this.layout?.spots.get(id) : undefined;
-    this.camTo = { x: p?.x ?? this.cam.x, y: p?.y ?? yearY(t), z: Math.max(0.7, this.cam.z) };
-    if (p) this.seek = { id: id!, until: this.now + 1.2 };
+    if (!p) this.camTo = { x: this.cam.x, y: yearY(t), z: Math.max(0.7, this.cam.z) };
+    else this.seek = { id: id!, until: this.now + 1.2 };
   }
   private toWorld(x: number, y: number): Pt {
     return { x: (x - this.w / 2) / this.cam.z + this.cam.x, y: (y - this.h / 2) / this.cam.z + this.cam.y };
@@ -563,13 +569,13 @@ export class Stage {
     about.k += ((about.on ? 1 : 0) - about.k) * (1 - Math.exp(-dt * 7));
     if (about.lead) {
       const pts = about.ids.map((i) => this.layout!.spots.get(i)).filter((p): p is Pt => !!p);
-      if (pts.length) this.camTo = this.aim(pts, 1.1, 0.4, 95);
+      if (pts.length) this.nudge(pts);
     } else if (!this.manual) {
       if (this.shot && this.now < this.shot.until) {
         const pts = this.shot.ids.map((i) => this.layout!.spots.get(i) ?? this.nodes.get(i)).filter((p): p is Pt => !!p);
         if (pts.length) this.camTo = this.docked ? this.aim(pts, this.shot.z, 0.5, 120, this.wordless ? 0 : this.inset.bottom + this.covered) : this.fit(pts, this.shot.z, 0.5, 150);
-      } else { this.shot = null; this.overview(); if (this.docked && this.selected !== null) this.uncover(this.selected); }
-    } else if (this.seek && this.now < this.seek.until) this.uncover(this.seek.id);
+      } else { this.shot = null; this.overview(); if (this.docked && this.selected !== null) { const p = this.layout!.spots.get(this.selected); if (p) this.nudge([p]); } }
+    } else if (this.seek && this.now < this.seek.until) { const p = this.layout!.spots.get(this.seek.id); if (p) this.nudge([p]); }
     const k = 1 - Math.exp(-dt * (this.shot || about.lead ? 2.6 : 1.7));
     this.cam.x += (this.camTo.x - this.cam.x) * k;
     this.cam.y += (this.camTo.y - this.cam.y) * k;

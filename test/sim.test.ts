@@ -875,6 +875,10 @@ describe("what realms are called", () => {
     expect(clearing(933, 600, [banners, corner, letter], 200, 200, 1.1)).toEqual({ x1: 340, y1: 0, x2: 750, y2: 210 });
     expect(clearing(933, 600, [{ x1: 550, y1: 0, x2: 933, y2: 600 }], 200, 200, 1)).toEqual({ x1: 0, y1: 0, x2: 550, y2: 600 });
     expect(clearing(100, 100, [{ x1: -9, y1: -9, x2: 200, y2: 200 }], 10, 10, 1)).toEqual({ x1: 0, y1: 0, x2: 100, y2: 100 });
+    // Either side would do, so it stays on the one it is already on, even though the other is roomier.
+    const middle = [{ x1: 300, y1: 0, x2: 500, y2: 600 }];
+    expect(clearing(933, 600, middle, 200, 200, 1, { x: 150, y: 300 })).toEqual({ x1: 0, y1: 0, x2: 300, y2: 600 });
+    expect(clearing(933, 600, middle, 200, 200, 1)).toEqual({ x1: 500, y1: 0, x2: 933, y2: 600 });
   });
 
   it("never lets a realm that has only just started push out one that has got somewhere", () => {
