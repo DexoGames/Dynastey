@@ -25,3 +25,7 @@
     .shut { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; display: grid; place-items: center; background: var(--ink); color: var(--bone); clip-path: var(--wonk); }
 }
 @keyframes up { from { translate: 0 40px; opacity: 0; } }
+
+/* Somebody's card makes way for a letter, and for a bet if there is no room for both. It is still there afterwards. */
+.writing [data-dossier] { display: none; }
+@media (max-width: 1080px) { .asking [data-dossier] { display: none; } }

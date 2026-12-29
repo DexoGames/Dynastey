@@ -106,6 +106,8 @@ export class Stage {
   wordless = false;
   /** Somebody's file is open down the left side. */
   docked = false;
+  /** The large map is open, right where the banners hang. */
+  mapped = false;
   /** The record has moved on, but the audience has not caught up yet. */
   behind = false;
   inset = { top: 130, bottom: 110, left: 30, right: 30 };
@@ -161,7 +163,7 @@ export class Stage {
     this.face = lettering(r.name);
     // Anything lettered before it arrives has to be painted again.
     const font = `20px ${this.face}`;
-    if (document.fonts && !document.fonts.check(font)) void document.fonts.load(font).then(() => { if (this.realm === r) { this.sprites.clear(); this.bannerSprites.clear(); } }, () => {});
+    if (document.fonts && !document.fonts.check(font)) void document.fonts.load(font).then(() => { if (this.realm === r) { this.sprites.clear(); this.bannerSprites.clear(); this.widths.clear(); } }, () => {});
     for (const v of [...this.sprites.values(), ...this.bannerSprites.values(), ...this.stamps.values(), ...[...this.looks.values()].map((x) => x.v)]) v.width = 0;
     for (const m of [this.nodes, this.crests, this.grown, this.before, this.tied, this.frayed, this.sides, this.sprites, this.power, this.bannerSprites, this.looks, this.stamps]) m.clear();
     this.unborn.clear();
@@ -712,6 +714,7 @@ export class Stage {
     this.drawUndercurrents(c, dark);
     for (const o of this.crests.values()) if (o.x > v.x1 && o.x < v.x2 && o.y > v.y1 && o.y < v.y2) this.drawCrest(c, o, dark);
     this.fx.drawBits(c, false);
+    this.fitPlates();
     const order = [...this.nodes.values()].sort((a, b) => a.y - b.y);
     for (const n of order) if (n.x > v.x1 && n.x < v.x2 && n.y > v.y1 && n.y < v.y2) {
       this.drawPerson(c, n, dark);
@@ -1228,23 +1231,61 @@ export class Stage {
     c.setLineDash([]);
     if (king) { c.lineWidth = 2; c.strokeStyle = GOLD; card(c, p.sex, -r + 4, -r + 4, size - 8); c.stroke(); }
 
-    // Name plate. Grows as the camera pulls back, so it stays legible.
-    const fs = clamp(8.2 / this.cam.z, 10.5, 15.5) * (n.ts < 1 ? 1.24 : 1);
-    const born = s.startYear + Math.floor(p.born / 12);
+    const { text, fs, max, extra } = this.plate(p, n), k = this.snug.get(n.id) ?? 1, y0 = r + (gone && !past ? 12 : 13);
+    c.save();
+    c.translate(0, y0); c.scale(k, k);
     if (this.album && this.album.who !== null) {
       // Side by side in rows, so the years go underneath, where there is room for them.
-      this.tag(c, past ? called(p) : this.title(p), 0, r + 13, king ? GOLD : INK, king ? "#2a1e02" : CREAM, fs, 84);
-      const years = past ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : `Born ${born}`;
+      this.tag(c, text, 0, 0, king ? GOLD : INK, king ? "#2a1e02" : CREAM, fs, max);
+      const born = s.startYear + Math.floor(p.born / 12), years = past ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : `Born ${born}`;
       c.font = `700 ${fs * 0.86}px ${TEXT}`; c.textAlign = "center"; c.textBaseline = "middle";
-      const w = c.measureText(years).width + 8, y = r + 13 + fs * 1.45;
+      const w = c.measureText(years).width + 8, y = fs * 1.45;
       c.fillStyle = mix(CREAM, "#0b1130", dark); c.fillRect(-w / 2, y - fs * 0.6, w, fs * 1.2);
       c.fillStyle = mix(INK, CREAM, dark); c.fillText(years, 0, y);
-    } else if (past) this.tag(c, called(p), 0, r + 13, INK, CREAM, fs, 92, this.cam.z > 0.6 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
-    else if (gone) this.tag(c, called(p), 0, r + 12, theirs || lit ? INK : mix("#cfc7b8", "#3a322d", dark), theirs || lit ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
-    else this.tag(c, this.title(p), 0, r + 13, king ? GOLD : free ? CREAM : INK, king ? "#2a1e02" : free ? INK : CREAM, king ? fs * 1.12 : fs, king ? 120 : 84, String(Math.floor(ageOf(s, p))));
+    } else if (past) this.tag(c, text, 0, 0, INK, CREAM, fs, max, extra);
+    else if (gone) this.tag(c, text, 0, 0, theirs || lit ? INK : mix("#cfc7b8", "#3a322d", dark), theirs || lit ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs, max, extra);
+    else this.tag(c, text, 0, 0, king ? GOLD : free ? CREAM : INK, king ? "#2a1e02" : free ? INK : CREAM, fs, max, extra);
+    c.restore();
     this.badges(c, p, n, r, gone || past);
     c.restore();
 
+  }
+
+  /** What goes on somebody's name plate. It grows as the camera pulls back, so it stays legible. */
+  private plate(p: Person, n: Node): { text: string; fs: number; max: number; extra: string } {
+    const s = this.realm!, king = this.crown.holder === n.id && this.crown.mode !== "float", gone = n.stone > 0.5, past = this.album !== null && p.died !== null;
+    const fs = clamp(8.2 / this.cam.z, 10.5, 15.5) * (n.ts < 1 ? 1.24 : 1), text = past || gone ? called(p) : this.title(p);
+    const years = () => `${s.startYear + Math.floor(p.born / 12)}-${s.startYear + Math.floor(p.died! / 12)}`;
+    if (this.album && this.album.who !== null) return { text, fs, max: 84, extra: "" };
+    if (past) return { text, fs, max: 92, extra: this.cam.z > 0.6 ? years() : "" };
+    if (gone) return { text, fs: fs * 0.9, max: 92, extra: this.cam.z > 0.75 ? years() : "" };
+    return { text, fs: king ? fs * 1.12 : fs, max: king ? 120 : 84, extra: String(Math.floor(ageOf(s, p))) };
+  }
+  /** How much smaller some plates have to be, so that a couple's do not run into each other. */
+  private snug = new Map<Id, number>();
+  private widths = new Map<string, number>();
+  private wide(text: string, font: string) {
+    const key = font + text;
+    let w = this.widths.get(key);
+    if (w === undefined) {
+      if (this.widths.size > 2000) this.widths.clear();
+      this.c.font = font;
+      this.widths.set(key, w = this.c.measureText(text).width / 10);
+    }
+    return w;
+  }
+  private fitPlates() {
+    this.snug.clear();
+    const s = this.realm!, half = (n: Node) => {
+      const { text, fs, max, extra } = this.plate(P(s, n.id), n), w = this.wide(text, `10px ${this.face}`) * fs, size = w > max ? fs * max / w : fs;
+      return (Math.min(w, max) + (extra ? this.wide(extra, `700 10px ${TEXT}`) * size * 0.88 + 5 : 0) + 10) / 2 * n.scale * (1 - n.stone * 0.14);
+    };
+    for (const { a, b, arch } of this.layout?.couples ?? []) {
+      const m = this.nodes.get(a), n = this.nodes.get(b);
+      if (arch || !m || !n || m.scale < 0.05 || n.scale < 0.05) continue;
+      const k = (Math.abs(m.x - n.x) - 4) / (half(m) + half(n));
+      if (k < 1) for (const id of [a, b]) this.snug.set(id, Math.max(0.6, Math.min(k, this.snug.get(id) ?? 1)));
+    }
   }
 
   /** What to call somebody, going only by what has been announced. */
@@ -1514,7 +1555,7 @@ export class Stage {
   private get bare() { return this.album !== null && (this.album.who !== null || this.w < 700); }
   private banners() {
     const s = this.realm!, small = this.w < 700;
-    if (this.bare) return [];
+    if (this.bare || this.mapped) return [];
     const w = small ? 30 : 50, gap = small ? 7 : 16;
     const cur = this.crown.holder !== null ? P(s, this.crown.holder).house : null, also = new Set([...this.rivals].map((id) => P(s, id).house)), frees = new Set([...this.lords.values()].filter((l) => l.to === null).map((l) => l.house));
     const hs = s.houses.filter((h) => (h.fallen === null || s.people.some((p) => p.house === h.id && this.undead.has(p.id))) && s.people.some((p) => p.house === h.id && !this.unborn.has(p.id)))

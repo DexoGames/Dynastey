@@ -6,11 +6,17 @@
 .map:hover button, .map button:focus-visible, .big button { opacity: 1; }
 .map button:hover { background: var(--accent); }
 
-.big { clip-path: none; position: absolute; z-index: 11; top: 14px; left: 50%; translate: -50% 0; width: min(94%, 960px, calc((100dvh - 300px) * 1.43)); aspect-ratio: 100 / 70; margin: 0; box-shadow: 8px 8px 0 var(--accent); animation: unroll 0.35s cubic-bezier(0.2, 1.2, 0.4, 1); }
+/* In the middle, unless that is where the coins are. */
+.big { --w: min(100% - 226px, 960px, (100dvh - 300px) * 1.43); clip-path: none; position: absolute; z-index: 11; top: 14px; right: max(211px, calc((100% - var(--w)) / 2)); width: var(--w); aspect-ratio: 100 / 70; margin: 0; box-shadow: 8px 8px 0 var(--accent); animation: unroll 0.35s cubic-bezier(0.2, 1.2, 0.4, 1); }
 .big button { width: 34px; height: 34px; top: 10px; right: 10px; }
 @keyframes unroll { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(-12px); } }
 
 @media (max-width: 900px) {
     .map:not(.big) button { display: none; }
-    .big { width: 94%; top: 10px; box-shadow: 5px 5px 0 var(--accent); }
+    .big { --w: 94%; right: 3%; top: 10px; box-shadow: 5px 5px 0 var(--accent); }
 }
+
+/* The story needs the room more than the land does. */
+@media (min-width: 901px) and (max-height: 820px) { .map:not(.big) { aspect-ratio: 100 / 52; } }
+/* Too narrow for the two of them side by side, so it hangs under the coins. */
+@media (min-width: 901px) and (max-width: 1080px) and (min-height: 680px) { .big { --w: min(94%, (100dvh - 400px) * 1.43); top: 124px; right: calc((100% - var(--w)) / 2); } }

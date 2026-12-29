@@ -71,8 +71,8 @@ function useGoing(player: Player, b: Bet) {
 }
 /** Every bet that is still going, side by side in the corner, or one under another with more room. */
 export function Riding({ player, onPick, tall }: { player: Player; onPick: (id: Id) => void; tall?: boolean }) {
-  const all = player.hand.bets, One = tall ? Running : Chip;
-  return all.length ? <div className={tall ? s.stack : cx(s.strip, all.length === 1 && s.alone)}>{all.map((b) => <One key={JSON.stringify(b.on)} player={player} b={b} onPick={onPick} />)}</div> : <p className={s.none}>No bets yet</p>;
+  const all = player.hand.bets, One = tall ? Running : Chip, won = player.hand.score[0], of = won + player.hand.score[1];
+  return all.length ? <div className={tall ? s.stack : cx(s.strip, all.length === 1 && s.alone)}>{all.map((b) => <One key={JSON.stringify(b.on)} player={player} b={b} onPick={onPick} />)}</div> : <p className={s.none}>{of ? `${won} of ${of} ${of === 1 ? "bet" : "bets"} won` : player.done ? "No bets" : "No bets yet"}</p>;
 }
 /** Small enough for a few of them to share the corner. There is only room for the words if it is on its own. */
 function Chip({ player, b, onPick }: { player: Player; b: Bet; onPick: (id: Id) => void }) {

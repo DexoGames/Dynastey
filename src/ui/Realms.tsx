@@ -118,7 +118,7 @@ export function Realms({ player, onOpen, onNew, onBack, onHome, onGone }: { play
       <header className={s.top}>
         <button className={s.brand} onClick={onHome} title="Start page"><Logo /></button>
         <span className={s.tools}>
-          {player && <button className={s.plain} onClick={onBack}>Back to {player.realm.name}</button>}
+          {player && <button className={s.plain} onClick={onBack} aria-label={`Back to ${player.realm.name}`}>Back<span>&nbsp;to {player.realm.name}</span></button>}
           <AccountButtons className={s.account} />
           <button className={s.cta} onClick={() => onNew(newSeed())}>New realm</button>
         </span>

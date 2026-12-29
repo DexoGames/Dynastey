@@ -27,8 +27,9 @@ export function Line({ realm: r, from, to, marks, crowns, first, go, children }:
   useLayoutEffect(() => {
     const fit = () => { if (track.current) setWide(track.current.clientWidth); };
     fit();
-    addEventListener("resize", fit);
-    return () => removeEventListener("resize", fit);
+    const ro = new ResizeObserver(fit);
+    ro.observe(track.current!);
+    return () => ro.disconnect();
   }, []);
   const spots = spread(marks.map((m) => ((m.e.t - from) / long) * wide), wide < 600 ? 31 : 40, wide);
   const pos = (t: number) => `${Math.max(0, Math.min(100, ((t - from) / long) * 100))}%`;

@@ -103,3 +103,11 @@
     .powers > span { flex-wrap: wrap; row-gap: 14px; }
     .hate svg { background: var(--black); }
 }
+
+/* On a small laptop the story keeps its place, and the plots scroll if there are too many of them. */
+@media (min-width: 901px) and (max-height: 820px) {
+    .powers { padding: 14px 14px 8px; }
+    .powers > span { zoom: 0.84; }
+    .open { flex: 0 1 auto; min-height: 0; overflow: hidden auto; gap: 6px; padding: 8px 14px; scrollbar-width: thin; scrollbar-color: #3d4e98 transparent; }
+    .log { flex-basis: 190px; min-height: 190px; }
+}

@@ -188,6 +188,8 @@ export const App = forwardRef<Table, { player: Player; /** Another page is open 
 
   useEffect(() => { if (stage) stage.wordless = phone; }, [stage, phone]);
 
+  useEffect(() => { if (stage) stage.mapped = big; }, [stage, big]);
+
   const covered = away || player.done && !tree;
   useEffect(() => stage?.hide(covered), [stage, covered]);
 
@@ -210,7 +212,7 @@ export const App = forwardRef<Table, { player: Player; /** Another page is open 
   const accent = { ...lettered(r.name), ...(col && { "--accent": col.main, "--accent-light": col.light }) } as CSSProperties;
 
   return (
-    <Unsaid.Provider value={stage?.undead ?? null}><Worn.Provider value={stage?.worn ?? null}><Titles.Provider value={titles}><When.Provider value={past}><div className={cx(s.app, away && s.away, player.done && s.done)} style={accent} onClick={(e) => { if ((slip || desk) && !(e.target as Element).closest("main, button, a, input, canvas, [role=button]")) stake(null); }}>
+    <Unsaid.Provider value={stage?.undead ?? null}><Worn.Provider value={stage?.worn ?? null}><Titles.Provider value={titles}><When.Provider value={past}><div className={cx(s.app, away && s.away, player.done && s.done, slip && s.asking, desk && s.writing)} style={accent} onClick={(e) => { if ((slip || desk) && !(e.target as Element).closest("main, button, a, input, canvas, [role=button]")) stake(null); }}>
       <Nav player={player} away={away} phone={phone} onNew={fresh} onHome={() => onPage("home")} onRealms={() => onPage("realms")} />
       <main className={s.stage} ref={box}>
         <canvas ref={canvas} aria-label={`The family tree of ${r.name}`} />
@@ -218,8 +220,8 @@ export const App = forwardRef<Table, { player: Player; /** Another page is open 
         <div data-over className={cx(s.corner, (picked !== null || house !== null) && s.under, tree && s.past)}>
           {!phone && !player.done && <BetButton player={player} on={slip !== null && !("to" in slip)} onBet={wager} />}
           {tree && <button className={s.back} onClick={() => leaf(null)}>Back to the review</button>}
-          {!tree && (free || tail !== null) && <button className={s.back} onClick={() => follow(null)}>Back to the present</button>}
-          {!slip && !desk && !sheet && !player.done && <Bets player={player} onSlip={stake} />}
+          {!tree && !slip && !player.done && (free || tail !== null) && <button className={s.back} onClick={() => follow(null)}>Back to the present</button>}
+          {!slip && !desk && !sheet && !big && !player.done && <Bets player={player} onSlip={stake} />}
         </div>
         {picked !== null && picked < r.people.length
           && <Dossier player={player} id={picked} following={tail === picked} onFollow={() => follow(tail === picked ? null : picked)} onPick={show} onSee={see} onSlip={stake} onClose={() => pick(null)} onTree={tree ? () => leaf({ who: picked }) : undefined} onLife={tree ? () => { setPage({ who: picked }); leaf(null); } : undefined} />}

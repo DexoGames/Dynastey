@@ -31,6 +31,25 @@ export const Epilogue = memo(function Epilogue({ player, open, setOpen, away, on
   const place = useRef(0);
   const turn = (to: typeof open) => { peek(null); if (open === null) place.current = box.current?.scrollTop ?? 0; setOpen(to); };
   const go: Go = { who: (id) => turn({ who: id }), house: (id) => turn({ house: id }) };
+  // A page that is only a little too tall for the window is drawn that much smaller, instead of scrolling by a sliver.
+  useLayoutEffect(() => {
+    const el = box.current, page = el?.querySelector("article");
+    if (!el || !page) return;
+    const fit = () => {
+      page.style.zoom = "";
+      if (innerWidth <= 900) return;
+      const tall = page.getBoundingClientRect().height, over = el.scrollHeight - el.clientHeight;
+      if (over <= 0 || over > tall * 0.15) return;
+      let z = (tall - over) / tall;
+      for (let i = 0; i < 4; i++, z -= 0.01) { page.style.zoom = z.toFixed(3); if (el.scrollHeight <= el.clientHeight) return; }
+      page.style.zoom = "";
+    };
+    let on = true;
+    fit();
+    void document.fonts?.ready.then(() => { if (on) fit(); });
+    addEventListener("resize", fit);
+    return () => { on = false; removeEventListener("resize", fit); };
+  }, [open]);
   useLayoutEffect(() => { box.current?.scrollTo({ top: open === null ? place.current : 0 }); }, [open]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
