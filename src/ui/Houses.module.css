@@ -1,10 +1,10 @@
 /* Every house on one ruler. Height is land, gold is the crown. */
-.families { width: min(1040px, 100%); font-size: 0.8rem; }
+.families { width: min(1040px, 100%); font-size: 0.88rem; }
 .families ul { list-style: none; }
 .years { position: relative; height: 24px; margin: 0 14px 0 190px; font-size: 0.7rem; color: var(--bone-dim); }
 .years span { position: absolute; translate: -50% 0; }
 .families li button { display: grid; grid-template-columns: 190px 1fr; align-items: center; width: 100%; padding-right: 14px; text-align: left; }
-.families li button:hover, .families li button:focus-visible { background: rgba(236, 230, 219, 0.07); }
+.families li button:hover, .families li button:focus-visible { background: rgba(244, 227, 200, 0.07); }
 .name { display: flex; align-items: center; gap: 10px; min-width: 0; padding-left: 8px; }
 .name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plot { position: relative; height: 40px; padding: 5px 0 9px; }

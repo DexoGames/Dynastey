@@ -1,12 +1,12 @@
-.map { position: relative; flex-shrink: 0; aspect-ratio: 100 / 68; border-bottom: 2px solid var(--line-on-black); background: var(--cream); }
+.map { position: relative; flex-shrink: 0; aspect-ratio: 100 / 68; background: var(--cream); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), 0 100%); margin-bottom: -9px; z-index: 1; }
 .map canvas { display: block; width: 100%; height: 100%; }
-.map button { position: absolute; top: 7px; right: 7px; width: 26px; height: 26px; display: grid; place-items: center; background: var(--ink); color: var(--bone); opacity: 0; transition: opacity 0.15s; }
-.year { position: absolute; left: 7px; top: 7px; padding: 1px 8px 2px; background: var(--ink); color: var(--bone); font-family: var(--font-display); font-weight: 400; font-size: 0.82rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+.map button { position: absolute; top: 7px; right: 7px; width: 26px; height: 26px; display: grid; place-items: center; background: var(--ink); color: var(--bone); clip-path: var(--wonk); opacity: 0; transition: opacity 0.15s; }
+.year { position: absolute; left: 7px; top: 7px; padding: 1px 9px 2px; background: var(--ink); color: var(--bone); clip-path: var(--wonk-2); font-family: var(--font-display); font-weight: 400; font-size: 0.82rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 .big .year { left: 10px; top: 10px; font-size: 1.2rem; }
 .map:hover button, .map button:focus-visible, .big button { opacity: 1; }
 .map button:hover { background: var(--accent); }
 
-.big { position: absolute; z-index: 11; top: 14px; left: 50%; translate: -50% 0; width: min(94%, 960px, calc((100dvh - 300px) * 1.43)); aspect-ratio: 100 / 70; border: 3px solid var(--ink); box-shadow: 8px 8px 0 var(--accent); animation: unroll 0.35s cubic-bezier(0.2, 1.2, 0.4, 1); }
+.big { clip-path: none; position: absolute; z-index: 11; top: 14px; left: 50%; translate: -50% 0; width: min(94%, 960px, calc((100dvh - 300px) * 1.43)); aspect-ratio: 100 / 70; margin: 0; box-shadow: 8px 8px 0 var(--accent); animation: unroll 0.35s cubic-bezier(0.2, 1.2, 0.4, 1); }
 .big button { width: 34px; height: 34px; top: 10px; right: 10px; }
 @keyframes unroll { from { clip-path: inset(0 50% 0 50%); } to { clip-path: inset(-12px); } }
 

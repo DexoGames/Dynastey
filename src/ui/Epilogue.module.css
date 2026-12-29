@@ -1,17 +1,17 @@
-.end { position: absolute; inset: 0; z-index: 40; overflow: hidden auto; display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 32px 24px 0; background: rgba(13, 13, 13, 0.95); animation: in 0.6s ease-out both; }
+.end { position: absolute; inset: 0; z-index: 40; overflow: hidden auto; display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 32px 24px 0; background: color-mix(in srgb, var(--black) 95%, transparent); animation: in 0.6s ease-out both; }
 /* Still there, on the same line of the same page, for when they come back from the tree. */
 .away { visibility: hidden; pointer-events: none; }
 .end > *:first-child { margin-top: auto; }
-.end h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.7rem, 5vw, 3.2rem); line-height: 1.05; text-align: center; }
+.end h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.9rem, 5.4vw, 3.6rem); line-height: 1.05; text-align: center; }
 .end h2 span { white-space: nowrap; }
 .heads { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 30px 8px; max-width: 1000px; padding-top: 12px; }
-.heads li { width: 102px; align-content: start; display: grid; justify-items: center; font-size: 0.74rem; line-height: 1.3; text-align: center; }
+.heads li { width: 102px; align-content: start; display: grid; justify-items: center; font-size: 0.82rem; line-height: 1.25; text-align: center; }
 .heads b { margin-top: 8px; }
 .heads span { color: var(--bone-dim); }
 .go { position: sticky; bottom: 0; z-index: 3; display: flex; justify-content: center; gap: 12px; align-self: stretch; margin: 0 -24px; padding: 26px 0 20px; background: linear-gradient(transparent, var(--black) 24px); }
-.go button { padding: 12px 22px; border: 2px solid var(--bone); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
-.go .main { background: var(--accent); border-color: var(--accent); color: #fff; }
-.go button:hover { background: var(--bone); border-color: var(--bone); color: var(--ink); }
+.go button { padding: 13px 22px; background: var(--black-soft-2); clip-path: var(--wonk); font-weight: 800; font-size: 0.94rem; }
+.go .main { background: var(--accent); color: #fff; }
+.go button:hover { background: var(--bone); color: var(--ink); }
 @keyframes in { from { opacity: 0; } }
 
 /* The audience's own part in it. */
@@ -19,7 +19,7 @@
 .yours p { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font-family: var(--font-display); font-size: 1.05rem; }
 .yours p:first-child svg { color: var(--love); }
 /* What they made out of it. */
-.won { display: grid; justify-items: center; gap: 6px; font-size: 0.8rem; color: var(--bone-dim); }
+.won { display: grid; justify-items: center; gap: 6px; font-size: 0.92rem; color: var(--bone-dim); }
 .won p { display: flex; align-items: center; gap: 12px; font-family: var(--font-display); font-size: clamp(1.5rem, 4vw, 2.3rem); line-height: 1; color: var(--gold); }
 .won b { font-weight: 400; }
 .won em { font-style: normal; font-weight: 700; color: var(--bone); }
@@ -28,7 +28,7 @@
 /* Who went furthest, for better or worse. */
 .feats { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 10px; }
 .feats li { width: 146px; display: grid; justify-items: center; align-content: start; gap: 4px; font-size: 0.78rem; line-height: 1.25; text-align: center; }
-.feats li > span { color: var(--bone-dim); font-size: 0.72rem; }
+.feats li > span { color: var(--bone-dim); font-size: 0.82rem; }
 .feats div { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 84px; padding-bottom: 5px; }
 .feats em { font-style: normal; font-weight: 700; color: var(--gold); }
 
@@ -52,15 +52,15 @@
 .spine > span { display: flex; gap: 4px; width: 108px; }
 .spine b { flex: 1; }
 .spine i { font-style: normal; font-size: 0.74rem; color: var(--bone-dim); }
-.spine:hover, .out .spine { background: rgba(236, 230, 219, 0.07); }
+.spine:hover, .out .spine { background: rgba(244, 227, 200, 0.07); }
 .shelf .beats { padding: 6px 8px 18px; }
 
 /* A story, one step at a time, on one thread. */
-.beats { list-style: none; display: grid; font-size: 0.79rem; line-height: 1.45; }
+.beats { list-style: none; display: grid; font-size: 0.87rem; line-height: 1.4; }
 .beats li { position: relative; display: grid; grid-template-columns: 34px 24px 1fr; gap: 9px; padding-bottom: 11px; }
 .beats li > i { font-style: normal; font-weight: 700; font-size: 0.72rem; line-height: 24px; color: var(--bone-dim); text-align: right; }
-.beats li > span { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; background: #2a2723; color: var(--bone); }
-.beats li:not(:last-child)::before { content: ""; position: absolute; left: 54px; top: 22px; bottom: 0; width: 2px; background: #45413a; }
+.beats li > span { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; background: #3a251b; color: var(--bone); }
+.beats li:not(:last-child)::before { content: ""; position: absolute; left: 54px; top: 22px; bottom: 0; width: 2px; background: #5a4030; }
 .beats li:last-child > span { background: var(--c, var(--accent)); color: #fff; }
 .beats p { padding-top: 2px; text-wrap: pretty; }
 
@@ -73,33 +73,34 @@
 .reading .heads li:hover, .reading .heads .here { opacity: 1; }
 .here button { outline: 3px solid var(--bone); }
 .life { width: min(1040px, 100%); display: grid; gap: 22px; margin-bottom: auto; animation: rise 0.3s ease-out both; }
-.life header { position: relative; display: flex; align-items: flex-end; gap: 20px; margin-top: 34px; padding: 0 56px 16px 18px; background: var(--c); border-bottom: 5px solid var(--cd); }
+.life header { position: relative; display: flex; align-items: flex-end; gap: 20px; margin-top: 34px; padding: 0 56px 16px 18px; background: var(--c); }
+.life header::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 11px; background: var(--c); clip-path: polygon(0 0, 100% 0, 100% 2px, 0 100%); }
 .life header > span { margin-top: -26px; }
 .life header > div { min-width: 0; display: grid; gap: 5px; padding-top: 14px; color: #fff; }
 .life h2 { font-size: clamp(1.4rem, 3vw, 2.1rem); text-align: left; }
-.life h2 small { display: inline-block; margin-left: 14px; font-family: var(--font-mono, inherit); font-size: 0.95rem; font-weight: 700; }
+.life h2 small { display: inline-block; margin-left: 14px; font-family: var(--font-text); font-size: 0.95rem; font-weight: 700; letter-spacing: 0; }
 .life em { font-style: normal; font-weight: 700; font-size: 0.95rem; }
 .when { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 0.82rem; }
 .when span { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; font-weight: 700; }
 .home { display: inline-flex; align-items: center; gap: 8px; }
 .home:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .traits { display: flex; flex-wrap: wrap; gap: 6px; }
-.traits span { padding: 3px 9px; background: var(--cd); font-size: 0.7rem; font-weight: 700; }
+.traits span { padding: 3px 9px; background: var(--cd); clip-path: var(--wonk); font-size: 0.8rem; font-weight: 700; }
 .close { position: absolute; right: 10px; top: 10px; width: 36px; height: 36px; display: grid; place-items: center; color: #fff; }
 .close:hover { background: var(--cd); }
 .who { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 40px; align-items: start; }
-.about { font-size: 0.92rem; line-height: 1.6; text-wrap: pretty; }
+.about { font-size: 1rem; line-height: 1.5; text-wrap: pretty; }
 .kin { display: grid; gap: 14px; }
 .kin > div { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 7px; }
 .kin span:first-child { width: 72px; align-self: center; font-size: 0.74rem; color: var(--bone-dim); }
 
-.tree { justify-self: start; padding: 9px 16px; border: 2px solid var(--bone); font-weight: 700; font-size: 0.76rem; }
+.tree { justify-self: start; padding: 10px 16px; background: var(--black-soft-2); clip-path: var(--wonk); font-weight: 800; font-size: 0.88rem; }
 .tree:hover { background: var(--bone); color: var(--ink); }
 
 .line { display: grid; gap: 16px; padding: 22px 26px 0; }
-.track { position: relative; height: 8px; margin: 14px 0 26px; background: #3a362f; }
+.track { position: relative; height: 8px; margin: 14px 0 26px; background: #4a3226; }
 .track > i { position: absolute; top: 0; bottom: 0; min-width: 4px; background: var(--gold); }
-.track button { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; display: grid; place-items: center; background: #2a2723; border: 2px solid var(--black); color: var(--bone); transition: scale 0.12s; }
+.track button { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; display: grid; place-items: center; background: #3a251b; border: 2px solid var(--black); color: var(--bone); transition: scale 0.12s; }
 .track small { position: absolute; top: 36px; font-size: 0.68rem; font-weight: 700; color: var(--bone-dim); }
 .track .on { background: var(--c); color: #fff; scale: 1.14; z-index: 2; }
 .track .on small { color: var(--bone); }
@@ -118,7 +119,7 @@
     .end:not(.reading) .heads li > :first-child { zoom: 0.82; }
     .when span { margin-left: 0; }
     .go { position: static; margin: 0 -14px; gap: 8px; }
-    .go button { padding: 12px 10px; font-size: 0.7rem; white-space: nowrap; }
+    .go button { padding: 13px 10px; font-size: 0.86rem; white-space: nowrap; }
     .who { grid-template-columns: 1fr; }
     .life header { gap: 14px; padding: 0 44px 14px 12px; }
     .line { padding: 14px 18px 0; }

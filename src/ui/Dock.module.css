@@ -1,6 +1,6 @@
-.dock { position: relative; z-index: 47; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--black); border-top: 2px solid var(--accent); padding-bottom: env(safe-area-inset-bottom); }
-.tab { display: grid; place-content: center; justify-items: center; gap: 4px; min-width: 0; color: var(--bone-dim); font-size: 0.66rem; font-weight: 700; line-height: 1; }
+.dock { position: relative; z-index: 47; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--black); padding-bottom: env(safe-area-inset-bottom); }
+.tab { display: grid; place-content: center; justify-items: center; gap: 4px; min-width: 0; color: var(--bone-dim); font-size: 0.74rem; font-weight: 800; line-height: 1; }
 .tab.on { background: var(--bone); color: var(--ink); }
 .mine { display: grid; gap: 14px; padding: 18px 16px; }
-.mine h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; line-height: 1.2; padding-right: 30px; }
+.mine h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; line-height: 1; letter-spacing: -0.02em; padding-right: 30px; }
 .mine p { padding: 0; }

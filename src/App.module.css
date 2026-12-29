@@ -5,8 +5,8 @@
 .stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 .corner { pointer-events: none; position: absolute; top: 18px; right: 18px; z-index: 11; display: grid; justify-items: end; gap: 12px; }
 .corner > * { pointer-events: auto; }
-.back { padding: 9px 16px; background: var(--ink); color: var(--bone); font-size: 0.76rem; font-weight: 700; box-shadow: 4px 4px 0 var(--accent); }
-.back:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--accent); }
+.back { padding: 9px 16px; background: var(--ink); color: var(--bone); font-size: 0.86rem; font-weight: 800; clip-path: var(--wonk); }
+.back:hover { background: var(--accent); color: #fff; }
 
 /* Another page is open over it. It keeps its shape, so nothing has moved when they come back. */
 .away { visibility: hidden; }
@@ -21,7 +21,7 @@
     .corner { top: 74px; right: 10px; gap: 8px; }
     .corner.under { z-index: 9; }
     .corner.past { top: 10px; }
-    .sheet { grid-area: 2 / 1; align-self: end; position: relative; z-index: 46; max-height: 78%; overflow-y: auto; overscroll-behavior: contain; background: var(--black); border-top: 3px solid var(--accent); animation: up 0.22s ease-out both; }
-    .shut { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; display: grid; place-items: center; background: var(--ink); color: var(--bone); }
+    .sheet { grid-area: 2 / 1; align-self: end; position: relative; z-index: 46; max-height: 78%; overflow-y: auto; overscroll-behavior: contain; background: var(--black); box-shadow: 0 -4px 0 var(--accent); animation: up 0.22s ease-out both; }
+    .shut { position: absolute; right: 6px; top: 6px; width: 40px; height: 40px; display: grid; place-items: center; background: var(--ink); color: var(--bone); clip-path: var(--wonk); }
 }
 @keyframes up { from { translate: 0 40px; opacity: 0; } }

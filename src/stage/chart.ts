@@ -115,7 +115,7 @@ function shield(c: C, s: Realm, id: Id, x: number, y: number, size: number) {
   c.drawImage(v, x - size / 2, y - size * 0.56, size, size * 1.116);
 }
 
-const fill = (s: Realm, h: Id | null) => (h === null ? "#d3cab9" : mix(HOUSE_COLOURS[H(s, h).color].main, CREAM, 0.14));
+const fill = (s: Realm, h: Id | null) => (h === null ? "#dcc7a4" : mix(HOUSE_COLOURS[H(s, h).color].main, CREAM, 0.14));
 export const seat = (s: Realm, land: (Id | null)[], h: Id): Region | null =>
   s.regions.filter((r) => land[r.id] === h).sort((a, b) => Number(b.id === s.capital) - Number(a.id === s.capital) || Number(b.heart === h) - Number(a.heart === h) || a.since - b.since || b.wealth - a.wealth)[0] ?? null;
 
@@ -126,7 +126,7 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
   // Water, engraved: the coast again and again, fainter as it goes.
   const coast = m.edges.filter((e) => e.b === null);
   if (o.bare) { c.lineWidth = z * 4.4; c.strokeStyle = "#34312c"; for (const e of coast) c.stroke(e.path); }
-  else for (const [lw, col] of [[z * 4.6, "#d9d2c4"], [z * 4.6 - 2, CREAM], [z * 2.7, "#c4bcac"], [z * 2.7 - 2, CREAM]] as [number, string][]) { c.lineWidth = lw; c.strokeStyle = col; for (const e of coast) c.stroke(e.path); }
+  else for (const [lw, col] of [[z * 4.6, "#e3cfae"], [z * 4.6 - 2, CREAM], [z * 2.7, "#cdb793"], [z * 2.7 - 2, CREAM]] as [number, string][]) { c.lineWidth = lw; c.strokeStyle = col; for (const e of coast) c.stroke(e.path); }
   s.regions.forEach((r, i) => {
     const own = o.land[i], wash = o.wash.get(i), dim = o.house !== null && own !== o.house;
     c.save();
@@ -185,7 +185,7 @@ export function drawChart(c: C, s: Realm, m: Chart, o: Look) {
 }
 
 export function label(c: C, text: string, x: number, y: number, size: number, w: number) {
-  c.font = `700 ${size}px "JetBrains Mono", monospace`;
+  c.font = `700 ${size}px "Nunito", system-ui, sans-serif`;
   const t = c.measureText(text).width, bx = Math.max(3, Math.min(w - t - 11, x - t / 2 - 4));
   c.fillStyle = INK;
   c.fillRect(bx, y - size * 0.75, t + 8, size * 1.5);

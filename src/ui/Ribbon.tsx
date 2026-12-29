@@ -27,7 +27,7 @@ export function Ribbon({ player, at, onGo }: { player: Player; /** The month bei
     c.setTransform(d, 0, 0, d, 0, 0);
     c.clearRect(0, 0, w, h);
     const X = (t: number) => (t / span) * w;
-    c.fillStyle = "rgba(236,230,219,.1)";
+    c.fillStyle = "rgba(244,227,200,.1)";
     for (let y = 0; y < span / 12; y += 25) c.fillRect(X(y * 12), h - 6, 1, 6);
     for (const x of reigns) {
       const col = HOUSE_COLOURS[H(r, x.house).color], a = x.start, b = Math.min(shown, x.end ?? shown);
@@ -37,7 +37,7 @@ export function Ribbon({ player, at, onGo }: { player: Player; /** The month bei
         c.fillStyle = v > 6 ? mix(col.main, CREAM, 0.22) : col.main;
         c.fillRect(x1, top, x2 - x1 + 0.6, h - top);
       }
-      c.fillStyle = "#0d0d0d";
+      c.fillStyle = "#20140e";
       c.fillRect(X(a), 0, 2, h);
     }
     c.fillStyle = CREAM;

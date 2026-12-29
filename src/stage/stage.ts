@@ -29,7 +29,7 @@ interface Crest extends Pt { id: Id; tx: number; ty: number; vx: number; vy: num
 const FACE = 66;
 /** Sizes a finished face is kept at, so it is never shrunk by much. */
 const LOOKS = [48, 64, 90, 128, 180, 256, 360, 512];
-const MONO = '"JetBrains Mono", ui-monospace, monospace';
+const TEXT = '"Nunito", system-ui, sans-serif';
 
 export interface StageEvents { /** Somebody has been clicked, or nobody has. Says whether that has been dealt with already. */ tap: (id: Id | null) => boolean; pick: (id: Id | null) => void; house: (id: Id | null) => void; free: (manual: boolean) => void; /** How far down everybody's tree they are, in months, while that is open. */ year: (t: number | null) => void }
 
@@ -693,7 +693,7 @@ export class Stage {
   private draw() {
     const c = this.c, s = this.realm!;
     const { dark, sick, gold } = this.mood;
-    const paper = mix(mix(mix(CREAM, "#c9d2a0", sick * 0.75), "#fff0c0", gold * 0.6), "#1a1210", dark);
+    const paper = mix(mix(mix(CREAM, "#c9d2a0", sick * 0.75), "#fff0c0", gold * 0.6), "#1c0e08", dark);
     const faint = mix(INK, CREAM, dark);
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.fillStyle = paper;
@@ -1058,14 +1058,14 @@ export class Stage {
     if (w > max) { size *= max / w; c.font = `${size}px ${this.face}`; w = max; }
     const small = extra ? size * 0.88 : 0;
     let ew = 0;
-    if (extra) { c.save(); c.font = `700 ${small}px ${MONO}`; ew = c.measureText(extra).width + 5; c.restore(); }
+    if (extra) { c.save(); c.font = `700 ${small}px ${TEXT}`; ew = c.measureText(extra).width + 5; c.restore(); }
     const W = w + ew + 10, hh = size * 1.55;
     c.fillStyle = bg;
     c.fillRect(x - W / 2, y - hh / 2, W, hh);
     c.fillStyle = fg;
     c.textAlign = "left";
     c.fillText(text, x - W / 2 + 5, y + size * 0.05);
-    if (extra) { c.font = `700 ${small}px ${MONO}`; c.globalAlpha *= 0.72; c.fillText(extra, x - W / 2 + 5 + w + 5, y + size * 0.05); c.globalAlpha /= 0.72; }
+    if (extra) { c.font = `700 ${small}px ${TEXT}`; c.globalAlpha *= 0.72; c.fillText(extra, x - W / 2 + 5 + w + 5, y + size * 0.05); c.globalAlpha /= 0.72; }
   }
 
   faceOf(p: Person, expr: Expr): Face {
@@ -1235,9 +1235,9 @@ export class Stage {
       // Side by side in rows, so the years go underneath, where there is room for them.
       this.tag(c, past ? called(p) : this.title(p), 0, r + 13, king ? GOLD : INK, king ? "#2a1e02" : CREAM, fs, 84);
       const years = past ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : `Born ${born}`;
-      c.font = `700 ${fs * 0.86}px ${MONO}`; c.textAlign = "center"; c.textBaseline = "middle";
+      c.font = `700 ${fs * 0.86}px ${TEXT}`; c.textAlign = "center"; c.textBaseline = "middle";
       const w = c.measureText(years).width + 8, y = r + 13 + fs * 1.45;
-      c.fillStyle = mix(CREAM, "#1a1210", dark); c.fillRect(-w / 2, y - fs * 0.6, w, fs * 1.2);
+      c.fillStyle = mix(CREAM, "#1c0e08", dark); c.fillRect(-w / 2, y - fs * 0.6, w, fs * 1.2);
       c.fillStyle = mix(INK, CREAM, dark); c.fillText(years, 0, y);
     } else if (past) this.tag(c, called(p), 0, r + 13, INK, CREAM, fs, 92, this.cam.z > 0.6 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
     else if (gone) this.tag(c, called(p), 0, r + 12, theirs || lit ? INK : mix("#cfc7b8", "#3a322d", dark), theirs || lit ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
@@ -1285,7 +1285,7 @@ export class Stage {
       const text = String(bet.gold);
       c.save();
       c.translate(-r + 6, r - 9);
-      c.font = `700 13px ${MONO}`; c.textAlign = "center"; c.textBaseline = "middle";
+      c.font = `700 13px ${TEXT}`; c.textAlign = "center"; c.textBaseline = "middle";
       const w = Math.max(24, c.measureText(text).width + 14);
       c.beginPath(); c.roundRect(-w / 2, -12, w, 24, 12); c.fillStyle = bet.against ? "#c4182b" : GOLD; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
       c.fillStyle = bet.against ? "#fff" : INK; c.fillText(text, 0, 1);

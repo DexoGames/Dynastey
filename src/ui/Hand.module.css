@@ -1,9 +1,9 @@
-.hand { position: relative; z-index: 21; display: flex; align-items: stretch; min-width: 0; background: var(--black); border-top: 2px solid var(--ink); border-left: 2px solid var(--accent); transition: border-color 0.8s ease; }
+.hand { position: relative; z-index: 21; display: flex; align-items: stretch; min-width: 0; background: var(--black); }
 
 .roost { position: relative; width: 66px; flex-shrink: 0; display: grid; align-items: end; background: var(--cream); overflow: hidden; }
 .roost svg { display: block; width: 100%; height: 100%; }
-.fare { position: absolute; left: 5px; bottom: 4px; display: flex; align-items: center; gap: 3px; padding: 1px 6px 1px 4px; border-radius: 9px; background: var(--ink); color: var(--gold); font-size: 0.62rem; font-weight: 700; line-height: 1.4; }
-.roost:disabled { cursor: default; background: #b9b3a6; }
+.fare { position: absolute; left: 5px; bottom: 4px; display: flex; align-items: center; gap: 3px; padding: 1px 6px 1px 4px; border-radius: 9px; background: var(--ink); color: var(--gold); font-size: 0.7rem; font-weight: 800; line-height: 1.35; }
+.roost:disabled { cursor: default; background: #c9b592; }
 .roost:hover:not(:disabled), .roost.on { background: #fff; }
 .bird { transform-origin: 32px 46px; }
 .roost:hover:not(:disabled) .bird { animation: hop 0.35s ease-out; }

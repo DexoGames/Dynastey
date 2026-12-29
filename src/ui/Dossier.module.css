@@ -1,6 +1,7 @@
-.dossier { position: absolute; left: 18px; bottom: 18px; width: 316px; max-height: calc(100% - 170px); display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; background: var(--black); border: 3px solid var(--ink); border-top: 0; box-shadow: 7px 7px 0 rgba(20, 19, 15, 0.3); z-index: 14; animation: up 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.dossier { position: absolute; left: 18px; bottom: 18px; width: 316px; max-height: calc(100% - 170px); display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; background: var(--black); box-shadow: 7px 7px 0 rgba(29, 17, 11, 0.3); z-index: 14; animation: up 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 .dossier header { position: relative; display: flex; gap: 14px; align-items: flex-end; margin: 0 -16px; padding: 22px 16px 14px; background: var(--c); }
-.dossier header::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: var(--cd); }
+/* The bottom of it slopes, like the edges of everything else. */
+.dossier header::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 9px; background: var(--c); clip-path: polygon(0 0, 100% 0, 100% 2px, 0 100%); }
 .dossier header > div { min-width: 0; display: grid; gap: 3px; color: #fff; }
 .dossier h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.3rem; line-height: 1.05; overflow-wrap: anywhere; padding-right: 18px; }
 .dossier em { font-style: normal; font-weight: 700; font-size: 0.82rem; }
@@ -8,12 +9,12 @@
 .close { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; color: #fff; }
 .close:hover { background: var(--cd); }
 /* Who they are stays put, and so does what can be done about it. The rest scrolls between them. */
-.body { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin: 0 -16px; padding: 2px 16px; scrollbar-width: thin; scrollbar-color: #45413a transparent; }
+.body { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin: 0 -16px; padding: 2px 16px; scrollbar-width: thin; scrollbar-color: #5a4030 transparent; }
 .traits { display: flex; flex-wrap: wrap; gap: 6px; }
-.story { font-size: 0.8rem; line-height: 1.5; color: var(--bone); text-wrap: pretty; }
-.traits > span { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 9px; border: 1.5px solid var(--cl); color: var(--cl); font-size: 0.7rem; font-weight: 700; }
+.story { font-size: 0.88rem; line-height: 1.42; color: var(--bone); text-wrap: pretty; }
+.traits > span { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 9px; background: color-mix(in srgb, var(--cl) 20%, var(--black)); clip-path: var(--wonk); color: var(--cl); font-size: 0.8rem; font-weight: 800; }
 .traits > span > button { margin-right: -5px; }
-.traits > .word { border-style: dashed; }
+.traits > .word { font-style: italic; }
 .house header { align-items: center; }
 .house .kin { padding-top: 14px; }
 .seats { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); }
@@ -29,8 +30,8 @@
 .life li { display: grid; grid-template-columns: 58px 1fr; gap: 8px; }
 .life button:first-child { display: flex; align-items: center; gap: 5px; align-self: start; font-size: 0.7rem; font-weight: 700; color: var(--bone-dim); padding-top: 1px; }
 .life button:first-child:hover { color: var(--bone); }
-.life p { font-size: 0.73rem; line-height: 1.42; color: #cfc9bd; }
-.follow { flex-shrink: 0; padding: 8px; border: 2px solid var(--bone); font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.life p { font-size: 0.8rem; line-height: 1.38; color: #dccab0; }
+.follow { flex-shrink: 0; padding: 10px 8px; background: var(--black-soft-2); clip-path: var(--wonk); font-size: 0.88rem; font-weight: 800; }
 .follow:hover, .on { background: var(--bone); color: var(--ink); }
 @keyframes up { from { opacity: 0; transform: translateY(40px); } }
 /* On a phone the tree stays in view: the file shrinks to who they are and who they mind about. */
@@ -41,7 +42,7 @@
     .dossier header > span { zoom: 0.62; margin-top: 18px; }
     .dossier h2 { font-size: 1.1rem; }
     .life { display: none; }
-    .story { font-size: 0.76rem; line-height: 1.42; }
+    .story { font-size: 0.84rem; line-height: 1.36; }
 }
 
 /* What they are after, and what they are worth. */
@@ -51,8 +52,8 @@
 .aim b { font-size: 0.8rem; }
 .do { flex-shrink: 0; display: flex; gap: 8px; }
 .do .follow { flex: 1; }
-.money { flex: 1 1 auto; padding: 8px; border: 2px solid var(--gold); color: var(--gold); font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
-.money:hover:not(:disabled) { background: var(--gold); color: var(--gold-ink); }
+.money { flex: 1 1 auto; padding: 10px 8px; background: var(--gold); color: var(--gold-ink); clip-path: var(--wonk-2); font-size: 0.88rem; font-weight: 800; white-space: nowrap; }
+.money:hover:not(:disabled) { background: #ffcb5c; }
 .money:disabled { opacity: 0.35; cursor: default; }
 @media (max-width: 700px) { .do { min-height: 44px; } }
 
