@@ -1,4 +1,4 @@
-.desk { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; z-index: 16; width: min(820px, calc(100% - 36px)); display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.05fr); background: var(--black); box-shadow: 8px 8px 0 rgba(29, 17, 11, 0.3); animation: rise 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.desk { position: absolute; left: 50%; bottom: 22px; translate: -50% 0; z-index: 16; width: min(820px, calc(100% - 36px)); display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.05fr); background: var(--black); box-shadow: 8px 8px 0 rgba(15, 22, 56, 0.3); animation: rise 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 .desk:not(:has(.shelf)) { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr); width: min(690px, calc(100% - 36px)); }
 .desk.none { display: flex; align-items: center; gap: 14px; width: auto; padding: 16px 52px 16px 20px; font-size: 0.86rem; font-weight: 500; }
 

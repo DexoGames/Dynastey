@@ -37,7 +37,7 @@ export function Ribbon({ player, at, onGo }: { player: Player; /** The month bei
         c.fillStyle = v > 6 ? mix(col.main, CREAM, 0.22) : col.main;
         c.fillRect(x1, top, x2 - x1 + 0.6, h - top);
       }
-      c.fillStyle = "#20140e";
+      c.fillStyle = "#151e47";
       c.fillRect(X(a), 0, 2, h);
     }
     c.fillStyle = CREAM;

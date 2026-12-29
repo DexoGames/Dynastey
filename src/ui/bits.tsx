@@ -11,6 +11,13 @@ import s from "./bits.module.css";
 export const cx = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(" ");
 export const colourOf = (r: Realm, id: Id) => HOUSE_COLOURS[H(r, P(r, id).house).color];
 export const houseColour = (h: House) => HOUSE_COLOURS[h.color];
+/** A house's colour as a background for writing. The paler ones are taken down until cream shows up on them. */
+export function cloth(r: Realm, id: Id): { "--c": string; "--c-dark": string } {
+  const c = colourOf(r, id), part = (x: string, i: number) => { const v = parseInt(x.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  let main = c.main;
+  for (let t = 0.1; t < 1 && 0.2126 * part(main, 1) + 0.7152 * part(main, 3) + 0.0722 * part(main, 5) > 0.145; t += 0.1) main = mix(c.main, c.dark, t);
+  return { "--c": main, "--c-dark": mix(main, "#000000", 0.45) };
+}
 
 /** Dead, but nobody has been told yet. */
 export const Unsaid = createContext<Set<Id> | null>(null);

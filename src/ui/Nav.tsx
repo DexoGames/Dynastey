@@ -1,3 +1,4 @@
+import { Logo } from "./Logo";
 import { SPEEDS, type Player } from "../player";
 import { yearOf } from "../sim/realm";
 import { AccountButtons } from "../account/AccountButtons";
@@ -8,7 +9,7 @@ export function Nav({ player, away, phone, onNew, onHome, onRealms }: { player: 
   const r = player.realm;
   return (
     <header className={s.nav}>
-      <h1 className={s.brand}><button onClick={onHome} title="Start page">{phone && <svg width="9" height="14" viewBox="0 0 9 14" aria-hidden="true"><path d="M8 1L2 7l6 6" fill="none" stroke="currentColor" strokeWidth="2.4" /></svg>}Dynastey<span>.</span></button></h1>
+      <h1 className={s.brand}><button onClick={onHome} title="Start page">{phone && <svg width="9" height="14" viewBox="0 0 9 14" aria-hidden="true"><path d="M8 1L2 7l6 6" fill="none" stroke="currentColor" strokeWidth="2.4" /></svg>}<Logo /></button></h1>
       <p className={s.date}><span className={s.realm}>{r.name}</span><b>{yearOf(r, player.now?.t ?? r.t)}</b></p>
       <div className={s.tools}>
         {!(phone && player.done) && <div className={s.speed} role="group" aria-label="Speed">

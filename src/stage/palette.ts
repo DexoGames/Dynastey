@@ -1,7 +1,7 @@
 // One place for every colour the stage and the chrome share.
-export const INK = "#1d110b";
-export const CREAM = "#f4e3c8";
-export const GOLD = "#f0b53a";
+export const INK = "#0f1638";
+export const CREAM = "#f6ead4";
+export const GOLD = "#f4c531";
 export const GOLD_DARK = "#a8690c";
 export const BLOOD = "#c4182b";
 export const LOVE = "#ff5c8a";

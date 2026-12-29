@@ -1,3 +1,4 @@
+import { Logo } from "./Logo";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { AccountButtons, SignInPrompt } from "../account/AccountButtons";
 import { LINES, mine, onStats } from "../account/stats";
@@ -7,7 +8,7 @@ import { chartOld, covers, FAVOURITES, RECENT, type Cover } from "../shelf";
 import { called, H, P, yearOf } from "../sim/realm";
 import type { Realm } from "../sim/types";
 import { lettered } from "../lettering";
-import { colourOf, cx, houseColour, Icon, Portrait } from "./bits";
+import { cloth, cx, houseColour, Icon, Portrait } from "./bits";
 import { Country } from "./Country";
 import s from "./Pages.module.css";
 
@@ -46,13 +47,13 @@ function Reigns({ realm: r }: { realm: Realm }) {
 export function Spine({ cover: c, note, busy, big, onOpen, children }: { cover: Cover; /** Something went wrong with it. */ note?: string; busy?: boolean; big?: boolean; onOpen: () => void; children?: ReactNode }) {
   const r = c.realm, heads = [...new Set(r.reigns.map((x) => x.who))], last = heads.pop()!, king = P(r, last);
   return (
-    <div className={cx(s.spine, big && s.big, busy && s.busy)} style={{ "--c": colourOf(r, last).main, ...lettered(r.name) } as CSSProperties}>
+    <div className={cx(s.spine, big && s.big, busy && s.busy)} style={{ ...cloth(r, last), ...lettered(r.name) } as CSSProperties}>
       <button className={s.open} onClick={onOpen}>
         <Portrait realm={r} id={last} size={big ? 104 : 84} crown expr="calm" label={called(king)} />
         <span className={s.about}>
           <b>{r.name}{stuck(c) && <span title="Only in this browser"><Icon name="lone" size={15} /></span>}</b>
           <span>{note ?? `${r.startYear}-${yearOf(r)}`}</span>
-          <span className={s.before}>{heads.slice(big ? -5 : -4).map((id) => <Portrait key={id} realm={r} id={id} size={28} expr="calm" />)}</span>
+          <span className={s.before}>{heads.length > 3 && <em title={`${heads.length + 1} monarchs so far`}>+{heads.length - 3}</em>}{heads.slice(-3).map((id) => <Portrait key={id} realm={r} id={id} size={28} expr="calm" />)}</span>
         </span>
         {r.regions && <Country realm={r} className={s.map} />}
         <Reigns realm={r} />
@@ -115,7 +116,7 @@ export function Realms({ player, onOpen, onNew, onBack, onHome, onGone }: { play
   return (
     <main className={cx(s.page, s.shelf)} aria-label="Saved realms">
       <header className={s.top}>
-        <button className={s.brand} onClick={onHome} title="Start page">Dynastey<span>.</span></button>
+        <button className={s.brand} onClick={onHome} title="Start page"><Logo /></button>
         <span className={s.tools}>
           {player && <button className={s.plain} onClick={onBack}>Back to {player.realm.name}</button>}
           <AccountButtons className={s.account} />

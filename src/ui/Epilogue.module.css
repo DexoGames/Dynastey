@@ -59,8 +59,8 @@
 .beats { list-style: none; display: grid; font-size: 0.87rem; line-height: 1.4; }
 .beats li { position: relative; display: grid; grid-template-columns: 34px 24px 1fr; gap: 9px; padding-bottom: 11px; }
 .beats li > i { font-style: normal; font-weight: 700; font-size: 0.72rem; line-height: 24px; color: var(--bone-dim); text-align: right; }
-.beats li > span { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; background: #3a251b; color: var(--bone); }
-.beats li:not(:last-child)::before { content: ""; position: absolute; left: 54px; top: 22px; bottom: 0; width: 2px; background: #5a4030; }
+.beats li > span { position: relative; z-index: 1; display: grid; place-items: center; width: 24px; height: 24px; background: #2a3875; color: var(--bone); }
+.beats li:not(:last-child)::before { content: ""; position: absolute; left: 54px; top: 22px; bottom: 0; width: 2px; background: #3d4e98; }
 .beats li:last-child > span { background: var(--c, var(--accent)); color: #fff; }
 .beats p { padding-top: 2px; text-wrap: pretty; }
 
@@ -98,9 +98,9 @@
 .tree:hover { background: var(--bone); color: var(--ink); }
 
 .line { display: grid; gap: 16px; padding: 22px 26px 0; }
-.track { position: relative; height: 8px; margin: 14px 0 26px; background: #4a3226; }
+.track { position: relative; height: 8px; margin: 14px 0 26px; background: #33417f; }
 .track > i { position: absolute; top: 0; bottom: 0; min-width: 4px; background: var(--gold); }
-.track button { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; display: grid; place-items: center; background: #3a251b; border: 2px solid var(--black); color: var(--bone); transition: scale 0.12s; }
+.track button { position: absolute; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; display: grid; place-items: center; background: #2a3875; border: 2px solid var(--black); color: var(--bone); transition: scale 0.12s; }
 .track small { position: absolute; top: 36px; font-size: 0.68rem; font-weight: 700; color: var(--bone-dim); }
 .track .on { background: var(--c); color: #fff; scale: 1.14; z-index: 2; }
 .track .on small { color: var(--bone); }

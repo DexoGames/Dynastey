@@ -693,7 +693,7 @@ export class Stage {
   private draw() {
     const c = this.c, s = this.realm!;
     const { dark, sick, gold } = this.mood;
-    const paper = mix(mix(mix(CREAM, "#c9d2a0", sick * 0.75), "#fff0c0", gold * 0.6), "#1c0e08", dark);
+    const paper = mix(mix(mix(CREAM, "#c9d2a0", sick * 0.75), "#fff0c0", gold * 0.6), "#0b1130", dark);
     const faint = mix(INK, CREAM, dark);
     c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     c.fillStyle = paper;
@@ -1237,7 +1237,7 @@ export class Stage {
       const years = past ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : `Born ${born}`;
       c.font = `700 ${fs * 0.86}px ${TEXT}`; c.textAlign = "center"; c.textBaseline = "middle";
       const w = c.measureText(years).width + 8, y = r + 13 + fs * 1.45;
-      c.fillStyle = mix(CREAM, "#1c0e08", dark); c.fillRect(-w / 2, y - fs * 0.6, w, fs * 1.2);
+      c.fillStyle = mix(CREAM, "#0b1130", dark); c.fillRect(-w / 2, y - fs * 0.6, w, fs * 1.2);
       c.fillStyle = mix(INK, CREAM, dark); c.fillText(years, 0, y);
     } else if (past) this.tag(c, called(p), 0, r + 13, INK, CREAM, fs, 92, this.cam.z > 0.6 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");
     else if (gone) this.tag(c, called(p), 0, r + 12, theirs || lit ? INK : mix("#cfc7b8", "#3a322d", dark), theirs || lit ? CREAM : mix("#4a453b", "#b5ab9b", dark), fs * 0.9, 92, this.cam.z > 0.75 ? `${born}-${s.startYear + Math.floor(p.died! / 12)}` : "");

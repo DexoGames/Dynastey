@@ -4,7 +4,8 @@ import { newSeed, SPAN, type Player } from "../player";
 import { ruledBy } from "../sim/atlas";
 import { createRealm } from "../sim/sim";
 import { lettered } from "../lettering";
-import { cx, Icon, Portrait } from "./bits";
+import { cloth, cx, Icon, Portrait } from "./bits";
+import { Logo } from "./Logo";
 import { Country } from "./Country";
 import { How } from "./How";
 import { Spine, useOpen, useShelf } from "./Realms";
@@ -20,16 +21,20 @@ export function Home({ player, link, onOpen, onNew, onRealms }: { player: Player
   // It is already theirs, so there is something else on offer.
   const theirs = !!on && on.realm.seed === seed;
   useEffect(() => { if (theirs) setSeed(newSeed()); }, [theirs]);
+  // With a realm to go back to, the page wears the colours of whoever rules it.
+  const worn = on && cloth(on.realm, on.realm.reigns[on.realm.reigns.length - 1].who);
   return (
-    <main className={cx(s.page, s.home)} aria-label="Dynastey">
+    <main className={cx(s.page, s.home)} aria-label="Dynastey" style={(worn ?? {}) as CSSProperties}>
       <div className={s.left}>
-        <h1 className={s.title}>Dynastey<span>.</span></h1>
-        {on
-          ? <section className={s.yours}><h2>Continue</h2><Spine big cover={on} note={broken?.id === on.id ? broken.why : undefined} busy={busy === on.id} onOpen={() => void take(on)} /></section>
-          : player && <button className={s.plain} onClick={() => void onOpen(player.id)}>Back to {player.realm.name}</button>}
-        <div className={s.start}>
-          <button className={s.main} onClick={() => onNew(seed)}>{on || player ? "New Game" : "Play Game"}</button>
-          <button className={s.books} onClick={onRealms}><Icon name="books" size={20} />Saved realms</button>
+        <h1 className={s.title}><Logo /></h1>
+        <div className={s.under}>
+          {on
+            ? <section className={s.yours}><h2>Continue</h2><Spine big cover={on} note={broken?.id === on.id ? broken.why : undefined} busy={busy === on.id} onOpen={() => void take(on)} /></section>
+            : player && <button className={s.plain} onClick={() => void onOpen(player.id)}>Back to {player.realm.name}</button>}
+          <div className={s.start}>
+            <button className={s.main} onClick={() => onNew(seed)}>{on || player ? "New Game" : "Play Game"}</button>
+            <button className={s.books} onClick={onRealms}><Icon name="books" size={20} />Saved realms</button>
+          </div>
         </div>
       </div>
       <section className={s.offer} style={lettered(realm.name) as CSSProperties} aria-label="New realm">

@@ -12,7 +12,7 @@
 .secret p { font-style: italic; }
 
 /* ---- title cards ---- */
-.card { position: relative; display: flex; align-items: center; gap: 20px; width: min(760px, 100%); padding: 18px 24px; background: var(--black); color: var(--bone); box-shadow: 8px 8px 0 rgba(29, 17, 11, 0.3); cursor: pointer; }
+.card { position: relative; display: flex; align-items: center; gap: 20px; width: min(760px, 100%); padding: 18px 24px; background: var(--black); color: var(--bone); box-shadow: 8px 8px 0 rgba(15, 22, 56, 0.3); cursor: pointer; }
 .card h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.4rem, 3.6vw, 2.3rem); line-height: 1.02; letter-spacing: 0.005em; text-wrap: balance; }
 .line { font-size: 0.98rem; line-height: 1.4; text-wrap: pretty; }
 .body { flex: 1; min-width: 0; display: grid; gap: 7px; }
@@ -73,7 +73,7 @@
 .arms h2 { color: var(--cd); }
 .arms .line [role], .arms .line b { color: var(--cd) !important; }
 .arms > canvas { animation: thud 0.45s 0.15s cubic-bezier(0.5, 0, 0.2, 1.6) both; }
-.fallen { background: #2a1912; color: var(--bone-dim); border-left-color: #6b4c3a; }
+.fallen { background: #2a1912; color: var(--bone-dim); border-left-color: #5565b0; }
 .fallen h2 { color: var(--bone); }
 .fallen > canvas { animation: topple 1.1s 0.3s cubic-bezier(0.5, 0, 0.7, 1) both; transform-origin: 50% 100%; }
 .fallen .line [role], .fallen .line b { color: var(--bone) !important; }
@@ -128,7 +128,7 @@
 .quill { flex-shrink: 0; align-self: stretch; min-width: 50px; min-height: 42px; display: grid; place-items: center; background: var(--love); color: var(--ink); }
 .quill:hover { background: var(--bone); }
 /* The same gold as the button in the corner, on the end of the card. */
-.wager { flex-shrink: 0; display: grid; place-items: center; width: 84px; background: var(--gold); color: var(--gold-ink); box-shadow: 8px 8px 0 rgba(29, 17, 11, 0.3); animation: thud 0.4s 0.7s cubic-bezier(0.5, 0, 0.2, 1.4) both; }
+.wager { flex-shrink: 0; display: grid; place-items: center; width: 84px; background: var(--gold); color: var(--gold-ink); box-shadow: 8px 8px 0 rgba(15, 22, 56, 0.3); animation: thud 0.4s 0.7s cubic-bezier(0.5, 0, 0.2, 1.4) both; }
 .wager b { font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; line-height: 1; }
 .wager:hover { background: #ffcb5c; }
 /* On a phone the button is right underneath. */

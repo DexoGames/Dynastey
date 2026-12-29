@@ -8,9 +8,10 @@
 .plain { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; padding: 0 16px; background: var(--black-soft-2); clip-path: var(--wonk); font-size: 0.88rem; font-weight: 800; white-space: nowrap; }
 .plain:hover { background: var(--bone); color: var(--ink); }
 
-/* ---- a realm on the shelf ---- */
-.spine { position: relative; height: 100%; isolation: isolate; transition: translate 0.15s; }
-.spine::before, .spine::after { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--black-soft-2); clip-path: polygon(0 4px, 100% 0, calc(100% - 4px) 100%, 3px calc(100% - 3px)); }
+/* ---- a realm on the shelf ----
+   Only the top edge is crooked. Its history runs along the bottom, and has to be seen whole. */
+.spine { container-type: inline-size; position: relative; height: 100%; isolation: isolate; transition: translate 0.15s; }
+.spine::before, .spine::after { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--black-soft-2); clip-path: polygon(0 7px, 100% 0, 100% 100%, 0 100%); }
 .spine::before { background: var(--c); translate: 8px 8px; transition: translate 0.15s; }
 .spine:hover { translate: -2px -2px; }
 .spine:hover::before { translate: 11px 11px; }
@@ -19,18 +20,21 @@
 .about { display: grid; align-content: start; gap: 3px; padding-right: 14px; font-size: 0.88rem; font-variant-numeric: tabular-nums; }
 .about b { display: flex; align-items: center; gap: 8px; padding-right: 74px; font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; line-height: 1.15; overflow-wrap: anywhere; }
 .about b span { display: flex; color: var(--bone-dim); }
-.before { display: flex; gap: 4px; min-height: 28px; margin-top: 7px; }
+.before { display: flex; align-items: center; gap: 4px; min-height: 28px; margin-top: 7px; }
 .open > :first-child { grid-area: 1 / 1; }
 .open > .about { grid-area: 1 / 2; }
-.open > .map { grid-area: 1 / 2; place-self: end; width: 140px; height: 78px; margin: 0 0 -14px; pointer-events: none; }
+.open > .map { grid-area: 1 / 2; place-self: end; width: 112px; height: 70px; margin: 0 6px -8px 0; pointer-events: none; }
 .big .open > .map { width: 210px; height: 124px; margin-right: 6px; }
-/* Fewer of the old rulers where the land needs the room. */
-.spine:not(.big) .open:has(.map) .before > :nth-last-child(n + 4) { display: none; }
-.reigns { grid-column: 1 / -1; display: flex; gap: 2px; height: 12px; margin: 16px 0 0 -16px; background: var(--black); clip-path: polygon(3px 0, 100% 0, calc(100% - 4px) 100%, 3px calc(100% - 3px)); }
-.reigns i, .reigns u { flex-basis: 0; }
-.reigns u { background: #4a3226; }
+.before em { margin-right: 2px; font-style: normal; font-weight: 800; }
+.reigns { grid-column: 1 / -1; display: flex; gap: 1px; height: 18px; margin: 16px 0 0 -16px; padding: 3px 0; background: var(--black); }
+.reigns i, .reigns u { flex-basis: 0; min-width: 3px; }
+.reigns u { background: #33417f; }
 .big .about b { padding-right: 0; font-size: 1.7rem; }
-.big .reigns { height: 16px; }
+.big .reigns { height: 22px; }
+/* The land gives way before the faces do. */
+@container (max-width: 480px) { .open > .map, .big .open > .map { width: 92px; height: 66px; margin-right: 4px; } }
+@container (max-width: 370px) { .open > .map { width: 104px; height: 66px; margin-right: 2px; } }
+@container (max-width: 345px) { .open > .map, .big .open > .map { width: 76px; height: 52px; } .big .open { column-gap: 10px; } .big .before > span { zoom: 0.8; } }
 .keep { position: absolute; right: 6px; top: 8px; display: flex; }
 .keep button { min-width: 36px; height: 36px; display: grid; place-items: center; color: var(--bone-dim); }
 .keep button:hover { color: #ff6b6b; }
@@ -45,8 +49,7 @@
 /* ---- the shelf ---- */
 .top { position: sticky; top: 0; z-index: 2; height: var(--nav-h); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px 0 24px; background: var(--black); }
 .top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 12px; background: var(--black); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 2px); pointer-events: none; }
-.brand { font-family: var(--font-display); font-size: 1.3rem; letter-spacing: -0.025em; }
-.brand span, .title span { color: var(--gold); }
+.brand { font-family: var(--font-display); font-size: 1.62rem; }
 .tools { display: flex; align-items: center; gap: 10px; }
 .top .plain { min-height: 36px; font-size: 0.84rem; }
 .cta { height: 36px; padding: 0 16px; background: var(--gold); color: var(--gold-ink); clip-path: var(--wonk); font-size: 0.88rem; font-weight: 800; white-space: nowrap; }
@@ -68,7 +71,7 @@
 .home { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.1fr); }
 .home > :last-child { grid-column: 1 / -1; }
 .left { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: clamp(16px, 3.6vh, 34px); min-height: 0; padding: clamp(14px, 3vh, 36px) clamp(24px, 4vw, 64px); }
-.title { font-family: var(--font-display); font-weight: 400; font-size: clamp(3.4rem, min(7.9vw, 14vh), 7.8rem); line-height: 0.86; letter-spacing: -0.04em; }
+.title { font-family: var(--font-display); font-weight: 400; font-size: clamp(3.4rem, min(10.6vw, 19vh), 10.4rem); line-height: 0.86; }
 .yours { width: min(560px, 100%); display: grid; gap: 12px; }
 .yours h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; letter-spacing: -0.02em; }
 .offer { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 14px; min-height: 0; margin-left: -34px; padding: 26px clamp(20px, 3vw, 44px) 26px calc(clamp(20px, 3vw, 44px) + 34px); background: var(--cream); color: var(--ink); clip-path: polygon(34px 0, 100% 0, 100% 100%, 0 100%); }
@@ -83,12 +86,12 @@
 .books { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--black-soft-2); clip-path: polygon(3px 0, 100% 4px, calc(100% - 2px) calc(100% - 2px), 0 100%); font-size: 1rem; font-weight: 800; white-space: nowrap; }
 .books:hover { background: var(--bone); color: var(--ink); }
 .swap { display: inline-grid; place-items: center; flex-shrink: 0; width: 42px; height: 42px; background: var(--ink); color: var(--bone); clip-path: var(--wonk); }
-.swap:hover { background: #4d3325; }
+.swap:hover { background: var(--lift); }
 /* However short the window is, the whole front door fits in it. */
 @media (min-width: 901px) and (max-height: 820px) {
     .home .big .open { padding-top: 12px; }
     .home .big .open > :first-child { zoom: 0.72; }
-    .home .big .reigns { margin-top: 10px; height: 12px; }
+    .home .big .reigns { margin-top: 10px; height: 18px; }
     .home .big .about b { font-size: 1.3rem; }
     .home .big .open > .map { width: 170px; height: 92px; margin-bottom: -8px; }
     .start button { min-height: 54px; }
@@ -99,7 +102,7 @@
 
 @media (max-width: 900px) {
     .top { padding: 0 10px; gap: 8px; }
-    .brand { font-size: 1.15rem; }
+    .brand { font-size: 1.42rem; }
     .tools { gap: 6px; }
     .top .plain { padding: 0 10px; }
     .cta { padding: 0 10px; }
@@ -112,12 +115,8 @@
     .home { display: flex; flex-direction: column; }
     .home > * { flex-shrink: 0; }
     .left { align-items: stretch; gap: 16px; padding: 16px 18px 24px; }
-    .title { font-size: 3.5rem; }
+    .title { font-size: 21vw; margin-right: 34px; }
     .big .about b { font-size: 1.3rem; }
-    .open > .map { width: 122px; }
-    .big .open > .map { width: 128px; height: 84px; margin-right: 0; }
-    .before > :nth-last-child(n + 4) { display: none; }
-    .big .open:has(.map) .before > :nth-last-child(n + 3) { display: none; }
     .yours { gap: 24px; }
     .start { gap: 10px; }
     .start button { min-height: 58px; }
@@ -136,3 +135,55 @@
     .court > span:nth-of-type(n + 5) { display: none; }
     .corner { right: 10px; top: 14px; color: var(--bone); }
 }
+
+/* ---- the front door is a poster: the name right across the top, and the realm on offer pinned up under it.
+   Royal blue, until there is a game to go back to: then it is the colour of whoever rules there ---- */
+.home { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.05fr); background: var(--c, var(--royal)); }
+.home > .left { display: contents; }
+.home .title { grid-column: 1 / -1; padding: clamp(10px, 2.4vh, 24px) clamp(24px, 4vw, 64px) 0; font-size: min(17vw, 25vh); }
+.under { grid-column: 1; align-self: center; display: grid; gap: clamp(14px, 2.6vh, 26px); justify-items: start; padding: 0 0 clamp(14px, 3vh, 34px) clamp(24px, 4vw, 64px); }
+.home .offer { position: static; grid-column: 2; clip-path: none; isolation: isolate; margin: clamp(0px, 1vh, 12px) clamp(24px, 4vw, 64px) clamp(26px, 4.6vh, 44px) clamp(24px, 3.4vw, 56px); padding: 16px 20px 14px; background: none; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; gap: 8px 14px; }
+.home .offer { align-self: center; height: calc(100% - clamp(26px, 5.6vh, 56px)); max-height: 44vw; }
+.home .offer::before, .home .offer::after { content: ""; grid-area: 1 / 1 / -1 / -1; z-index: -1; margin: -16px -20px -14px; background: var(--cream); clip-path: polygon(0 9px, 100% 0, calc(100% - 8px) 100%, 6px calc(100% - 7px)); }
+.home .offer::before { background: var(--c-dark, var(--black)); translate: 13px 13px; }
+.home .offer h2 { grid-area: 1 / 1 / 2 / -1; padding: 0; }
+.home .offer > canvas { grid-area: 2 / 1; }
+.home .court { grid-area: 2 / 2; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 0; }
+.home .court > span { zoom: 0.8; }
+.home .corner { top: 18px; right: clamp(16px, 3vw, 48px); z-index: 2; color: var(--bone); }
+.home .books, .home .plain { background: var(--black); }
+.home .books:hover { background: var(--bone); }
+.home .spine::after { background: var(--black); }
+.home .spine::before { background: var(--c-dark); }
+.home .reigns u { background: #33417f; }
+@media (max-width: 900px) {
+    .home .title { margin: 0; padding: 14px 18px 0; font-size: 22.5vw; }
+    .under { align-self: stretch; justify-items: stretch; gap: 20px; padding: 14px 18px 26px; }
+    .home .offer { align-self: stretch; height: auto; max-height: none; display: grid; grid-template: auto auto / minmax(0, 1fr) auto; margin: 0 28px 42px 18px; }
+    .home .offer > canvas { aspect-ratio: 100 / 74; }
+    .home .court > span { zoom: 0.6; }
+    .home .corner { top: 6px; right: 8px; }
+}
+
+@media (min-width: 901px) and (max-height: 760px) { .home .court > span { zoom: 0.62; } }
+@media (min-width: 1600px) and (min-height: 900px) { .under { zoom: 1.3; } }
+@media (max-width: 380px) { .home .books { font-size: 0.82rem; } }
+
+/* The shelf: a sheet of paper under a blue heading, with every realm a card in the colours of its last ruler. */
+.shelf { background: var(--cream); color: var(--ink); }
+.shelf .top { background: var(--royal); color: var(--bone); }
+.shelf .top::after { display: none; }
+.shelf .inner { padding-top: 0; }
+.shelf h1 { position: relative; isolation: isolate; padding: 24px 0 58px; color: var(--bone); }
+.shelf h1::before { content: ""; position: absolute; z-index: -1; inset: 0 -50vw; background: var(--royal); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 32px), 0 100%); }
+.shelf .stats { background: var(--black); color: var(--bone); }
+.shelf .group > p, .shelf .inner > p, .shelf .inner > :last-child { color: var(--ink-dim); }
+.shelf .spine { color: var(--bone); }
+.shelf .spine::after { background: var(--c); }
+.shelf .spine::before { background: var(--c-dark); }
+.shelf .about b span { color: inherit; }
+.shelf .keep button { color: var(--bone); }
+.shelf .keep button:hover { color: #fff; background: rgba(0, 0, 0, 0.25); }
+.shelf .star path { stroke: currentColor; }
+.shelf .star.on path { stroke: var(--gold); }
+@media (max-width: 900px) { .shelf h1 { padding: 14px 0 38px; } .shelf h1::before { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), 0 100%); } }

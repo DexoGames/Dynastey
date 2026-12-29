@@ -50,3 +50,20 @@
     .bird > span { zoom: 0.72; }
     .lives { padding: 10px 8px 0; zoom: 0.85; }
 }
+
+/* Four strips of colour, like the projects on dexo.games. */
+.how { padding: 0; gap: 0; background: none; }
+.how h2 { display: none; }
+.how ol { gap: 0; }
+.how li { --lean: 22px; margin-left: calc(-1 * var(--lean)); padding: 16px clamp(18px, 2.2vw, 34px) 18px calc(clamp(18px, 2.2vw, 34px) + var(--lean)); background: var(--gold); color: var(--ink); clip-path: polygon(var(--lean) 0, 100% 0, 100% 100%, 0 100%); }
+.how li:first-child { margin: 0; padding-left: clamp(24px, 4vw, 64px); clip-path: none; }
+.how li:nth-child(2) { background: #2f6b62; color: #fff; }
+.how li:nth-child(3) { background: #ff7a4a; }
+.how li:nth-child(4) { background: var(--black); color: #fff; }
+.how h3, .how p { color: inherit; }
+.how p { font-weight: 600; }
+@media (max-width: 900px) {
+    .how li, .how li:first-child { margin: -14px 0 0; padding: 28px 18px 26px; clip-path: polygon(0 14px, 100% 0, 100% 100%, 0 100%); }
+}
+@media (min-width: 1600px) and (min-height: 900px) { .how li { zoom: 1.2; } }
+@media (min-width: 901px) and (max-width: 1200px) and (min-height: 821px) { .picture > * { zoom: 0.74; } }

@@ -1,25 +1,27 @@
 :root {
     /* The chrome wears the colours of whoever is on the throne. App sets these
        two; everything else here is the shared dexo.games palette. */
-    --accent: #f0b53a;
+    --accent: #f4c531;
     --accent-light: #ffe08a;
 
     /* A pane of glass over whatever colour is underneath: light from above, darker at the corners. */
   --pane: radial-gradient(circle at 42% 0%, rgba(255, 248, 214, 0.42), rgba(255, 248, 214, 0) 68%), radial-gradient(circle at 50% 45%, rgba(22, 8, 44, 0) 52%, rgba(22, 8, 44, 0.42) 100%);
-  --gold: #f0b53a;
+  --gold: #f4c531;
     --gold-ink: #2b1a02;
     --blood: #c4182b;
     --love: #ff5c8a;
 
-    --black: #20140e;
-    --black-soft: #2b1a12;
-    --black-soft-2: #3a251b;
-    --cream: #f4e3c8;
-    --cream-soft: #ead6b6;
-    --ink: #1d110b;
-    --ink-dim: #7a5f49;
-    --bone: #f4e3c8;
-    --bone-dim: #b79f86;
+    --black: #151e47;
+    --black-soft: #1c285c;
+    --black-soft-2: #2a3875;
+    --cream: #f6ead4;
+    --cream-soft: #e6d6b8;
+    --ink: #0f1638;
+    --ink-dim: #5c6390;
+    --bone: #f6ead4;
+    --bone-dim: #a8b1da;
+    --lift: #3d4e98;
+    --royal: #3a59a8;
     --line-on-black: rgba(244, 227, 200, 0.13);
 
     /* Solid blocks that are not quite square, as on dexo.games. */
