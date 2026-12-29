@@ -123,7 +123,12 @@
     .start button { min-height: 58px; }
     .main { font-size: 1.4rem; }
     .books { font-size: 0.9rem; gap: 7px; }
-    .offer { position: static; grid-template-rows: auto; gap: 10px; margin: 0; padding: 30px 18px 34px; clip-path: polygon(0 14px, 100% 0, 100% calc(100% - 14px), 0 100%); }
+    /* The paper is drawn behind it, so that the account button can sit up in the corner of the page. */
+    .offer { position: static; isolation: isolate; grid-template: auto auto auto / minmax(0, 1fr); gap: 10px; margin: 0; padding: 30px 18px 34px; background: none; clip-path: none; }
+    .offer::before { content: ""; grid-area: 1 / 1 / -1 / -1; z-index: -1; margin: -30px -18px -34px; background: var(--cream); clip-path: polygon(0 14px, 100% 0, 100% calc(100% - 14px), 0 100%); }
+    .offer h2 { grid-area: 1 / 1; }
+    .offer > canvas { grid-area: 2 / 1; }
+    .court { grid-area: 3 / 1; }
     .offer > canvas { height: auto; aspect-ratio: 100 / 60; }
     .offer h2 { padding: 0; font-size: 1.5rem; }
     .court { justify-content: flex-start; gap: 8px; padding-top: 14px; }
