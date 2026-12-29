@@ -1,16 +1,16 @@
 /* In the account panel */
-.row { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 12px 0 18px; font-size: 0.8rem; }
-.count { justify-self: end; color: var(--bone-dim); }
-.bar { grid-column: 1 / -1; height: 6px; background: var(--line-on-black); }
+.row { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 12px 0 18px; font-size: 0.95rem; }
+.count { justify-self: end; color: var(--dx-soft); }
+.bar { grid-column: 1 / -1; height: 10px; background: var(--dx-row); }
 .bar i { display: block; height: 100%; background: var(--gold); }
 
 .prompt { color: var(--bone-dim); font-size: 0.8rem; text-decoration: underline; text-underline-offset: 3px; min-height: 40px; }
 .prompt:hover { color: var(--bone); }
 
 /* How the betting has gone, alone or next to a friend's. */
-.stats { display: grid; grid-template-columns: 1fr auto; gap: 9px 18px; margin: 14px 0 20px; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.stats { display: grid; grid-template-columns: 1fr auto; gap: 9px 18px; font-size: 1rem; font-variant-numeric: tabular-nums; }
 .two { grid-template-columns: 1fr auto auto; }
-.stats span { color: var(--bone-dim); }
+.stats span, .stats i { color: var(--dx-soft); }
 .stats b, .stats i { justify-self: end; font-style: normal; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
-.stats:not(.two) b, .stats .ahead { color: var(--gold); }
-.none { font-size: 0.8rem; }
+.stats .ahead { padding: 0 7px; margin-right: -7px; background: var(--gold); clip-path: var(--wonk); }
+.none { font-size: 1rem; }

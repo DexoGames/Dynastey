@@ -41,23 +41,29 @@
     --dx-bg: var(--cream);
     --dx-ink: var(--ink);
     --dx-soft: var(--ink-dim);
-    --dx-line: rgba(29, 17, 11, 0.2);
+    --dx-line: rgba(15, 22, 56, 0.16);
+    --dx-top: var(--gold);
+    --dx-on-top: var(--ink);
+    --dx-top-clip: polygon(0 0, 100% 0, 100% calc(100% - 4px), 0 100%);
+    --dx-button: var(--ink);
+    --dx-on-button: var(--cream);
+    --dx-button-hover: #26326b;
     --dx-edge: transparent;
-    --dx-button: rgba(29, 17, 11, 0.1);
-    --dx-button-hover: rgba(29, 17, 11, 0.18);
-    --dx-field: rgba(255, 255, 255, 0.45);
-    --dx-hint: transparent;
-    --dx-hint-top: 5px;
+    --dx-row: rgba(15, 22, 56, 0.08);
+    --dx-row-hover: rgba(15, 22, 56, 0.15);
+    --dx-field: #fffaf0;
+    --dx-field-line: transparent;
+    --dx-behind: rgba(10, 14, 38, 0.8);
     --dx-accent: #a3380f;
+    --dx-good: #23804a;
     --dx-bad: #a3260f;
     --dx-badge: #b3261e;
     --dx-radius: 0px;
     --dx-pic: 0px;
-    --dx-border: 0;
-    --dx-clip: polygon(0 5px, 100% 0, calc(100% - 4px) 100%, 5px calc(100% - 4px));
+    --dx-slant: 5px;
     --dx-button-clip: var(--wonk);
     --dx-font: var(--font-text);
-    --dx-head: 400 1.6rem/1 var(--font-brand);
+    --dx-head: 400 1.6rem/1.05 var(--font-brand);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
