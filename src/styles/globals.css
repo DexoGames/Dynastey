@@ -83,7 +83,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 ::selection { background: var(--accent); color: var(--cream); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@font-face { font-family: "Dexo"; src: url("/fonts/darker-grotesque-900.woff2") format("woff2"); font-weight: 400; font-display: swap; size-adjust: 131%; ascent-override: 66%; descent-override: 10%; line-gap-override: 0%; }
+/* Darker Grotesque with its ascent and descent changed to 66% and 10% in the file itself, because Safari ignores ascent-override and set every heading too low */
+@font-face { font-family: "Dexo"; src: url("/fonts/dexo-900.woff2") format("woff2"); font-weight: 400; font-display: swap; size-adjust: 131%; }
 @font-face { font-family: "Nunito"; src: url("/fonts/nunito-variable.woff2") format("woff2"); font-weight: 200 1000; font-display: swap; size-adjust: 109%; }
 @font-face { font-family: "Archivo Black"; src: url("/fonts/archivo-black-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Alfa Slab One"; src: url("/fonts/alfa-slab-one-400.woff2") format("woff2"); font-weight: 400; font-display: swap; }
