@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="description" content="A royal family tree that grows, schemes and murders itself while you watch.">
-    <title>Dynastey</title>
+    <meta name="description" content="A royal family tree that grows, schemes and murders itself while you watch. Bet on who takes the crown or send a raven with a lie. Free in your browser.">
+    <title>Dynastey | Royal Family Drama Sim</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <meta name="theme-color" content="#3a59a8">
@@ -16,10 +16,67 @@
         .wait { position: fixed; inset: 0; margin: auto; width: 56px; height: 56px; opacity: 0; animation: wait 1.4s 0.4s ease-in-out infinite alternate; }
         @keyframes wait { from { opacity: 0; } to { opacity: 1; } }
     </style>
+    <link rel="canonical" href="https://dynastey.dexo.games/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Dynastey">
+    <meta property="og:url" content="https://dynastey.dexo.games/">
+    <meta property="og:title" content="Dynastey | Royal Family Drama Sim">
+    <meta property="og:description" content="A royal family tree that grows, schemes and murders itself while you watch. Bet on who takes the crown or send a raven with a lie. Free in your browser.">
+    <meta property="og:image" content="https://dynastey.dexo.games/og-image.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="A family tree of illustrated nobles beside a map of the realm split between rival houses.">
+    <meta name="twitter:card" content="summary_large_image">
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Dynastey",
+            "url": "https://dynastey.dexo.games/"
+          },
+          {
+            "@type": [
+              "VideoGame",
+              "WebApplication"
+            ],
+            "name": "Dynastey",
+            "url": "https://dynastey.dexo.games/",
+            "description": "A royal family tree that grows, schemes and murders itself while you watch. Bet on who takes the crown or send a raven with a lie. Free in your browser.",
+            "image": "https://dynastey.dexo.games/og-image.jpg",
+            "applicationCategory": "GameApplication",
+            "operatingSystem": "Any",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "GBP"
+            },
+            "genre": [
+              "Simulation",
+              "Strategy"
+            ],
+            "author": {
+              "@type": "Person",
+              "@id": "https://dexo.games/#dexter",
+              "name": "Dexter Smith",
+              "url": "https://dexo.games/"
+            },
+            "gamePlatform": "Web browser"
+          }
+        ]
+      }
+    </script>
 </head>
 <body>
     <div id="root"><img class="wait" src="/favicon.svg" alt="Loading"></div>
-    <noscript>Dynastey needs JavaScript to run.</noscript>
+    <noscript>
+        <h1>Dynastey</h1>
+        <p>A royal family tree that grows, schemes and murders itself while you watch. Bet on who takes the crown or send a raven with a lie. Free in your browser.</p>
+        <p>Turn on JavaScript to play. More games at <a href="https://dexo.games/">dexo.games</a>.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
