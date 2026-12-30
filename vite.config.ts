@@ -7,7 +7,7 @@ import { url as accountsUrl } from "./src/account/dexo-account-config.js";
 const CSP =
   "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
   "font-src 'self'; img-src 'self' data: blob:; " +
-  `connect-src 'self' ${accountsUrl}; ` +
+  `connect-src 'self' https://dexo.games ${accountsUrl}; ` +
   "base-uri 'self'; form-action 'none';";
 
 function injectCspOnBuild(): Plugin {
