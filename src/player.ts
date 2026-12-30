@@ -6,6 +6,7 @@ import type { Happening, Id, Question, Realm, Word } from "./sim/types";
 import { bet, betOn, hear, lapse, same, till, type Settled } from "./sim/bets";
 import { callHome, give, hand, tell, words } from "./sim/meddle";
 import { Bookie } from "./bookie";
+import { count } from "./account/dexo-count.js";
 import { finish } from "./account/stats";
 import { shelved, store, type Game } from "./shelf";
 import { realmName } from "./sim/names";
@@ -124,13 +125,14 @@ export class Player {
   get purse() { return this.hand.purse - this.sending; }
 
   /** Send a raven, or a purse. If there is still something to be said, it waits until that has been said. */
-  send(to: Id, w: Word) { this.wish((r) => tell(r, to, w)); }
-  give(who: Id, gold: number) { this.sending += gold; this.wish((r) => give(r, who, gold)); }
+  send(to: Id, w: Word) { count("raven", "realm", "realm", w.kind); this.wish((r) => tell(r, to, w)); }
+  give(who: Id, gold: number) { count("raven", "realm", "realm", "purse"); this.sending += gold; this.wish((r) => give(r, who, gold)); }
   callHome() { if (callHome(this.realm)) { this.savedT = -1; this.changed(); } }
 
   // ---- bets. They change nothing in the realm, so they never have to wait.
   bet(q: Question, pick: Id | null, gold: number, pays: number) {
     if (this.purse < gold || !bet(this.realm, q, pick, gold, pays)) return;
+    count("bet", "realm", "realm", q.kind);
     this.savedT = -1;
     this.tag();
     const id = pick !== null ? this.face(q, pick) : q.kind === "reign" ? q.king : null;
@@ -250,6 +252,7 @@ export class Player {
   }
   private fresh() {
     visit(this.realm.name);
+    count("start", "realm", "realm");
     hand(this.realm);
     this.id = Date.now();
     this.savedT = -1;
@@ -271,6 +274,7 @@ export class Player {
     this.asking = g.asking;
     this.left = 0;
     this.done = g.realm.t >= SPAN;
+    if (!this.done) count("continue", "realm", "realm");
     this.bookie.askWar(g.realm);
     this.bookie.ask(g.realm);
   }
@@ -330,9 +334,10 @@ export class Player {
 
   private advance() {
     const s = this.realm, st = this.stage!;
-    if (s.t >= (this.endless ? LIMIT : SPAN)) { this.done = true; if (!this.endless) finish(this.id, this.hand); this.save(); this.changed(); return; }
+    if (s.t >= (this.endless ? LIMIT : SPAN)) { this.done = true; if (!this.endless) { finish(this.id, this.hand); count("finish", "realm", "realm"); } this.save(); this.changed(); return; }
     if (performance.now() - this.savedAt > EVERY * 1000) this.save();
     const were = s.people.map((p) => p.house), all = step(s);
+    if (s.t % (50 * 12) === 0 && s.t < SPAN) count("reach", "realm", "realm", s.t / 12);
     if (all.some((e) => !e.quiet)) were.forEach((h, id) => { if (P(s, id).house !== h) st.worn.set(id, h); });
     this.stageUp(all);
     if (!this.queue.length) { this.redraw(); this.cash(lapse(s)); }
